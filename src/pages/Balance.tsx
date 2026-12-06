@@ -1,4 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
+import PdfTools from '../components/PdfTools'
+import TotalPaper from '../components/TotalPaper'
+import { useSettings } from '../lib/data'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import FundPendingPanel from '../components/FundPendingPanel'
 import Record from './Record'
@@ -37,6 +40,8 @@ export default function BalancePage() {
   const loans = useLoans()
   const expenses = useExpenses(year)
   const role = useRole()
+  const church = useSettings().settings.churchName.split(' ')[0]
+  const totalPaper = useRef<HTMLDivElement | null>(null)
   const ext = loans.items.filter((l) => l.lender.kind === 'person')
   const inn = loans.items.filter((l) => l.lender.kind !== 'person')
   const sums = summarizeLoans(loans.items)
@@ -131,6 +136,8 @@ export default function BalancePage() {
       {kind === 'total' && (
         <section className="card" aria-label="รวมเงินทั้งหมด">
           <h2>🧮 รวมเงินคริสตจักร</h2>
+          <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
+          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id] }))} act={b.act} paperRef={(el) => { totalPaper.current = el }} />
           <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</p>
           <p className="bigfig">{fmtBaht(b.total)} บาท</p>
           <table className="tbl tbl--paper" aria-label="รวมเงินทั้งหมด">
