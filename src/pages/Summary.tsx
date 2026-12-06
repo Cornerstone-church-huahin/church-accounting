@@ -11,6 +11,7 @@ import { summarizeLoans } from '../lib/loans'
 import { useWeekWithdraw } from '../lib/useWeekWithdraw'
 import { buildPeriod, type PeriodKind } from '../lib/periodData'
 import PeriodPaper from '../components/PeriodPaper'
+import CombinedPaper from '../components/CombinedPaper'
 import { expenseLines, weekNotice } from '../lib/notice'
 import { periodReport } from '../lib/report'
 import { useBalances } from '../lib/useBalances'
@@ -43,6 +44,8 @@ export default function Summary({ year }: { year: number }) {
   const [sunday, setSunday] = useState(latest)
   const [month, setMonth] = useState(() => Number(sheetSunday(latest).slice(5, 7)))
   const [notice, setNotice] = useState<PeriodKind | null>(null)
+  const [combo, setCombo] = useState<PeriodKind | null>(null) // ภาพรวมเงินหมุนเวียน+กองทุน (เพิ่มใหม่ ไม่แทนใบสรุปเดิม)
+  const comboPage = useRef<HTMLDivElement | null>(null)
   const [copy, setCopy] = useState<'evidence' | 'report' | 'public' | 'file'>(detail ? 'evidence' : 'public')
   const kind = detail ? copy : 'public'
   const periodic = notice === 'month' || notice === 'year'
@@ -60,6 +63,7 @@ export default function Summary({ year }: { year: number }) {
     return { tiles: [['🏠 หมุนเวียน', f(bw.own.balance)], ['💰 กองทุน', f(bw.fundTotal)], ['🧮 รวมเงินสด (ไม่รวมเงินกิจกรรม)', f(bw.total)], ['🔁 หนี้ภายใน', f(ls.fromFunds)], ['🧾 หนี้ภายนอก', f(ls.external)], ['🏞️ ภาระที่ดิน', '6,000,000'], ...(bw.act !== 0 ? [['🎈 เงินกิจกรรม (แยกต่างหาก)', f(bw.act)]] : [])] as [string, string][], withdraw: { totalC: wd.totalC, totalF: wd.totalF, total: wd.total }, follow: periodReport(rangeOf('week', year, { sunday }), a).follow.map((x) => x.text) }
   }, [bw, wd, loans, asOf, a, year, sunday])
   const pd = useMemo(() => (notice === 'month' || notice === 'year' ? buildPeriod(notice, year, month, a, loans) : null), [notice, year, month, a, loans])
+  const cd = useMemo(() => (combo === 'month' || combo === 'year' ? buildPeriod(combo, year, month, a, loans) : null), [combo, year, month, a, loans])
   const n = useMemo(() => {
     const range = rangeOf('week', year, { sunday })
     const L = computeLedger({ range, ...a, withFunds: false })
@@ -67,6 +71,19 @@ export default function Summary({ year }: { year: number }) {
   }, [a, year, sunday])
   const canExport = can(role, 'detail')
   const paperTools = { canExport, file: `สรุปรับจ่าย-${tag}-${stamp}`, title: `สรุปรายรับ-รายจ่าย ${church}` }
+  if (combo && cd) {
+    return (
+      <>
+        <div className="row no-print" style={{ margin: '8px 0', gap: 8 }}>
+          <button type="button" className="btn btn--ghost" onClick={() => setCombo(null)}>‹ สรุปและรายงาน</button>
+          <span className="grow" />
+        </div>
+        <p className="muted small no-print" style={{ margin: '4px 0' }}>ภาพรวมเงินคริสตจักร: เงินหมุนเวียน + เงินกองทุน + เงินรวมทั้งหมด ในหน้าเดียว ไม่มีชื่อบุคคล แชร์ให้พี่น้องได้</p>
+        <CombinedPaper church={church} d={cd} pageRef={comboPage} tools={{ canExport: true, file: `ภาพรวมเงิน-${combo === 'month' ? `${year}-${pad2(month)}` : year}`, title: `ภาพรวมเงิน ${church}` }} />
+        <p className="muted small no-print" style={{ textAlign: 'center' }}>แตะที่หน้ากระดาษเพื่อขยาย (แตะอีกครั้งเพื่อย่อ)</p>
+      </>
+    )
+  }
   if (notice) {
     return (
       <>
@@ -99,8 +116,8 @@ export default function Summary({ year }: { year: number }) {
         {TABS.map((x) => <button key={x.k} type="button" role="tab" aria-selected={tab === x.k} className={`rtab${tab === x.k ? ' on' : ''}`} onClick={() => setTab(x.k)}>{x.t}</button>)}
       </div>
       {tab === 'week' && <WeekTab year={year} a={a} detail={detail} sunday={sunday} setSunday={setSunday} openNotice={() => setNotice('week')} />}
-      {tab === 'month' && <MonthTab year={year} a={a} detail={detail} month={month} setMonth={setMonth} openWeek={(s) => { setSunday(s); setTab('week') }} openNotice={() => setNotice('month')} />}
-      {tab === 'year' && <YearTab year={year} a={a} detail={detail} loans={loans} openMonth={(m) => { setMonth(m); setTab('month') }} openNotice={() => setNotice('year')} />}
+      {tab === 'month' && <MonthTab year={year} a={a} detail={detail} month={month} setMonth={setMonth} openWeek={(s) => { setSunday(s); setTab('week') }} openNotice={() => setNotice('month')} openCombo={() => setCombo('month')} />}
+      {tab === 'year' && <YearTab year={year} a={a} detail={detail} loans={loans} openMonth={(m) => { setMonth(m); setTab('month') }} openNotice={() => setNotice('year')} openCombo={() => setCombo('year')} />}
     </section>
   )
 }
