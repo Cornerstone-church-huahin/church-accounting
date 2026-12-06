@@ -30,6 +30,8 @@ export default defineConfig({
       // cache เฉพาะตัวแอป ห้าม cache ข้อมูลบัญชี/รูปใบเสร็จ (ต้องมาจาก repo ข้อมูลเท่านั้น)
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // ไฟล์หลักโตเกิน 2 MiB (ค่าเริ่มต้น) ทำให้ build ล้ม เพิ่มเพดานเป็น 6 MiB
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // ไฟล์อ่านสลิป (OCR) ใหญ่ ไม่ใส่ในชุดโหลดแรก — เก็บแคชเมื่อใช้ครั้งแรก
         globIgnores: ['ocr/**'],
         navigateFallback: 'index.html',
