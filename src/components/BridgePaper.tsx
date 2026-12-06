@@ -30,7 +30,7 @@ export function bridgeRows(loans: Loan[], nameOf: (id?: string) => string, showP
  * รายงาน 2 แผ่น (เพิ่มใหม่ ไม่แทนใบสรุปเดิม): แผ่น 1 เงินยืมและโครงการ — เงินยืมไปอยู่ที่ไหน คืนแล้ว/ค้างเท่าไร ·
  * แผ่น 2 รายรับประจำเทียบรายจ่ายหมุนเวียนรายเดือน — ช่องว่างและเงินเดือนผู้รับใช้ · ไม่มีชื่อผู้ถวาย
  */
-export default function BridgePaper({ church, year, loans, types, months, ref0 }: { church: string; year: PeriodData; loans: Loan[]; types: IncomeType[]; months: PeriodData[]; /** วันอ้างอิง */ ref0: string }) {
+export default function BridgePaper({ church, year, loans, types, months, ref0, since }: { church: string; year: PeriodData; loans: Loan[]; types: IncomeType[]; months: PeriodData[]; /** วันอ้างอิง */ ref0: string; /** วันตัดยอดตั้งต้น (เดือนก่อนหน้านี้ไม่นับในเส้นเรื่อง) */ since?: string }) {
   const [showPerson, setShowPerson] = useState(false)
   const pages = useRef<(HTMLDivElement | null)[]>([])
   const nameOf = (id?: string) => types.find((t) => t.id === id)?.name ?? 'กองทุน'
@@ -51,12 +51,17 @@ export default function BridgePaper({ church, year, loans, types, months, ref0 }
   const avgRec = ms.length ? Math.round(ms.reduce((s, d) => s + rec(d), 0) / ms.length) : 0
   const avgOut = ms.length ? Math.round(ms.reduce((s, d) => s + d.r.outTotal, 0) / ms.length) : 0
   const maxV = Math.max(1, ...ms.flatMap((d) => [rec(d), d.r.outTotal]))
+  // เส้นเรื่องเงินนับเฉพาะเดือนที่ทับหรืออยู่หลังวันตัดยอดตั้งต้น (ก่อนหน้านั้นยอดสะสมยังไม่น่าเชื่อถือ)
+  const mc = ms.filter((d) => !since || d.range.to >= since)
+  const first = mc[0], last = mc[mc.length - 1]
+  const maxCash = Math.max(1, ...mc.map((d) => Math.max(0, d.tiles.own) + Math.max(0, d.tiles.fund)))
+  const sg = (x: number) => `${x < 0 ? '−' : ''}${m(Math.abs(x))}`
   const file = `เงินยืมและโครงการ-${ref0}`
   const els = () => pages.current.filter((x): x is HTMLDivElement => !!x)
   return (
     <div>
       <label className="small no-print" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '4px 0', fontWeight: 700 }}><input type="checkbox" checked={showPerson} onChange={(e) => setShowPerson(e.target.checked)} style={{ width: '1.2rem', height: '1.2rem' }} /> แสดงชื่อผู้ให้ยืมที่เป็นบุคคล (ไม่ติ๊ก = "ผู้ให้ยืมภายนอก")</label>
-      <PdfTools compact mode="full" els={els} file={`${file}.pdf`} title="เงินยืมและโครงการ" label="เงินยืมและโครงการ (2 แผ่น)" />
+      <PdfTools compact mode="full" els={els} file={`${file}.pdf`} title="เงินยืมและโครงการ" label="เงินยืมและโครงการ (3 แผ่น)" />
       <ScaledPage ref={(el) => { pages.current[0] = el }}>
         <div style={{ display: 'contents' }}>
           <PaperHead church={church} title="เงินยืมและโครงการ — เงินไปอยู่ที่ไหน" sub={`ข้อมูล ณ วันที่ ${fmtDate(ref0)}`} />
@@ -110,6 +115,52 @@ export default function BridgePaper({ church, year, loans, types, months, ref0 }
             )
           })}
           <div style={{ fontSize: 11.5, color: '#444', marginTop: 8, borderTop: '1px solid #ccc', paddingTop: 4 }}>ตัวเลขนี้เป็นเงินหมุนเวียนล้วน ไม่รวมเงินที่ถวายเข้ากองทุน (ที่ดิน สุสาน ห้องพัก ฯลฯ) และไม่รวมเงินยืม</div>
+        </div>
+      </ScaledPage>
+      <ScaledPage ref={(el) => { pages.current[2] = el }}>
+        <div style={{ display: 'contents' }}>
+          <PaperHead church={church} title="เส้นเรื่องเงินคริสตจักร และข้อสรุป" sub={`สิ้นเดือนของแต่ละเดือนที่มีข้อมูล · ข้อมูล ณ วันที่ ${fmtDate(ref0)}`} />
+          {mc.length === 0 ? <p style={{ fontSize: 13 }}>ยังไม่มีข้อมูลรายเดือน</p> : <>
+            <div style={{ fontWeight: 800, fontSize: 14, marginTop: 4 }}>เงินสดคริสตจักรสิ้นเดือน (<span style={{ color: NAVY }}>■ หมุนเวียน</span> · <span style={{ color: GOLD }}>■ กองทุน</span>)</div>
+            <svg viewBox={`0 0 700 ${150}`} width="100%" role="img" aria-label="เงินสดสิ้นเดือน" style={{ display: 'block' }}>
+              {mc.map((d, i) => {
+                const bw = Math.min(90, 640 / mc.length - 20), x = 30 + i * (640 / mc.length) + (640 / mc.length - bw) / 2
+                const own = Math.max(0, d.tiles.own), fund = Math.max(0, d.tiles.fund), hh = (v: number) => (v / maxCash) * 100
+                return (
+                  <g key={d.label}>
+                    <rect x={x} y={120 - hh(own)} width={bw} height={hh(own)} fill={NAVY} />
+                    <rect x={x} y={120 - hh(own) - hh(fund)} width={bw} height={hh(fund)} fill="#c99a14" />
+                    <text x={x + bw / 2} y={120 - hh(own) - hh(fund) - 4} fontSize="12" fontWeight="700" textAnchor="middle" fill="#111">{m(d.tiles.total)}</text>
+                    <text x={x + bw / 2} y={138} fontSize="12" textAnchor="middle" fill="#333">{d.label.split(' ')[0]}</text>
+                  </g>
+                )
+              })}
+              <line x1="25" x2="680" y1="120" y2="120" stroke="#999" />
+            </svg>
+            <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 4 }}>
+              <thead><tr style={{ ...keep, background: NAVY, color: '#fff' }}><th style={{ ...th, textAlign: 'left' }}>สิ้นเดือน</th><th style={th}>หมุนเวียน</th><th style={th}>กองทุน</th><th style={th}>รวม</th><th style={th}>หนี้ภายใน</th><th style={th}>หนี้ภายนอก</th></tr></thead>
+              <tbody>{mc.map((d, i) => <tr key={d.label} style={{ ...keep, background: i % 2 ? '#f3f6fc' : '#fff' }}><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{d.label}</td><td style={{ ...td, color: d.tiles.own < 0 ? RED : '#111' }}>{sg(d.tiles.own)}</td><td style={td}>{m(d.tiles.fund)}</td><td style={{ ...td, fontWeight: 800 }}>{m(d.tiles.total)}</td><td style={td}>{m(d.tiles.inDebt)}</td><td style={td}>{m(d.tiles.outDebt)}</td></tr>)}</tbody>
+            </table>
+          </>}
+          {rows.length > 0 && <>
+            <div style={{ fontWeight: 800, fontSize: 14, marginTop: 8 }}>เหตุการณ์สำคัญ</div>
+            {[...new Map(rows.map((r) => [`${r.date}|${r.to}`, r])).values()].map((r) => <div key={`${r.date}${r.to}`} style={{ fontSize: 12.5, margin: '2px 0' }}>• {fmtDate(r.date)} · ยืมเงินเข้า <b>{r.to}</b> {m(rows.filter((x) => x.date === r.date && x.to === r.to).reduce((t, x) => t + x.principal, 0))} บาท</div>)}
+          </>}
+          <div style={{ ...keep, marginTop: 10, border: `3px solid ${NAVY}`, borderRadius: 12, padding: '8px 12px', background: '#f6f8fc' }}>
+            <div style={{ fontWeight: 800, fontSize: 16, color: NAVY }}>สรุป</div>
+            <ol style={{ margin: '4px 0 0', paddingLeft: 20, fontSize: 13.5, lineHeight: 1.5 }}>
+              {mc.length > 1 && <li>เงินสดรวมของคริสตจักร (หมุนเวียน + กองทุน) จาก <b>{m(first.tiles.total)}</b> สิ้น{first.label.split(' ')[0]} เป็น <b>{m(last.tiles.total)}</b> สิ้น{last.label.split(' ')[0]} ({last.tiles.total >= first.tiles.total ? 'เพิ่มขึ้น' : 'ลดลง'} {m(Math.abs(last.tiles.total - first.tiles.total))}) — ยังมีเงินสดเหลืออยู่ ไม่ได้หมด</li>}
+              {avgRec < avgOut && mc.length > 0 && <li>เงินหมุนเวียนติดลบหรือลดลงเพราะรายจ่ายประจำสูงกว่ารายรับประจำเฉลี่ยเดือนละ <b>{m(avgOut - avgRec)}</b> บาท (รายจ่ายหมุนเวียนเฉลี่ย {m(avgOut)} · รายรับประจำเฉลี่ย {m(avgRec)})</li>}
+              {tot.p > 0 && <li>เงินยืมรวม <b>{m(tot.p)}</b> บาท ถูกนำไปใช้ที่ {projects.map((p) => p.to.replace(/^กองทุน-?/, '')).join(' และ ') || 'โครงการ'} ค้างคืนอีก <b>{m(tot.b)}</b> บาท (ภายใน {m(inn)} · ภายนอก {m(ext)})</li>}
+            </ol>
+            <div style={{ fontWeight: 800, fontSize: 14, marginTop: 8, color: RED }}>เรื่องที่เสนอให้ที่ประชุมตัดสินใจ</div>
+            <ol style={{ margin: '2px 0 0', paddingLeft: 20, fontSize: 13.5, lineHeight: 1.5 }}>
+              {tot.b > 0 && <li>กำหนดแผนและวันคืนเงินยืม (ภายนอก {m(ext)} · คืนกองทุน {m(inn)})</li>}
+              {avgRec < avgOut && <li>ปิดช่องว่างรายรับประจำ: เพิ่มรายรับประจำหรือทบทวนรายจ่ายประจำ (ขาดเฉลี่ยเดือนละ {m(avgOut - avgRec)})</li>}
+              <li>ยืนยันว่าเงินถวายเฉพาะกิจ (เช่น สวัสดิการผู้รับใช้) จะใช้ตามวัตถุประสงค์ และแผนคืนกองทุนที่ถูกยืมไป</li>
+            </ol>
+          </div>
+          <div style={{ fontSize: 11, color: '#444', marginTop: 6 }}>รายงานชุดนี้ (3 แผ่น) ใช้ข้อมูลเดียวกับใบสรุปเดิม ไม่แก้ยอดเงินจริง · หนี้ภายในคือเงินยืมจากกองทุนของคริสตจักรเอง</div>
         </div>
       </ScaledPage>
     </div>
