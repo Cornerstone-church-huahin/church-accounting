@@ -9,6 +9,20 @@ import { computeBalances } from '../../lib/balances'
 import { circulatingOnly } from '../../lib/balances'
 import type { Loan } from '../../lib/types'
 
+/** ส่วนเพิ่มเติม (ทดลองใช้): รายงานชุดใหม่ ไม่แทนที่ใบสรุปเดิม */
+function NewReports({ openCombo, openBridge, openFlow }: { openCombo?: () => void; openBridge?: () => void; openFlow?: () => void }) {
+  if (!openCombo && !openBridge && !openFlow) return null
+  return (
+    <div className="no-print" style={{ flexBasis: '100%', border: '2px dashed #8a6a00', borderRadius: 12, padding: '6px 8px', background: '#fffaf0' }}>
+      <div className="small" style={{ fontWeight: 700, marginBottom: 4 }}>🆕 ส่วนเพิ่มเติม (ทดลองใช้) — ไม่แทนที่ใบสรุปเดิม ลองให้พี่น้องดูว่าเข้าใจง่ายไหม</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {openCombo && <button type="button" className="btn" onClick={openCombo}>💵 ภาพรวมเงินทั้งหมด</button>}
+        {openFlow && <button type="button" className="btn" onClick={openFlow}>🌊 เส้นทางเงิน</button>}
+        {openBridge && <button type="button" className="btn" onClick={openBridge}>🔍 เงินยืมและโครงการ</button>}
+      </div>
+    </div>
+  )
+}
 interface TabProps { year: number; a: ReportInput; detail: boolean }
 
 /** เปิด/ปิดรายการยาว ๆ (พับไว้ก่อน) */
@@ -47,7 +61,7 @@ export function WeekTab({ year, a, detail, sunday, setSunday, openNotice }: TabP
   )
 }
 
-export function MonthTab({ year, a, detail, month, setMonth, openWeek, openNotice, openCombo, openBridge }: TabProps & { month: number; setMonth: (m: number) => void; openWeek: (sunday: string) => void; openNotice: () => void; openCombo?: () => void; openBridge?: () => void }) {
+export function MonthTab({ year, a, detail, month, setMonth, openWeek, openNotice, openCombo, openBridge, openFlow }: TabProps & { month: number; setMonth: (m: number) => void; openWeek: (sunday: string) => void; openNotice: () => void; openCombo?: () => void; openBridge?: () => void; openFlow?: () => void }) {
   const [wk, setWk] = useState<string | null>(null), [cat, setCat] = useState<string | null>(null)
   const range = monthRange(year, month)
   const r = useMemo(() => periodReport(range, a), [a, year, month]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,8 +76,7 @@ export function MonthTab({ year, a, detail, month, setMonth, openWeek, openNotic
       <PeriodBar label={`${monthName(month)} ${be(year)}`} rangeText={`${fmtDate(range.from)} – ${fmtDate(range.to)}`} canPrev={month > 1} canNext={month < curM} onPrev={() => { setMonth(month - 1); setWk(null); setCat(null) }} onNext={() => { setMonth(month + 1); setWk(null); setCat(null) }} />
       <div className="row no-print" style={{ gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button type="button" className="btn btn--gold" onClick={openNotice} disabled={r.empty}>📄 เปิดใบสรุปรายเดือน (ติดประกาศ / พิมพ์ / PDF)</button>
-        {openCombo && <button type="button" className="btn" onClick={openCombo}>💵 ภาพรวมเงินทั้งหมด (หมุนเวียน + กองทุน)</button>}
-        {openBridge && <button type="button" className="btn" onClick={openBridge}>🔍 เงินยืมและโครงการ · เงินไปอยู่ที่ไหน</button>}
+        <NewReports openCombo={openCombo} openBridge={openBridge} openFlow={openFlow} />
       </div>
       <StatusLine r={r} range={range} />
       {r.empty ? <p className="empty">ยังไม่มีรายการในเดือนนี้</p> : <>
@@ -95,7 +108,7 @@ export function MonthTab({ year, a, detail, month, setMonth, openWeek, openNotic
   )
 }
 
-export function YearTab({ year, a, detail, loans, openMonth, openNotice, openCombo, openBridge }: TabProps & { loans: Loan[]; openMonth: (m: number) => void; openNotice: () => void; openCombo?: () => void; openBridge?: () => void }) {
+export function YearTab({ year, a, detail, loans, openMonth, openNotice, openCombo, openBridge, openFlow }: TabProps & { loans: Loan[]; openMonth: (m: number) => void; openNotice: () => void; openCombo?: () => void; openBridge?: () => void; openFlow?: () => void }) {
   const [cat, setCat] = useState<string | null>(null)
   const today = todayISO(), endY = `${year}-12-31`
   const ref = today < endY ? (today < `${year}-01-01` ? `${year}-01-01` : today) : endY
@@ -114,8 +127,7 @@ export function YearTab({ year, a, detail, loans, openMonth, openNotice, openCom
       <h3 style={{ margin: '0.75rem 0 0' }}>{title}</h3>
       <div className="row no-print" style={{ gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button type="button" className="btn btn--gold" onClick={openNotice} disabled={yr.empty}>📄 เปิดใบสรุปรายปี (ติดประกาศ / พิมพ์ / PDF)</button>
-        {openCombo && <button type="button" className="btn" onClick={openCombo}>💵 ภาพรวมเงินทั้งหมด (หมุนเวียน + กองทุน)</button>}
-        {openBridge && <button type="button" className="btn" onClick={openBridge}>🔍 เงินยืมและโครงการ · เงินไปอยู่ที่ไหน</button>}
+        <NewReports openCombo={openCombo} openBridge={openBridge} openFlow={openFlow} />
       </div>
       <StatusLine empty={yr.empty} range={{ from: `${year}-01-01`, to: ref }} />
       {yr.empty && <p className="empty">ยังไม่มีรายการในปี {be(year)}</p>}
