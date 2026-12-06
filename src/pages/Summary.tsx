@@ -103,8 +103,8 @@ export default function Summary({ year }: { year: number }) {
           <button type="button" className="btn btn--ghost" onClick={() => setBridge(false)}>‹ สรุปและรายงาน</button>
           <span className="grow" />
         </div>
-        <p className="muted small no-print" style={{ margin: '4px 0' }}>2 แผ่น: (1) เงินยืมและโครงการ เงินไปอยู่ที่ไหน (2) รายรับประจำเทียบรายจ่ายหมุนเวียนรายเดือน · ไม่มีชื่อผู้ถวาย</p>
-        <BridgePaper church={church} year={bridgeData.yearD} months={bridgeData.months} loans={loans} types={a.types} ref0={bridgeData.yearD.ref} />
+        <p className="muted small no-print" style={{ margin: '4px 0' }}>3 แผ่น: (1) เงินยืมและโครงการ (2) รายรับประจำเทียบรายจ่ายรายเดือน (3) เส้นเรื่องเงินและข้อสรุป · ไม่มีชื่อผู้ถวาย</p>
+        <BridgePaper church={church} year={bridgeData.yearD} months={bridgeData.months} loans={loans} types={a.types} ref0={bridgeData.yearD.ref} since={a.opening?.date} />
         <p className="muted small no-print" style={{ textAlign: 'center' }}>แตะที่หน้ากระดาษเพื่อขยาย (แตะอีกครั้งเพื่อย่อ)</p>
       </>
     )
