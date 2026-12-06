@@ -12,6 +12,7 @@ import { useWeekWithdraw } from '../lib/useWeekWithdraw'
 import { buildPeriod, type PeriodKind } from '../lib/periodData'
 import PeriodPaper from '../components/PeriodPaper'
 import CombinedPaper from '../components/CombinedPaper'
+import BridgePaper from '../components/BridgePaper'
 import { expenseLines, weekNotice } from '../lib/notice'
 import { periodReport } from '../lib/report'
 import { useBalances } from '../lib/useBalances'
@@ -46,6 +47,7 @@ export default function Summary({ year }: { year: number }) {
   const [notice, setNotice] = useState<PeriodKind | null>(null)
   const [combo, setCombo] = useState<PeriodKind | null>(null) // ภาพรวมเงินหมุนเวียน+กองทุน (เพิ่มใหม่ ไม่แทนใบสรุปเดิม)
   const comboPage = useRef<HTMLDivElement | null>(null)
+  const [bridge, setBridge] = useState(false) // เงินยืมและโครงการ + รายรับประจำเทียบรายจ่าย (เพิ่มใหม่)
   const [copy, setCopy] = useState<'evidence' | 'report' | 'public' | 'file'>(detail ? 'evidence' : 'public')
   const kind = detail ? copy : 'public'
   const periodic = notice === 'month' || notice === 'year'
@@ -63,6 +65,13 @@ export default function Summary({ year }: { year: number }) {
     return { tiles: [['🏠 หมุนเวียน', f(bw.own.balance)], ['💰 กองทุน', f(bw.fundTotal)], ['🧮 รวมเงินสด (ไม่รวมเงินกิจกรรม)', f(bw.total)], ['🔁 หนี้ภายใน', f(ls.fromFunds)], ['🧾 หนี้ภายนอก', f(ls.external)], ['🏞️ ภาระที่ดิน', '6,000,000'], ...(bw.act !== 0 ? [['🎈 เงินกิจกรรม (แยกต่างหาก)', f(bw.act)]] : [])] as [string, string][], withdraw: { totalC: wd.totalC, totalF: wd.totalF, total: wd.total }, follow: periodReport(rangeOf('week', year, { sunday }), a).follow.map((x) => x.text) }
   }, [bw, wd, loans, asOf, a, year, sunday])
   const pd = useMemo(() => (notice === 'month' || notice === 'year' ? buildPeriod(notice, year, month, a, loans) : null), [notice, year, month, a, loans])
+  const bridgeData = useMemo(() => {
+    if (!bridge) return null
+    const yearD = buildPeriod('year', year, 1, a, loans)
+    const curM = year === Number(today.slice(0, 4)) ? Number(today.slice(5, 7)) : 12
+    const months = Array.from({ length: curM }, (_, i) => buildPeriod('month', year, i + 1, a, loans))
+    return { yearD, months }
+  }, [bridge, year, a, loans, today])
   const cd = useMemo(() => (combo === 'month' || combo === 'year' ? buildPeriod(combo, year, month, a, loans) : null), [combo, year, month, a, loans])
   const n = useMemo(() => {
     const range = rangeOf('week', year, { sunday })
@@ -71,6 +80,19 @@ export default function Summary({ year }: { year: number }) {
   }, [a, year, sunday])
   const canExport = can(role, 'detail')
   const paperTools = { canExport, file: `สรุปรับจ่าย-${tag}-${stamp}`, title: `สรุปรายรับ-รายจ่าย ${church}` }
+  if (bridge && bridgeData) {
+    return (
+      <>
+        <div className="row no-print" style={{ margin: '8px 0', gap: 8 }}>
+          <button type="button" className="btn btn--ghost" onClick={() => setBridge(false)}>‹ สรุปและรายงาน</button>
+          <span className="grow" />
+        </div>
+        <p className="muted small no-print" style={{ margin: '4px 0' }}>2 แผ่น: (1) เงินยืมและโครงการ เงินไปอยู่ที่ไหน (2) รายรับประจำเทียบรายจ่ายหมุนเวียนรายเดือน · ไม่มีชื่อผู้ถวาย</p>
+        <BridgePaper church={church} year={bridgeData.yearD} months={bridgeData.months} loans={loans} types={a.types} ref0={bridgeData.yearD.ref} />
+        <p className="muted small no-print" style={{ textAlign: 'center' }}>แตะที่หน้ากระดาษเพื่อขยาย (แตะอีกครั้งเพื่อย่อ)</p>
+      </>
+    )
+  }
   if (combo && cd) {
     return (
       <>
@@ -116,8 +138,8 @@ export default function Summary({ year }: { year: number }) {
         {TABS.map((x) => <button key={x.k} type="button" role="tab" aria-selected={tab === x.k} className={`rtab${tab === x.k ? ' on' : ''}`} onClick={() => setTab(x.k)}>{x.t}</button>)}
       </div>
       {tab === 'week' && <WeekTab year={year} a={a} detail={detail} sunday={sunday} setSunday={setSunday} openNotice={() => setNotice('week')} />}
-      {tab === 'month' && <MonthTab year={year} a={a} detail={detail} month={month} setMonth={setMonth} openWeek={(s) => { setSunday(s); setTab('week') }} openNotice={() => setNotice('month')} openCombo={() => setCombo('month')} />}
-      {tab === 'year' && <YearTab year={year} a={a} detail={detail} loans={loans} openMonth={(m) => { setMonth(m); setTab('month') }} openNotice={() => setNotice('year')} openCombo={() => setCombo('year')} />}
+      {tab === 'month' && <MonthTab year={year} a={a} detail={detail} month={month} setMonth={setMonth} openWeek={(s) => { setSunday(s); setTab('week') }} openNotice={() => setNotice('month')} openCombo={() => setCombo('month')} openBridge={() => setBridge(true)} />}
+      {tab === 'year' && <YearTab year={year} a={a} detail={detail} loans={loans} openMonth={(m) => { setMonth(m); setTab('month') }} openNotice={() => setNotice('year')} openCombo={() => setCombo('year')} openBridge={() => setBridge(true)} />}
     </section>
   )
 }
