@@ -81,7 +81,7 @@ export default function BalancePage() {
       <div className="subtabs no-print" role="tablist" aria-label="เงินหมุนเวียน กองทุน รวม" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         {KINDS.map((x) => <Link key={x.k} role="tab" aria-selected={kind === x.k} className={`subtab-link${kind === x.k ? ' on' : ''}`} to={`/balance/${x.k}`}>{x.icon} {x.title}</Link>)}
       </div>
-      <p className="muted small asof" style={{ textAlign: 'center' }}>ยอด ณ {fmtDate(today)}{opening ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(opening.date)}` : ' · ยังไม่ได้ตั้งยอดยกมา (ตั้งค่า › ยอดยกมา)'}</p>
+      {kind !== 'total' && <p className="muted small asof" style={{ textAlign: 'center' }}>ยอด ณ {fmtDate(today)}{opening ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(opening.date)}` : ' · ยังไม่ได้ตั้งยอดยกมา (ตั้งค่า › ยอดยกมา)'}</p>}
 
       {kind === 'own' && (
         <>
@@ -147,10 +147,14 @@ export default function BalancePage() {
       )}
 
       {kind === 'total' && (
-        <section className="card" aria-label="รวมเงินทั้งหมด">
-          <h2>🧮 รวมเงินคริสตจักร</h2>
+        <>
           <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
           <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
+        </>
+      )}
+      {kind === 'total' && (
+        <section className="card" aria-label="รวมเงินทั้งหมด">
+          <h2>🧮 รวมเงินคริสตจักร</h2>
           <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</p>
           <p className="bigfig">{fmtBaht(b.total)} บาท</p>
           <table className="tbl tbl--paper" aria-label="รวมเงินทั้งหมด">
