@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import PdfTools from '../components/PdfTools'
 import TotalPaper from '../components/TotalPaper'
 import FundPaper from '../components/FundPaper'
-import FundNetPaper, { netRows } from '../components/FundNetPaper'
 import ScaledPage from '../components/ScaledPage'
 import { useSettings } from '../lib/data'
 import { Link, Navigate, useParams } from 'react-router-dom'
@@ -46,8 +45,6 @@ export default function BalancePage() {
   const church = useSettings().settings.churchName.split(' ')[0]
   const totalPaper = useRef<HTMLDivElement | null>(null)
   const fundPaper = useRef<HTMLDivElement | null>(null)
-  const netPaper = useRef<HTMLDivElement | null>(null)
-  const [netSheet, setNetSheet] = useState(false) // แผ่นยอดสิทธิ์กองทุนรวมเงินให้ยืม (ทดลองดู)
   const [fundSheet, setFundSheet] = useState(false) // แผ่นรายงานกองทุนแบบเดียวกับรวมเงินสด (ส่งออกได้)
   const ext = loans.items.filter((l) => l.lender.kind === 'person')
   const inn = loans.items.filter((l) => l.lender.kind !== 'person')
@@ -116,15 +113,6 @@ export default function BalancePage() {
       {kind === 'fund' && (
         <section className="card" aria-label="เงินกองทุน">
           <div className="no-print" style={{ margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setFundSheet((v) => !v)}>{fundSheet ? '✕ ปิดรายงานกองทุน' : '📄 รายงานกองทุน (ดูง่าย · ส่งออก PDF/รูป/พิมพ์)'}</button></div>
-          <div className="no-print" style={{ margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setNetSheet((v) => !v)}>{netSheet ? '✕ ปิดแผ่นยอดสิทธิ์' : '🧾 ยอดสิทธิ์กองทุน (รวมเงินที่ให้ยืมไป) · แผ่นทดลองดู'}</button></div>
-          {netSheet && (
-            <div style={{ margin: '0 0 10px' }}>
-              <PdfTools compact mode="full" els={() => (netPaper.current ? [netPaper.current] : [])} file={`ยอดสิทธิ์กองทุน-${today}.pdf`} title="ยอดสิทธิ์กองทุน" label="แผ่นยอดสิทธิ์กองทุน" />
-              <ScaledPage ref={netPaper}>
-                <FundNetPaper church={church} asOf={today} rows={netRows(funds.map((f) => ({ id: f.id, name: f.name, opening: f.opening, balance: f.balance })), loans.items, today)} loans={loans.items} nameOf={(id) => (id === 'own' || !id ? 'เงินหมุนเวียน' : types.find((t) => t.id === id)?.name ?? 'กองทุน')} />
-              </ScaledPage>
-            </div>
-          )}
           {fundSheet && (
             <div style={{ margin: '0 0 10px' }}>
               <PdfTools compact mode="full" els={() => (fundPaper.current ? [fundPaper.current] : [])} file={`เงินกองทุน-${today}.pdf`} title="เงินกองทุน" label="รายงานเงินกองทุน" />
@@ -162,7 +150,7 @@ export default function BalancePage() {
         <section className="card" aria-label="รวมเงินทั้งหมด">
           <h2>🧮 รวมเงินคริสตจักร</h2>
           <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
-          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} paperRef={(el) => { totalPaper.current = el }} />
+          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
           <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</p>
           <p className="bigfig">{fmtBaht(b.total)} บาท</p>
           <table className="tbl tbl--paper" aria-label="รวมเงินทั้งหมด">
