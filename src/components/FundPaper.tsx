@@ -1,4 +1,4 @@
-import { PaperHead } from './PaperSheets'
+import SheetTitle from './SheetTitle'
 import { Donut } from './StatCharts'
 import { fmtBaht, fmtDate } from '../lib/money'
 
@@ -12,28 +12,28 @@ export default function FundPaper({ church, asOf, since, total, inAccount, waiti
   const sum = pie.reduce((s, r) => s + r.value, 0) || 1
   return (
     <>
-      <PaperHead church={church} title="เงินกองทุน" sub={`ยอด ณ ${fmtDate(asOf)}${since ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(since)}` : ''}`} />
+      <SheetTitle color="#8a6a00" church={church} title="เงินกองทุนคริสตจักร" sub={`ยอด ณ ${fmtDate(asOf)}${since ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(since)}` : ''}`} />
       <div style={{ textAlign: 'center', fontSize: 13 }}>เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</div>
-      <div style={{ textAlign: 'center', fontSize: 40, fontWeight: 800, color: '#1a2b4c', margin: '2px 0' }}>{fmtBaht(total)} <span style={{ fontSize: 20 }}>บาท</span></div>
+      <div style={{ textAlign: 'center', fontSize: 40, fontWeight: 800, color: '#8a6a00', margin: '2px 0' }}>{fmtBaht(total)} <span style={{ fontSize: 20 }}>บาท</span></div>
       <div style={{ display: 'flex', gap: 6 }}>
-        {[['ในบัญชีกองทุน', inAccount, '#1a2b4c'], ['ถอนแล้ว รอนำฝาก', waiting, '#8a6a00'], ['ยังไม่ถอน', unwithdrawn, '#b3261e']].map(([l, v, c]) => <div key={l as string} style={{ ...keep, flex: 1, border: `2px solid ${c}`, borderRadius: 8, padding: '3px 4px', textAlign: 'center' }}><div style={{ fontSize: 11.5 }}>{l}</div><div style={{ fontSize: 17, fontWeight: 800, color: c as string }}>{m(v as number)}</div></div>)}
+        {[['ในบัญชีกองทุน', inAccount, '#8a6a00'], ['ถอนแล้ว รอนำฝาก', waiting, '#8a6a00'], ['ยังไม่ถอน', unwithdrawn, '#b3261e']].map(([l, v, c]) => <div key={l as string} style={{ ...keep, flex: 1, border: `2px solid ${c}`, borderRadius: 8, padding: '3px 4px', textAlign: 'center' }}><div style={{ fontSize: 11.5 }}>{l}</div><div style={{ fontSize: 17, fontWeight: 800, color: c as string }}>{m(v as number)}</div></div>)}
       </div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, marginTop: 6 }}>
-        <thead><tr style={{ ...keep, background: '#1a2b4c', color: '#fff', fontSize: 13 }}><th style={{ padding: '3px 6px', textAlign: 'left' }}>กองทุน</th><th style={{ padding: '3px 6px', textAlign: 'right', width: '24%' }}>เงินตั้งต้น</th><th style={{ padding: '3px 6px', textAlign: 'right', width: '24%' }}>คงเหลือตอนนี้</th></tr></thead>
+        <thead><tr style={{ ...keep, background: '#8a6a00', color: '#fff', fontSize: 13 }}><th style={{ padding: '3px 6px', textAlign: 'left' }}>กองทุน</th><th style={{ padding: '3px 6px', textAlign: 'right', width: '24%' }}>เงินตั้งต้น</th><th style={{ padding: '3px 6px', textAlign: 'right', width: '24%' }}>คงเหลือตอนนี้</th></tr></thead>
         <tbody>{funds.map((f) => <tr key={f.id} style={{ ...keep, borderBottom: '1px solid #bbb' }}>
-          <td style={{ padding: '3px 6px' }}><i style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 3, background: f.color, marginRight: 8, ...keep }} />💰 {f.name}<div style={{ fontSize: 11, color: '#555', marginLeft: 20 }}>เปลี่ยนแปลงระหว่างทาง: รับเข้า {m(f.moneyIn)} · จ่ายออก {m(f.moneyOut)}{f.balance < 0 ? ' · ติดลบ' : ''}</div></td>
+          <td style={{ padding: '2px 6px' }}><i style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 3, background: f.color, marginRight: 8, ...keep }} />💰 {f.name}<div style={{ fontSize: 11, color: '#555', marginLeft: 20 }}>เปลี่ยนแปลงระหว่างทาง: รับเข้า {m(f.moneyIn)} · จ่ายออก {m(f.moneyOut)}{f.balance < 0 ? ' · ติดลบ' : ''}</div></td>
           <td style={{ padding: '3px 6px', textAlign: 'right', color: f.opening ? '#111' : '#888' }}>{f.opening ? m(f.opening) : '–'}</td>
           <td style={{ padding: '3px 6px', textAlign: 'right', fontWeight: 700, color: f.balance < 0 ? '#b3261e' : '#111' }}>{f.balance < 0 ? '−' : ''}{m(Math.abs(f.balance))}</td>
         </tr>)}</tbody>
-        <tfoot><tr style={{ ...keep, background: '#eef1f7', fontWeight: 800 }}><td style={{ padding: '5px 6px' }}>รวมกองทุนทั้งหมด (ไม่รวมเงินกิจกรรม)</td><td style={{ padding: '5px 6px', textAlign: 'right' }}>{m(funds.reduce((t, f) => t + f.opening, 0))}</td><td style={{ padding: '5px 6px', textAlign: 'right' }}>{m(total)}</td></tr></tfoot>
+        <tfoot><tr style={{ ...keep, background: '#fbf3dc', fontWeight: 800 }}><td style={{ padding: '5px 6px' }}>รวมกองทุนทั้งหมด (ไม่รวมเงินกิจกรรม)</td><td style={{ padding: '5px 6px', textAlign: 'right' }}>{m(funds.reduce((t, f) => t + f.opening, 0))}</td><td style={{ padding: '5px 6px', textAlign: 'right' }}>{m(total)}</td></tr></tfoot>
       </table>
       {act !== 0 && <div style={{ ...keep, border: '2px solid #b3261e', background: '#fdecea', color: '#b3261e', borderRadius: 8, padding: '5px 10px', marginTop: 6, display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}><span>🎈 เงินกิจกรรม (แยกต่างหาก ไม่รวมในยอดข้างบน)</span><span>{fmtBaht(act)} บาท</span></div>}
       <div style={{ fontWeight: 800, fontSize: 15, marginTop: 8, borderBottom: '2px solid #111' }}>สัดส่วนเงินกองทุน (บาท · %)</div>
       <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 6 }}>
-        <div style={{ flex: 'none', ...keep }}><Donut rows={pie} tone="in" size={240} legend={false} /></div>
+        <div style={{ flex: 'none', ...keep }}><Donut rows={pie} tone="in" size={200} legend={false} /></div>
         <div style={{ flex: 1, fontSize: 14 }}>{pie.map((r) => <div key={r.label} style={{ ...keep, display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0', borderBottom: '1px solid #ddd' }}><i style={{ width: 12, height: 12, borderRadius: 3, background: r.color, flex: 'none', ...keep }} /><span style={{ flex: 1 }}>{r.label}</span><b>{m(r.value)}</b><span style={{ width: 52, textAlign: 'right' }}>{((r.value / sum) * 100).toFixed(1)}%</span></div>)}</div>
       </div>
-      <div style={{ fontSize: 11.5, color: '#444', marginTop: 'auto' }}>ยอดคำนวณจากยอดตั้งต้น + รายการที่บันทึกในแอป ควรเทียบกับยอดในสมุดบัญชีธนาคารและเงินสดจริงที่ขั้น 3 ปรับ · กองทุนที่ติดลบคือใช้ไปก่อนเงินเข้า</div>
+      <div style={{ fontSize: 11, color: '#444', marginTop: 'auto', paddingBottom: 18 }}>ยอดคำนวณจากยอดตั้งต้น + รายการที่บันทึกในแอป ควรเทียบกับสมุดบัญชีธนาคารและเงินสดจริง · กองทุนที่ติดลบคือใช้ไปก่อนเงินเข้า</div>
     </>
   )
 }

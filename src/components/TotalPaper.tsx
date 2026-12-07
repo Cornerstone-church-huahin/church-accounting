@@ -1,4 +1,4 @@
-import { PaperHead } from './PaperSheets'
+import SheetTitle from './SheetTitle'
 import { Donut } from './StatCharts'
 import { fmtBaht, fmtDate } from '../lib/money'
 
@@ -14,7 +14,7 @@ export default function TotalPaper({ church, asOf, since, total, own, ownColor, 
   return (
     <div className="no-print" aria-hidden="true" style={{ position: 'absolute', left: -10000, top: 0 }}>
       <div ref={paperRef} className="a4page">
-        <PaperHead church={church} title="รวมเงินคริสตจักร" sub={`ยอด ณ ${fmtDate(asOf)}${since ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(since)}` : ''}`} />
+        <SheetTitle color="#1a2b4c" church={church} title="เงินหมุนเวียนและเงินกองทุนคริสตจักร" sub={`ยอด ณ ${fmtDate(asOf)}${since ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(since)}` : ''}`} />
         <div style={{ textAlign: 'center', fontSize: 13 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</div>
         <div style={{ textAlign: 'center', fontSize: 40, fontWeight: 800, color: '#1a2b4c', margin: '4px 0' }}>{fmtBaht(total)} <span style={{ fontSize: 20 }}>บาท</span></div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
