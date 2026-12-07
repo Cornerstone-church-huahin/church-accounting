@@ -5,7 +5,7 @@ import { fmtBaht, fmtDate } from '../lib/money'
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const keep: React.CSSProperties = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties
 /** โทนอุ่น (ทอง-ส้ม-น้ำตาล-แดง) ประจำแผ่นกองทุน — ต่างจากแผ่นรวมเงินที่เป็นโทนเย็น */
-const WARM = ['#8a6a00', '#d9660a', '#c4332a', '#c99a14', '#a0522d', '#e8a33d', '#7a3b0e', '#d97b66', '#b8860b', '#e07a1f', '#9c2f2f', '#f0c04a']
+const WARM = ['#f59e0b', '#ef4444', '#f97316', '#eab308', '#ec4899', '#fb923c', '#facc15', '#f43f5e', '#fbbf24', '#e11d48', '#fdba74', '#fcd34d']
 export interface FundPaperRow { id: string; name: string; balance: number; opening: number; moneyIn: number; moneyOut: number; color: string }
 
 /** แผ่น A4 "เงินกองทุน" หน้าตาเดียวกับแผ่นรวมเงินคริสตจักร: ยอดรวมใหญ่ · ตารางกองทุน (ตั้งต้น/รับเข้า/จ่ายออกใต้ชื่อ) · เงินกิจกรรมแยก · วงกลมสัดส่วน — ไม่มีชื่อบุคคล */

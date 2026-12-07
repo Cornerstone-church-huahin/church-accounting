@@ -150,7 +150,7 @@ export default function BalancePage() {
         <section className="card" aria-label="รวมเงินทั้งหมด">
           <h2>🧮 รวมเงินคริสตจักร</h2>
           <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
-          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id] }))} act={b.act} paperRef={(el) => { totalPaper.current = el }} />
+          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} paperRef={(el) => { totalPaper.current = el }} />
           <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</p>
           <p className="bigfig">{fmtBaht(b.total)} บาท</p>
           <table className="tbl tbl--paper" aria-label="รวมเงินทั้งหมด">
