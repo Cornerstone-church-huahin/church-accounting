@@ -4,12 +4,17 @@ import { fmtBaht, fmtDate } from '../lib/money'
 
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const keep: React.CSSProperties = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties
+/** โทนเย็น (น้ำเงิน-เขียวอมฟ้า-ม่วง) ประจำแผ่นรวมเงิน — ต่างจากแผ่นกองทุนที่เป็นโทนอุ่น */
+const COOL = ['#1a2b4c', '#2557b8', '#0f7f8f', '#5b8def', '#7a3fb0', '#2a9d8f', '#6b7fb5', '#3a6ea5', '#9aa9d6', '#4c9f9f', '#8e6bbf', '#1f4f7a']
 export interface TotalRow { id: string; name: string; balance: number; color: string }
 
 /** แผ่น A4 "รวมเงินคริสตจักร" สำหรับส่งออก (PDF/รูป) — ตัวเลขและกราฟเดียวกับหน้ารวมเงินสด · ไม่มีชื่อบุคคล */
 export default function TotalPaper({ church, asOf, since, total, own, ownColor, funds, act, paperRef }: { church: string; asOf: string; since?: string; total: number; own: number; ownColor: string; funds: TotalRow[]; act: number; paperRef: (el: HTMLDivElement | null) => void }) {
-  const rows = [{ id: 'own', name: '🏠 เงินหมุนเวียน', balance: own, color: ownColor }, ...funds.map((f) => ({ ...f, name: `💰 ${f.name}` }))]
-  const pie = [{ label: 'เงินหมุนเวียน', value: Math.max(0, own), color: ownColor }, ...funds.map((f) => ({ label: f.name, value: Math.max(0, f.balance), color: f.color }))].filter((r) => r.value > 0).sort((a, b) => b.value - a.value)
+  const cool = (i: number) => COOL[i % COOL.length]
+  const rows0 = [{ id: 'own', name: '🏠 เงินหมุนเวียน', balance: own, color: ownColor }, ...funds.map((f) => ({ ...f, name: `💰 ${f.name}` }))]
+  const rows = rows0.map((r, i) => ({ ...r, color: cool(i) }))
+  const colorOf = new Map(rows.map((r) => [r.name.replace(/^[^ ]+ /, ''), r.color]))
+  const pie = [{ label: 'เงินหมุนเวียน', value: Math.max(0, own), color: cool(0) }, ...funds.map((f) => ({ label: f.name, value: Math.max(0, f.balance), color: colorOf.get(f.name) ?? f.color }))].filter((r) => r.value > 0).sort((a, b) => b.value - a.value)
   const sum = pie.reduce((s, r) => s + r.value, 0) || 1
   return (
     <div className="no-print" aria-hidden="true" style={{ position: 'absolute', left: -10000, top: 0 }}>
