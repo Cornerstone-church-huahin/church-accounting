@@ -26,28 +26,33 @@ export function netRows(funds: { id: string; name: string; opening: number; bala
  */
 export default function FundNetPaper({ church, asOf, rows, loans, nameOf }: { church: string; asOf: string; rows: NetRow[]; loans: Loan[]; nameOf: (id?: string) => string }) {
   const lenders = rows.filter((r) => r.lent > 0)
-  const totNet = rows.reduce((s, r) => s + r.net, 0), totCash = rows.reduce((s, r) => s + r.balance, 0)
   return (
     <>
-      <SheetTitle color={TEAL} church={church} title="ยอดสิทธิ์ของแต่ละกองทุน (รวมเงินที่ให้ยืมไป)" sub={`ข้อมูล ณ ${fmtDate(asOf)}`} />
+      <SheetTitle color={TEAL} church={church} title="กองทุนที่ถูกยืม: เงินตั้งต้น · ถูกยืม · ใช้คืน · ยอดสุทธิ" sub={`ข้อมูล ณ ${fmtDate(asOf)}`} />
       <div style={{ ...keep, background: '#e6f4f1', border: `1.5px solid ${TEAL}`, borderRadius: 8, padding: '5px 10px', fontSize: 13, lineHeight: 1.45 }}>
         กองทุนที่เงินสดเป็น 0 เพราะ <b>ให้กองทุนอื่นยืมไป</b> ไม่ได้แปลว่าเงินหายหรือหมด — ยังมีสิทธิ์รับคืน · ส่วนกองทุนที่ยืมมาใช้จะมียอด <b>ต้องคืน</b> ติดอยู่
       </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13.5, marginTop: 6 }}>
-        <thead><tr style={{ ...keep, background: TEAL, color: '#fff', fontSize: 11.5 }}>
-          <th style={{ padding: '3px 4px', textAlign: 'left' }}>กองทุน</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>เงินตั้งต้น</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>คืนแล้ว</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>เพิ่ม/ลด<br />จากตั้งต้น</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>เงินสด<br />ในกอง</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>ให้ยืม(+)/ยืม(−)<br />รอรับ/ต้องคืน</th><th style={{ padding: '3px 4px', textAlign: 'right' }}>= ยอดสิทธิ์</th>
-        </tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={r.id} style={{ ...keep, background: i % 2 ? '#f4faf8' : '#fff', borderBottom: '1px solid #cfe3df' }}>
-          <td style={{ padding: '3px 4px', fontWeight: 700 }}>{r.name}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', color: r.opening ? '#111' : '#888' }}>{r.opening ? m(r.opening) : '–'}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', color: r.repaid > 0 ? '#1b6b3a' : r.repaid < 0 ? '#b3261e' : '#888', fontWeight: r.repaid ? 700 : 400 }}>{r.repaid ? `${r.repaid > 0 ? '+' : '−'}${m(Math.abs(r.repaid))}` : '–'}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', color: r.change < 0 ? '#b3261e' : r.change > 0 ? '#1b6b3a' : '#888' }}>{r.change ? `${r.change > 0 ? '+' : '−'}${m(Math.abs(r.change))}` : '–'}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', color: r.balance < 0 ? '#b3261e' : '#111' }}>{sg(r.balance)}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', fontWeight: 700 }}>{r.lent || r.owed ? <>{r.lent ? <span style={{ color: TEAL }}>+{m(r.lent)}</span> : null}{r.lent && r.owed ? ' ' : ''}{r.owed ? <span style={{ color: '#b3261e' }}>−{m(r.owed)}</span> : null}</> : <span style={{ color: '#888', fontWeight: 400 }}>–</span>}</td>
-          <td style={{ padding: '3px 4px', textAlign: 'right', fontWeight: 800, color: r.net < 0 ? '#b3261e' : '#111' }}>{sg(r.net)}</td>
-        </tr>)}</tbody>
-        <tfoot><tr style={{ ...keep, background: '#dff1ed', fontWeight: 800 }}><td style={{ padding: '4px 4px' }}>รวมทุกกองทุน</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>{m(rows.reduce((s, r) => s + r.opening, 0))}</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>{sg(rows.reduce((s, r) => s + r.repaid, 0))}</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>{sg(rows.reduce((s, r) => s + r.change, 0))}</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>{sg(totCash)}</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>+{m(rows.reduce((s, r) => s + r.lent, 0))} −{m(rows.reduce((s, r) => s + r.owed, 0))}</td><td style={{ padding: '4px 4px', textAlign: 'right' }}>{sg(totNet)}</td></tr></tfoot>
-      </table>
+      {(() => {
+        const ln = (r: NetRow) => { const ls = loans.filter((l) => !l.deleted && l.lender.kind === 'fund' && l.lender.fundId === r.id); const out = ls.reduce((t, l) => t + l.principal, 0); return { out, back: ls.reduce((t, l) => t + l.repayments.reduce((u, x) => u + x.amount, 0), 0) } }
+        const th: React.CSSProperties = { padding: '4px 6px', textAlign: 'right' }, td: React.CSSProperties = { padding: '4px 6px', textAlign: 'right', borderBottom: '1px solid #cfe3df' }
+        return (
+          <>
+            <div style={{ fontWeight: 800, fontSize: 14, marginTop: 8, color: TEAL }}>กองทุนที่ถูกยืมเงินไป</div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+              <thead><tr style={{ ...keep, background: TEAL, color: '#fff', fontSize: 12.5 }}><th style={{ ...th, textAlign: 'left' }}>กองทุน</th><th style={th}>เงินตั้งต้น</th><th style={th}>ถูกยืม</th><th style={th}>ใช้คืน</th><th style={th}>ยอดสุทธิ<br /><span style={{ fontWeight: 400, fontSize: 10.5 }}>(ถูกยืม − ใช้คืน = ยังรอรับคืน)</span></th></tr></thead>
+              <tbody>{lenders.length === 0 ? <tr><td colSpan={5} style={{ ...td, textAlign: 'center', color: '#777' }}>ไม่มีกองทุนที่ถูกยืม</td></tr> : lenders.map((r, i) => { const x = ln(r); return <tr key={r.id} style={{ ...keep, background: i % 2 ? '#f4faf8' : '#fff' }}><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{r.name}</td><td style={{ ...td, color: r.opening ? '#111' : '#888' }}>{r.opening ? m(r.opening) : '–'}</td><td style={td}>{m(x.out)}</td><td style={{ ...td, color: x.back ? '#1b6b3a' : '#888', fontWeight: x.back ? 700 : 400 }}>{x.back ? m(x.back) : '–'}</td><td style={{ ...td, fontWeight: 800, color: '#b3261e' }}>{m(x.out - x.back)}</td></tr> })}</tbody>
+              <tfoot><tr style={{ ...keep, background: '#dff1ed', fontWeight: 800 }}><td style={{ ...td, textAlign: 'left' }}>รวม</td><td style={td}>{m(lenders.reduce((t, r) => t + r.opening, 0))}</td><td style={td}>{m(lenders.reduce((t, r) => t + ln(r).out, 0))}</td><td style={td}>{m(lenders.reduce((t, r) => t + ln(r).back, 0))}</td><td style={{ ...td, color: '#b3261e' }}>{m(lenders.reduce((t, r) => t + ln(r).out - ln(r).back, 0))}</td></tr></tfoot>
+            </table>
+            {rows.some((r) => r.owed > 0) && <>
+              <div style={{ fontWeight: 800, fontSize: 14, marginTop: 10, color: '#b3261e' }}>กองทุนที่ยืมมาใช้</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                <thead><tr style={{ ...keep, background: '#b3261e', color: '#fff', fontSize: 12.5 }}><th style={{ ...th, textAlign: 'left' }}>กองทุน</th><th style={th}>เงินสดในกอง</th><th style={th}>ยืมมาทั้งหมด</th><th style={th}>คืนแล้ว</th><th style={th}>ยังต้องคืน</th></tr></thead>
+                <tbody>{rows.filter((r) => r.owed > 0).map((r, i) => { const bs = loans.filter((l) => !l.deleted && l.borrower === r.id); const inn = bs.reduce((t, l) => t + l.principal, 0); const bk = bs.reduce((t, l) => t + l.repayments.reduce((u, x) => u + x.amount, 0), 0); return <tr key={r.id} style={{ ...keep, background: i % 2 ? '#fdf3f2' : '#fff' }}><td style={{ ...td, textAlign: 'left', fontWeight: 700 }}>{r.name}</td><td style={{ ...td, color: r.balance < 0 ? '#b3261e' : '#111' }}>{sg(r.balance)}</td><td style={td}>{m(inn)}</td><td style={{ ...td, color: bk ? '#1b6b3a' : '#888' }}>{bk ? m(bk) : '–'}</td><td style={{ ...td, fontWeight: 800, color: '#b3261e' }}>{m(r.owed)}</td></tr> })}</tbody>
+              </table>
+            </>}
+          </>
+        )
+      })()}
       {lenders.length > 0 && <div style={{ fontWeight: 800, fontSize: 14, marginTop: 8, color: TEAL }}>เรื่องเงินที่ให้ยืมไป</div>}
       {lenders.map((r) => {
         const ls = loans.filter((l) => !l.deleted && l.lender.kind === 'fund' && l.lender.fundId === r.id)
@@ -59,7 +64,7 @@ export default function FundNetPaper({ church, asOf, rows, loans, nameOf }: { ch
           </div>
         )
       })}
-      <div style={{ fontSize: 11, color: '#444', marginTop: 'auto', paddingBottom: 18 }}>คืนแล้ว + คือได้รับคืนจากผู้ยืม − คือคืนให้ผู้ให้ยืมไปแล้ว · ยอดสิทธิ์ = เงินสดในกอง + ให้ยืมไปรอรับคืน − ยืมมาต้องคืน · ตัวเลขชุดเดียวกับหน้ากองทุนและหนี้ภายใน ไม่แก้ยอดเงินจริง</div>
+      <div style={{ fontSize: 11, color: '#444', marginTop: 'auto', paddingBottom: 18 }}>ยอดสุทธิ = เงินที่ถูกยืมไป − เงินที่ใช้คืนแล้ว (ยังเป็นสิทธิ์ของกองทุนนั้น) · ตัวเลขชุดเดียวกับหน้ากองทุนและหนี้ภายใน ไม่แก้ยอดเงินจริง</div>
     </>
   )
 }
