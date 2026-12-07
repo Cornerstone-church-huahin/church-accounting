@@ -1,3 +1,4 @@
+import ScaledPage from './ScaledPage'
 import SheetTitle from './SheetTitle'
 import { Donut } from './StatCharts'
 import { fmtBaht, fmtDate } from '../lib/money'
@@ -19,8 +20,8 @@ export default function TotalPaper({ church, asOf, since, total, own, ownOpening
   const calc = (r: { id: string }) => { const l = lend(r.id), b = borrow(r.id); return { out: l.out, back: l.back, wait: l.wait, owe: b.owe } } // ใช้คืนแสดงเฉพาะฝั่งผู้ให้ยืม (ได้รับคืน) ฝั่งผู้ยืมไม่แสดงซ้ำ
   const sum = pie.reduce((s, r) => s + r.value, 0) || 1
   return (
-    <div className="no-print" aria-hidden="true" style={{ position: 'absolute', left: -10000, top: 0 }}>
-      <div ref={paperRef} className="a4page">
+    <ScaledPage ref={paperRef}>
+      <>
         <SheetTitle color="#1a2b4c" church={church} title="เงินหมุนเวียนและเงินกองทุนคริสตจักร" sub={`ยอด ณ ${fmtDate(asOf)}${since ? ` · นับต่อจากยอดตั้งต้น ${fmtDate(since)}` : ''}`} />
         <div style={{ textAlign: 'center', fontSize: 13 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</div>
         <div style={{ textAlign: 'center', fontSize: 40, fontWeight: 800, color: '#1a2b4c', margin: '4px 0' }}>{fmtBaht(total)} <span style={{ fontSize: 20 }}>บาท</span></div>
@@ -37,7 +38,7 @@ export default function TotalPaper({ church, asOf, since, total, own, ownOpening
           <div style={{ flex: 1, fontSize: 14 }}>{pie.map((r) => <div key={r.label} style={{ ...keep, display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0', borderBottom: '1px solid #ddd' }}><i style={{ width: 12, height: 12, borderRadius: 3, background: r.color, flex: 'none', ...keep }} /><span style={{ flex: 1 }}>{r.label}</span><b>{m(r.value)}</b><span style={{ width: 52, textAlign: 'right' }}>{((r.value / sum) * 100).toFixed(1)}%</span></div>)}</div>
         </div>
         <div style={{ fontSize: 11.5, color: '#444', marginTop: 'auto' }}>ยอดคำนวณจากยอดตั้งต้น + รายการที่บันทึกในแอป ควรเทียบกับยอดในสมุดบัญชีธนาคารและเงินสดจริงที่ขั้น 3 ปรับ · ถูกยืม = ให้กองทุนอื่นยืมไป · ใช้คืน = ได้รับคืนแล้ว</div>
-      </div>
-    </div>
+      </>
+    </ScaledPage>
   )
 }
