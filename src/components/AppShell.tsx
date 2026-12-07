@@ -150,6 +150,7 @@ export default function AppShell() {
           </section>
         )}
         {role === 'admin' && ms.pendingCount > 0 && <Link to="/settings" className="role-bar role-bar--req" role="status">🔔 มีผู้ขอร่วมใช้ <b>{ms.pendingCount} คน</b> รอคุณอนุมัติ — กดเพื่อดูชื่อและให้สิทธิ์</Link>}
+        {role === 'admin' && <div className="no-print" aria-label="เวอร์ชันของแอป" style={{ position: 'fixed', left: 6, bottom: 'calc(4.2rem + env(safe-area-inset-bottom, 0px))', zIndex: 30, fontSize: 9.5, lineHeight: 1.2, color: '#5b6577', background: 'rgba(255,255,255,.75)', borderRadius: 6, padding: '1px 5px', pointerEvents: 'none' }}>v {__BUILD__} · {__SHA__}</div>}
         {roToast && <p className="role-toast" role="alert">🔒 สิทธิ์ของท่านทำรายการนี้ไม่ได้</p>}
 
         {role === 'paused' ? (
