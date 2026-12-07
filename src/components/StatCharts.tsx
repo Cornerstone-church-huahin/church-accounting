@@ -117,7 +117,7 @@ const INC_SHADES = ['#0f5c31', '#1b8a4b', '#3fa86a', '#6cc08c', '#95d3ad', '#b9e
 const OUT_SHADES = ['#7a1a14', '#b3261e', '#cf5a52', '#df8a84', '#ebaea9', '#f3c9c5', '#f8dddb', '#fcecea']
 
 /** วงกลมชิ้นเค้ก (โดนัท) + คำอธิบายชิ้น เรียงมากไปน้อย: ชื่อ · จำนวนเงิน · เปอร์เซ็นต์ */
-export function Donut({ rows, tone, size = 150 }: { rows: { label: string; value: number; /** สีประจำชิ้น (ไม่ใส่ = เฉดสีตามประเภท) */ color?: string }[]; tone: 'in' | 'out'; size?: number }) {
+export function Donut({ rows, tone, size = 150, legend = true }: { /** false = ไม่แสดงตารางอธิบายชิ้นข้างวงกลม (ใช้เมื่อมีตารางของตัวเองอยู่แล้ว) */ legend?: boolean; rows: { label: string; value: number; /** สีประจำชิ้น (ไม่ใส่ = เฉดสีตามประเภท) */ color?: string }[]; tone: 'in' | 'out'; size?: number }) {
   const total = rows.reduce((s, r) => s + r.value, 0)
   const shades = tone === 'in' ? INC_SHADES : OUT_SHADES
   if (total <= 0) return <p className="muted small">ยังไม่มีรายการในช่วงนี้</p>
@@ -139,7 +139,7 @@ export function Donut({ rows, tone, size = 150 }: { rows: { label: string; value
         <text x={c} y={c - 2} textAnchor="middle" fontSize={10} fill={MUTED}>รวม</text>
         <text x={c} y={c + 12} textAnchor="middle" fontSize={12} fontWeight={700} fill={INK}>{Math.round(total / 100).toLocaleString('en-US')}</text>
       </svg>
-      <table className="pie-legend">
+      {legend && <table className="pie-legend">
         <tbody>
           {slices.map((s) => (
             <tr key={s.label}>
@@ -150,7 +150,7 @@ export function Donut({ rows, tone, size = 150 }: { rows: { label: string; value
             </tr>
           ))}
         </tbody>
-      </table>
+      </table>}
     </div>
   )
 }

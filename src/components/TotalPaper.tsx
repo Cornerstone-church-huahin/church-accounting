@@ -24,7 +24,7 @@ export default function TotalPaper({ church, asOf, since, total, own, ownColor, 
         {act !== 0 && <div style={{ ...keep, border: '2px solid #b3261e', background: '#fdecea', color: '#b3261e', borderRadius: 8, padding: '5px 10px', marginTop: 6, display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}><span>🎈 เงินกิจกรรม (แยกต่างหาก ไม่รวมในยอดข้างบน)</span><span>{fmtBaht(act)} บาท</span></div>}
         <div style={{ fontWeight: 800, fontSize: 15, marginTop: 8, borderBottom: '2px solid #111' }}>สัดส่วนเงินทั้งหมด (บาท · %)</div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 6 }}>
-          <div style={{ flex: 'none', ...keep }}><Donut rows={pie} tone="in" size={260} /></div>
+          <div style={{ flex: 'none', ...keep }}><Donut rows={pie} tone="in" size={260} legend={false} /></div>
           <div style={{ flex: 1, fontSize: 14 }}>{pie.map((r) => <div key={r.label} style={{ ...keep, display: 'flex', alignItems: 'center', gap: 6, padding: '3px 0', borderBottom: '1px solid #ddd' }}><i style={{ width: 12, height: 12, borderRadius: 3, background: r.color, flex: 'none', ...keep }} /><span style={{ flex: 1 }}>{r.label}</span><b>{m(r.value)}</b><span style={{ width: 52, textAlign: 'right' }}>{((r.value / sum) * 100).toFixed(1)}%</span></div>)}</div>
         </div>
         <div style={{ fontSize: 11.5, color: '#444', marginTop: 'auto' }}>ยอดคำนวณจากยอดตั้งต้น + รายการที่บันทึกในแอป ควรเทียบกับยอดในสมุดบัญชีธนาคารและเงินสดจริงที่ขั้น 3 ปรับ</div>

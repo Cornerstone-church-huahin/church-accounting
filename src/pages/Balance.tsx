@@ -1,6 +1,8 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import PdfTools from '../components/PdfTools'
 import TotalPaper from '../components/TotalPaper'
+import FundPaper from '../components/FundPaper'
+import ScaledPage from '../components/ScaledPage'
 import { useSettings } from '../lib/data'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import FundPendingPanel from '../components/FundPendingPanel'
@@ -42,6 +44,8 @@ export default function BalancePage() {
   const role = useRole()
   const church = useSettings().settings.churchName.split(' ')[0]
   const totalPaper = useRef<HTMLDivElement | null>(null)
+  const fundPaper = useRef<HTMLDivElement | null>(null)
+  const [fundSheet, setFundSheet] = useState(false) // แผ่นรายงานกองทุนแบบเดียวกับรวมเงินสด (ส่งออกได้)
   const ext = loans.items.filter((l) => l.lender.kind === 'person')
   const inn = loans.items.filter((l) => l.lender.kind !== 'person')
   const sums = summarizeLoans(loans.items)
@@ -108,6 +112,15 @@ export default function BalancePage() {
 
       {kind === 'fund' && (
         <section className="card" aria-label="เงินกองทุน">
+          <div className="no-print" style={{ margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setFundSheet((v) => !v)}>{fundSheet ? '✕ ปิดรายงานกองทุน' : '📄 รายงานกองทุน (ดูง่าย · ส่งออก PDF/รูป/พิมพ์)'}</button></div>
+          {fundSheet && (
+            <div style={{ margin: '0 0 10px' }}>
+              <PdfTools compact mode="full" els={() => (fundPaper.current ? [fundPaper.current] : [])} file={`เงินกองทุน-${today}.pdf`} title="เงินกองทุน" label="รายงานเงินกองทุน" />
+              <ScaledPage ref={fundPaper}>
+                <FundPaper church={church} asOf={today} since={opening?.date} total={fundSum} inAccount={fundSum - fsplit.wait - fsplit.unw} waiting={fsplit.wait} unwithdrawn={fsplit.unw} act={b.act} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, opening: f.opening, moneyIn: f.moneyIn, moneyOut: f.moneyOut, color: fc[f.id] }))} />
+              </ScaledPage>
+            </div>
+          )}
           <div className="cardhead cardhead--fund"><h2>💰 เงินกองทุน</h2><FundPendingPanel funds={fundAcc.rows} canWrite={can(role, 'statement')} /></div>
           <div className="fundsplit" role="status" aria-label="เงินกองทุนทั้งหมด แยกในบัญชี ถอนแล้ว และยังไม่ถอน">
             <div className="fundsplit__i fundsplit__i--all"><span>{fsplit.act !== 0 ? "รวมกองทุน (ไม่รวมเงินกิจกรรม)" : "รวมทุกกองทุน"}</span><b className="num">{fmtBaht(b.fundTotal)}</b></div>
