@@ -162,9 +162,12 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
   if (split) {
     const CR = 24, FR = 7
     const circ = all.filter((x) => !isFund(x)), fund = all.filter(isFund)
-    const np = Math.max(1, Math.ceil(circ.length / CR), Math.ceil(fund.length / FR))
-    const tbl = (xs: IncomeEntry[], k: number, per: number, title: string, color: string, tint: string) => {
+    const np = Math.max(1, Math.ceil((circ.length + (blank ? 0 : (loanLines?.length ?? 0))) / CR), Math.ceil(fund.length / FR))
+    const tbl = (xs: IncomeEntry[], k: number, per: number, title: string, color: string, tint: string, ref?: LoanLine[]) => {
       const rows = xs.slice(k * per, (k + 1) * per)
+      const lns = ref && !blank && k === np - 1 ? ref : []
+      const donated = xs.reduce((a, x) => a + x.amount, 0)
+      const net = lns.reduce((a, l) => a + (l.dir === 'in' ? l.amount : -l.amount), 0)
       return (
         <>
           <div style={{ fontWeight: 800, fontSize: 13.5, background: tint, borderLeft: `6px solid ${color}`, padding: '2px 8px', margin: '4px 0 2px' }}>{title}</div>
@@ -174,6 +177,12 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
             <tbody>
               {Array.from({ length: per }, (_, i) => {
                 const x = rows[i]
+                const ln = !x ? lns[i - rows.length] : undefined
+                if (ln) return (
+                  <tr key={i} style={{ background: '#fff8e1', fontStyle: 'italic' }}>
+                    <td style={{ fontSize: 11 }}>{fmtDate(ln.date)}</td><td /><td>{ln.text} <span style={{ fontSize: 10 }}>(เงินยืม ไม่ใช่เงินถวาย)</span></td><td /><td /><td /><td /><td className="num"><b>{ln.dir === 'out' ? '−' : ''}{m(ln.amount)}</b></td><td />
+                  </tr>
+                )
                 return (
                   <tr key={i} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                     <td style={{ fontSize: 11 }}>{x ? fmtDate(x.date) : ''}</td>
@@ -189,7 +198,7 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
                 )
               })}
             </tbody>
-            <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น ({title.replace('รายรับเงิน', '')}){np > 1 ? ' แผ่นนี้' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr></tfoot>
+            <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น ({title.replace('รายรับเงิน', '')}){np > 1 ? ' แผ่นนี้' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr>{lns.length > 0 && <tr style={{ background: '#fff3c4' }}><td colSpan={3}>รวมถวาย + เงินยืม (เงินที่ใช้บริหารสัปดาห์นี้)</td><td colSpan={4} /><td className="num"><b>{m(donated + net)}</b></td><td /></tr>}</tfoot>
           </table>
         </>
       )
@@ -201,9 +210,8 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
           <ScaledPage key={k} className="a4page a4page--inc" ref={(el) => { refs.current[k] = el }}>
             <>
               <PaperHead church={church} title="ใบบันทึกการถวาย" sub={`${heading}${np > 1 ? ` · แผ่นที่ ${k + 1}/${np}` : ''}`} compact />
-              <div style={{ flex: 3, minHeight: 0 }}>{tbl(circ, k, CR, 'รายรับเงินหมุนเวียน', '#1a2b4c', '#eef1f7')}</div>
+              <div style={{ flex: 3, minHeight: 0 }}>{tbl(circ, k, CR, 'รายรับเงินหมุนเวียน', '#1a2b4c', '#eef1f7', loanLines)}</div>
               <div style={{ flex: 1, minHeight: 0 }}>{tbl(fund, k, FR, 'รายรับเงินกองทุน', '#b8860b', '#fbf3d9')}</div>
-              {k === 0 && !blank && <LoanRef lines={loanLines ?? []} donated={tot(circ)} />}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginTop: 6 }}>
                 <div>{blank ? <>รวมจากตู้ถวาย .......................... บาท · รวมจากการโอน .......................... บาท<br /><b>ยอดรวมทั้งตู้ถวาย (หมุนเวียน + กองทุน) .......................... บาท</b></> : <>รวมจากตู้ถวาย {m(sum(all, 'cash'))} บาท · รวมจากการโอน {m(sum(all, 'transfer'))} บาท<br /><b>ยอดรวมทั้งตู้ถวาย (หมุนเวียน + กองทุน) {m(tot(all))} บาท</b> <span className="small">(หมุนเวียน {m(tot(circ))} · กองทุน {m(tot(fund))})</span></>}</div>
                 <div>ลงชื่อผู้ตรวจนับ 1 ..........................................<br />ลงชื่อผู้ตรวจนับ 2 ..........................................</div>
