@@ -128,30 +128,50 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const actLog = useLiveActs(ns)
   const tripOf = (id: string) => tlogs.list.find((x) => x.id === id)
   /** แก้/เพิ่มจุด (เฉพาะแอดมิน): ชื่อ + พิกัด (พิมพ์ lat, lng หรือวางลิงก์แผนที่) */
-  const [pe, setPe] = useState<{ ref?: { id: string; i: number }; addTo?: string; name: string; coord: string } | null>(null)
+  const [pe, setPe] = useState<{ ref?: { id: string; i: number }; addTo?: string; newFor?: { vehicle: string; date: string }; name: string; coord: string; time: string } | null>(null)
   const [peErr, setPeErr] = useState('')
-  const openEdit = (r: { id: string; i: number }) => { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) { setPeErr(''); setPe({ ref: r, name: p.name, coord: formatCoord(p) }) } }
-  const openAdd = (id: string) => { const t = tripOf(id); if (t) { setPeErr(''); setPe({ addTo: id, name: tripPoints(t)[0]?.name ?? '', coord: '' }) } }
+  const t24 = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const atOf = (d: string, hm: string) => { const m = hm.trim().match(/^(\d{1,2})[:.](\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return null; return new Date(`${d}T${m[1].padStart(2, '0')}:${m[2]}:00`).getTime() }
+  const openEdit = (r: { id: string; i: number }) => { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) { setPeErr(''); setPe({ ref: r, name: p.name, coord: formatCoord(p), time: t24(p.at) }) } }
+  /** เพิ่มจุดท้ายรอบ: รอบที่มีจุดปักหมุดอยู่แล้ว = ต่อท้ายรอบนั้น · รอบที่มีแต่เช็คอิน = สร้างรอบการเดินทางใหม่ของรถคันนั้น */
+  const openAdd = (round: { at: number; who: string; ref?: { id: string } }[]) => {
+    const last = Math.max(...round.map((x) => x.at)), ref = [...round].reverse().find((x) => x.ref)?.ref
+    const defAt = date === todayISO() ? Math.max(Date.now(), last + 60_000) : last + 60_000
+    setPeErr('')
+    setPe(ref ? { addTo: ref.id, name: tripPoints(tripOf(ref.id) ?? ({} as TripLog))[0]?.name ?? '', coord: '', time: t24(defAt) } : { newFor: { vehicle: round[0].who, date }, name: '', coord: '', time: t24(defAt) })
+  }
   const savePe = async (gps?: Coord) => {
     if (!pe) return
     const name = pe.name.trim()
     if (!name) return setPeErr('ใส่ชื่อจุดก่อน')
     const c = gps ?? (pe.coord.trim() ? parseCoords(pe.coord) : null)
     if (pe.coord.trim() && !gps && !c) return setPeErr('อ่านพิกัดไม่ได้ — พิมพ์เช่น 12.5481, 99.9621 หรือวางลิงก์ Google Maps')
+    const baseDate = pe.ref ? tripOf(pe.ref.id)?.date : pe.addTo ? tripOf(pe.addTo)?.date : pe.newFor?.date
+    const at = atOf(baseDate ?? date, pe.time)
+    if (at == null) return setPeErr('เวลาไม่ถูกต้อง — พิมพ์เช่น 15:30')
+    const sorted = (xs: ReturnType<typeof tripPoints>) => [...xs].sort((x, y) => x.at - y.at)
+    const uniq = (xs: ReturnType<typeof tripPoints>, v: number, skip = -1) => { let z = v; while (xs.some((q, j) => j !== skip && q.at === z)) z += 1000; return z }
     if (pe.ref) {
       const t = tripOf(pe.ref.id); if (!t) return
-      const ok = await tlogs.put([await rebuildTrip(t, tripPoints(t).map((p, j) => (j === pe.ref!.i ? { ...p, name, ...(c ? { lat: c.lat, lng: c.lng } : {}) } : p)), church)])
+      const pts = tripPoints(t), i = pe.ref.i
+      const ok = await tlogs.put([await rebuildTrip(t, sorted(pts.map((p, j) => (j === i ? { ...p, name, at: uniq(pts, at, i), ...(c ? { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 } : {}) } : p))), church)])
       if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
       return
     }
-    const t = tripOf(pe.addTo ?? ''); if (!t) return
     if (!c) return setPeErr('ใส่พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”')
-    const pts = tripPoints(t)
-    if (nearPoint(pts, c)) return setPeErr('จุดนี้อยู่ใกล้จุดที่ปักไว้แล้ว (ภายใน 50 ม.) — ไม่เพิ่มซ้ำ')
-    const last = Math.max(...pts.map((q) => q.at))
-    const at = t.date === todayISO() ? Math.max(Date.now(), last + 1000) : last + 60_000
     const me = getMe()
-    const ok = await tlogs.put([await rebuildTrip(t, [...pts, { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6, name, at, ...(me?.name ? { by: me.name } : {}) }], church)])
+    const np = { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6, name, ...(me?.name ? { by: me.name } : {}) }
+    if (pe.addTo) {
+      const t = tripOf(pe.addTo); if (!t) return
+      const pts = tripPoints(t)
+      if (nearPoint(pts, c)) return setPeErr('จุดนี้อยู่ใกล้จุดที่ปักไว้แล้ว (ภายใน 50 ม.) — ไม่เพิ่มซ้ำ')
+      const ok = await tlogs.put([await rebuildTrip(t, sorted([...pts, { ...np, at: uniq(pts, at) }]), church)])
+      if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+      return
+    }
+    const nf = pe.newFor; if (!nf) return
+    const t: TripLog = { id: `trip-qp-${at.toString(36)}-${Math.random().toString(36).slice(2, 5)}`, date: nf.date, vehicle: nf.vehicle, title: name, km: 0, roundTrip: true, qp: true, closed: true, by: me?.name ?? '', at, updated: 0 }
+    const ok = await tlogs.put([await rebuildTrip(t, [{ ...np, at }], church)])
     if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
   }
   const gpsAdd = () => {
@@ -255,10 +275,11 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
       {pe && adminEdit && <Sheet title={pe.ref ? '✎ แก้จุด' : '＋ เพิ่มจุด'} onClose={() => setPe(null)}>
         <div className="field"><label htmlFor="pe-name">ชื่อจุด</label><input id="pe-name" className="input" value={pe.name} onChange={(e) => setPe({ ...pe, name: e.target.value })} /></div>
         <div className="field"><label htmlFor="pe-co">พิกัด (เฉพาะแอดมิน)</label><input id="pe-co" className="input" inputMode="text" placeholder="12.5481, 99.9621 หรือวางลิงก์ Google Maps" value={pe.coord} onChange={(e) => setPe({ ...pe, coord: e.target.value })} /><span className="small muted">{pe.ref ? 'แก้พิกัดได้ ถ้าไม่เปลี่ยนก็ปล่อยไว้' : 'พิมพ์พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”'}</span></div>
+        <div className="field"><label htmlFor="pe-tm">เวลาที่ไป (ชั่วโมง:นาที เช่น 15:30)</label><input id="pe-tm" className="input" inputMode="numeric" placeholder="15:30" value={pe.time} onChange={(e) => setPe({ ...pe, time: e.target.value })} /></div>
         {peErr && <p className="small" role="alert" style={{ color: '#c0392b' }}>{peErr}</p>}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn--gold" onClick={() => void savePe()}>บันทึก</button>
-          {!pe.ref && tripOf(pe.addTo ?? '')?.date === todayISO() && <button type="button" className="btn" onClick={gpsAdd}>📍 ใช้ตำแหน่งตอนนี้</button>}
+          {!pe.ref && (pe.newFor?.date ?? tripOf(pe.addTo ?? '')?.date) === todayISO() && <button type="button" className="btn" onClick={gpsAdd}>📍 ใช้ตำแหน่งตอนนี้</button>}
           <button type="button" className="btn" onClick={() => setPe(null)}>ยกเลิก</button>
         </div>
       </Sheet>}
@@ -285,7 +306,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                     </li>))}
                   {church && <li>⛪ กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></li>}
                 </ol>
-                {adminEdit && (() => { const last = [...t].reverse().find((x) => x.ref); return last?.ref ? <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => openAdd(last.ref!.id)}>＋ เพิ่มจุดต่อท้ายรอบนี้</button></p> : null })()}
+                {adminEdit && byVehicle && vehicleOf(t[0].who) && <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => openAdd(t)}>＋ เพิ่มจุด (ก่อนกลับคริสตจักร)</button></p>}
               </section>
             )
           })}
