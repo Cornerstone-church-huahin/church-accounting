@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import MoneyInput from './MoneyInput'
 import { fmtBaht, fmtDate, newId, todayISO } from '../lib/money'
 import { isInternalLoan, loanBalance, lenderLabel, repaidOf, summarizeLoans } from '../lib/loans'
@@ -11,8 +11,10 @@ interface Draft { id?: string; borrower: string; kind: 'person' | 'fund' | 'own'
 const blank = (fundId: string): Draft => ({ borrower: '', kind: 'person', name: '', fundId, purpose: '', date: todayISO(), principal: null, note: '' })
 
 /** ทะเบียนเงินยืม: เพิ่ม/แก้/ลบได้ทุกเมื่อ ไม่ต้องมีตัวเลขตั้งต้น · ยืมจากบุคคลภายนอก หรือจากกองทุนอื่น */
-export default function LoansPanel({ store, funds, canWrite, only, title, types, scope }: { store: Store; funds: IncomeType[]; canWrite: boolean; /** แสดงเฉพาะเงินยืมที่เกี่ยวกับกองทุนนี้ (ยืมเข้า/ให้ยืม) และมีปุ่มเพิ่มแยกสองแบบ */ scope?: { fundId: string }; /** ตัวเลือก "ผู้ยืม" (ประเภทรับทั้งหมดในระบบ) */ types?: IncomeType[]; /** แสดง/เพิ่มเฉพาะเงินยืมประเภทนี้ (person = หนี้สินภายนอก) */ only?: 'person' | 'fund'; title?: string }) {
+export default function LoansPanel({ store, funds, canWrite, only, title, types, scope, openKey }: { /** เปลี่ยนค่า (เพิ่มขึ้น) = เปิดฟอร์มบันทึกเงินยืมและเลื่อนมาที่ฟอร์มทันที (ปุ่มด้านบนของหน้า) */ openKey?: number; store: Store; funds: IncomeType[]; canWrite: boolean; /** แสดงเฉพาะเงินยืมที่เกี่ยวกับกองทุนนี้ (ยืมเข้า/ให้ยืม) และมีปุ่มเพิ่มแยกสองแบบ */ scope?: { fundId: string }; /** ตัวเลือก "ผู้ยืม" (ประเภทรับทั้งหมดในระบบ) */ types?: IncomeType[]; /** แสดง/เพิ่มเฉพาะเงินยืมประเภทนี้ (person = หนี้สินภายนอก) */ only?: 'person' | 'fund'; title?: string }) {
   const [form, setForm] = useState<Draft | null>(null)
+  useEffect(() => { if (openKey) { setForm({ ...blank(funds[0]?.id ?? ''), ...(only ? { kind: only } : {}) }); setErr(''); setMode('borrow'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) } }, [openKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const box = useRef<HTMLElement | null>(null)
   const [mode, setMode] = useState<'borrow' | 'repay'>('borrow') // โหมดของฟอร์มเพิ่ม: ยืมเพิ่ม / ใช้คืน
   const [rp, setRp] = useState<Repay>({ lender: '', borrower: '', date: todayISO(), amount: null, note: '' })
   const [pay, setPay] = useState<{ loanId: string; date: string; amount: number | null; note: string } | null>(null)
@@ -74,7 +76,7 @@ export default function LoansPanel({ store, funds, canWrite, only, title, types,
   }
 
   return (
-    <section aria-label="เงินยืม">
+    <section aria-label="เงินยืม" ref={box}>
       <h3 style={{ marginTop: 14 }}>{title ?? 'เงินยืม (หนี้ที่ต้องคืน)'}</h3>
       <p className="muted small">เงินยืมไม่ใช่รายรับ และการคืนไม่ใช่รายจ่าย · เพิ่มได้ทุกเมื่อ ใส่ยอดที่ไม่แน่ใจไว้ก่อนแล้วแก้ภายหลังได้</p>
       {live.length === 0 && <p className="muted">ยังไม่มีรายการเงินยืม</p>}
