@@ -25,7 +25,7 @@ export const GAP_MS = 3 * 3600 * 1000
 export interface RawTrip { date: string; vehicle: string; pts: Coord[] }
 
 /** รอบเดินทาง = (วัน, รถ): จุดเช็คอินของการเยี่ยม + กิจกรรมที่ทำแล้วและเช็คอิน เรียงเวลา แยกรอบเมื่อห่าง > 3 ชม. */
-export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[], acts: Pick<ActivityLog, 'date' | 'vehicle' | 'checkin' | 'at'>[], from: string, to: string): RawTrip[] {
+export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[], acts: Pick<ActivityLog, 'date' | 'vehicle' | 'checkin' | 'at'>[], from: string, to: string, /** รอบปักหมุดด่วน: ทุกจุดของรอบรวมเข้าเส้นทางของ (วัน, รถ) เดียวกัน */ tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'qp' | 'deleted' | 'dest' | 'destAt' | 'at' | 'stops'>[] = []): RawTrip[] {
   const byKey = new Map<string, Map<number, Coord>>()
   const put = (date: string, vehicle: string, at: number, c: Coord) => { const key = `${date}|${vehicle}`; const m = byKey.get(key) ?? new Map<number, Coord>(); m.set(at, c); byKey.set(key, m) }
   for (const v of visits) {
@@ -35,6 +35,11 @@ export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[]
   for (const a of acts) {
     if (!a.checkin || actVehicle(a) === NO_CAR || a.date < from || a.date > to) continue
     put(a.date, a.vehicle ?? '', a.at, { lat: a.checkin.lat, lng: a.checkin.lng })
+  }
+  for (const t of tripLogs) {
+    if (!t.qp || t.deleted || !t.dest || !t.vehicle || t.vehicle === NO_CAR || t.date < from || t.date > to) continue
+    put(t.date, t.vehicle, t.destAt ?? t.at, t.dest)
+    for (const q of t.stops ?? []) put(t.date, t.vehicle, q.at, { lat: q.lat, lng: q.lng })
   }
   const out: RawTrip[] = []
   for (const [key, m] of byKey) {
@@ -58,7 +63,7 @@ export function tripMeters(pts: Coord[], church: Coord | null, road: (a: Coord, 
 export interface FuelCharge { date: string; vehicle: string; owner: string; meters: number; /** สตางค์ (ปัดเป็นบาทเต็มต่อรอบแล้ว) */ amount: number }
 
 /** ค่าน้ำมันที่ต้องจ่ายคืนเจ้าของรถส่วนตัว (รถคริสตจักรและรถที่ไม่ระบุคัน ไม่นับ) */
-export function fuelCharges(a: { trips: { date: string; vehicle: string; meters: number }[]; tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'km' | 'deleted'>[]; settings: Pick<Settings, 'vehicleFuel' | 'vehicleOwner' | 'fuelPerKm'> }): FuelCharge[] {
+export function fuelCharges(a: { trips: { date: string; vehicle: string; meters: number }[]; tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'km' | 'deleted' | 'qp'>[]; settings: Pick<Settings, 'vehicleFuel' | 'vehicleOwner' | 'fuelPerKm'> }): FuelCharge[] {
   const base = typeof a.settings.fuelPerKm === 'number' ? a.settings.fuelPerKm : 3.5
   const out: FuelCharge[] = []
   const add = (date: string, vehicle: string, meters: number) => {
@@ -69,7 +74,7 @@ export function fuelCharges(a: { trips: { date: string; vehicle: string; meters:
     out.push({ date, vehicle, owner, meters, amount: fuelBaht(meters, vehicleRate(a.settings.vehicleFuel, vehicle, base)) * 100 })
   }
   for (const t of a.trips) add(t.date, t.vehicle, t.meters)
-  for (const x of a.tripLogs) if (!x.deleted) add(x.date, x.vehicle, x.km * 1000)
+  for (const x of a.tripLogs) if (!x.deleted && !x.qp) add(x.date, x.vehicle, x.km * 1000)
   return out
 }
 

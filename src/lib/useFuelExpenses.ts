@@ -16,7 +16,7 @@ export function useFuelExpenses(fromYear: number, toYear = fromYear): ExpenseEnt
   const st = useSettings().settings
   const paid = useFuelPaid()
   const church: Coord | null = typeof st.churchLat === 'number' && typeof st.churchLng === 'number' ? { lat: st.churchLat, lng: st.churchLng } : null
-  const trips = useMemo(() => buildTrips(visits.list, acts.list, `${fromYear}-01-01`, `${toYear}-12-31`), [visits.list, acts.list, fromYear, toYear])
+  const trips = useMemo(() => buildTrips(visits.list, acts.list, `${fromYear}-01-01`, `${toYear}-12-31`, tl.list), [visits.list, acts.list, tl.list, fromYear, toYear])
   // เฉพาะรถส่วนตัวต้องรู้ระยะตามถนน (รถคริสตจักรไม่ต้องคำนวณ) — ดึงเฉพาะที่ยังไม่มีในแคช
   const pairs = useMemo(() => trips.slice(-300).flatMap((t) => { const c = tripChain(t.pts, church); return c.slice(1).map((p, i) => [c[i], p] as [Coord, Coord]) }), [trips, church?.lat, church?.lng]) // eslint-disable-line react-hooks/exhaustive-deps
   const road = useRoadLegs(pairs)
