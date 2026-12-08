@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { can } from '../lib/access'
-import { useChurchMembers, usePassbook, useIncome, useIncomeTypes, useRounds, useSettings, useSheetFiles } from '../lib/data'
+import { useLoans, useChurchMembers, usePassbook, useIncome, useIncomeTypes, useRounds, useSettings, useSheetFiles } from '../lib/data'
 import { roundTotal } from '../lib/ledger'
 import { computeLedger, rangeOf } from '../lib/weekLedger'
 import LedgerTable from '../components/LedgerTable'
@@ -34,6 +34,7 @@ import { storeMaskedSlip } from '../lib/slipStore'
 import type { MaskBoxes } from '../lib/slipMaskRender'
 import { loanIncomeRows, type FundScope } from '../lib/fundScope'
 import { isFundZone } from '../lib/funds'
+import { weekLoanLines } from '../lib/loans'
 
 type Sub = 'manual' | 'slip' | 'sheet' | 'total' | null
 
@@ -109,6 +110,8 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
     rename: (id: string, cur: string) => { const n = prompt('แก้ชื่อรายการ', cur)?.trim(); const t = types.byId(id); if (n && t && n !== cur) types.put([{ ...t, name: n }]) },
     remove: (id: string, nm: string) => { if (confirm(`ลบรายการ “${nm}” ออกจากรายการรับ?\n(รายการที่บันทึกไว้แล้วยังอยู่ แต่จะแสดงเป็น “ประเภทที่ถูกลบ”)`)) types.remove(id) },
   } : undefined
+  const loanList = useLoans().items
+  const loanLines = useMemo(() => (fund || fid ? [] : weekLoanLines(loanList, (d) => sheetSunday(d) === sunday, () => '', true)), [loanList, sunday, fund, fid])
   const loanRows = useMemo(() => (fund && (fcat === 'all' || fcat === '') ? loanIncomeRows(fund).filter((x) => sheetSunday(x.date) === sunday) : []), [fund, sunday, fcat])
   // ใบบันทึกการถวายรายสัปดาห์: รายการบันทึกมือ + สลิปโอนที่สแกนเข้าระบบ (แสดงเป็น “ประเภท + รหัสสมาชิก” ไม่แสดงชื่อ)
   const weekSheet = week.filter((x) => kindOf(x) === 'manual' || kindOf(x) === 'slip')
@@ -199,7 +202,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
     <>
       {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
       <div className="no-print">
-        <IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={[...weekSheet, ...loanRows]} types={scopeTypes} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} sunday={sunday} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onRowClick={canWrite ? (x) => { if (x?.id.startsWith('l')) return; if (x && kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) } : undefined} />
+        <IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={[...weekSheet, ...loanRows]} loanLines={loanLines} types={scopeTypes} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} sunday={sunday} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onRowClick={canWrite ? (x) => { if (x?.id.startsWith('l')) return; if (x && kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) } : undefined} />
         {canWrite && !fid && !compact && <p className="muted small sheethint">แตะแถวในใบเพื่อแก้ไข หรือแตะแถวว่างเพื่อเพิ่มรายการ · เปลี่ยนสัปดาห์ด้วยลูกศรด้านบน ใบจะเปลี่ยนตาม</p>}
         {!fid && !compact && <SheetEntryList title="รายการในใบนี้ (เรียงตามวันที่)" canWrite={canWrite} items={weekSheet.map((x) => ({ id: x.id, date: x.date, updated: x.updated, title: typeName(x.typeId) + (fid && x.note ? ` · ${x.note}` : ''), sub: `${x.method === 'transfer' ? 'โอน' : 'เงินสด'}${x.count ? ` · ${x.count} ${x.method === 'transfer' ? 'ครั้ง' : 'ซอง'}` : ''}${x.photos?.length ? ` · 📎 ${x.photos.length} รูป` : ''}`, amount: x.amount }))}
           onEdit={(id) => { const x = weekSheet.find((e) => e.id === id); if (!x) return; if (kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) }} onDelete={(id) => { const x = weekSheet.find((e) => e.id === id); if (x) delEntry(x) }} />}

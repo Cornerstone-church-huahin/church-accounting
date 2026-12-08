@@ -1,6 +1,7 @@
 import { UNKNOWN_INCOME_LABEL } from '../lib/types'
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { addDays, be, fmtBaht, fmtDate, monthName, monthShort } from '../lib/money'
+import type { LoanLine } from '../lib/loans'
 import { downloadSheetPdf, sharePdf } from '../lib/pdf'
 import { isCompensation } from '../lib/maskPay'
 import type { ExpenseEntry, IncomeEntry, IncomeType } from '../lib/types'
@@ -132,7 +133,20 @@ function SheetHint() {
 }
 
 /** ใบบันทึกการถวาย เต็มแผ่น A4 แนวนอน (297 × 210 มม. ขนาดจริง) 20 แถวล็อกไว้ — รายการที่บันทึกเติมทีละแถว เกิน 20 แถวขึ้นแผ่นถัดไป */
-export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, onFileClick, scope, onScan, blank, noDownload, withShare, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** แตะ 📎 ในช่องไฟล์แนบ = เปิดดูรูปที่แนบ */ onFileClick?: (x: IncomeEntry) => void; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string; entries: IncomeEntry[]; types: IncomeType[]; sunday?: string; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: IncomeEntry | null) => void }) {
+/** บรรทัดอ้างอิงเงินยืม ใต้ใบบันทึกการถวาย — ไม่บวกเข้า "รวมทั้งสิ้น" ของรายรับ */
+function LoanRef({ lines, donated }: { lines: LoanLine[]; donated: number }) {
+  if (!lines.length) return null
+  const inn = lines.filter((l) => l.dir === 'in').reduce((s, l) => s + l.amount, 0)
+  const outt = lines.filter((l) => l.dir === 'out').reduce((s, l) => s + l.amount, 0)
+  return (
+    <div style={{ fontSize: 11.5, border: '1px dashed #888', borderRadius: 4, padding: '3px 8px', margin: '4px 0' }}>
+      <div style={{ fontWeight: 800 }}>เงินยืม (ไม่ใช่รายรับ · ไม่รวมในยอดถวายข้างบน)</div>
+      {lines.map((l) => <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{fmtDate(l.date)} · {l.text}</span><span>{l.dir === 'out' ? '−' : '+'}{fmtBaht(l.amount)} บาท</span></div>)}
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, borderTop: '1px solid #bbb', marginTop: 2 }}><span>ถวาย (หมุนเวียน) {fmtBaht(donated)}{inn ? ` + เงินยืม ${fmtBaht(inn)}` : ''}{outt ? ` − ใช้คืน ${fmtBaht(outt)}` : ''}</span><span>= รวมเงินที่ใช้บริหารสัปดาห์ {fmtBaht(donated + inn - outt)} บาท</span></div>
+    </div>
+  )
+}
+export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, onFileClick, scope, onScan, blank, noDownload, withShare, fourTools, loanLines }: { /** เงินยืม/ใช้คืนของเงินหมุนเวียนในสัปดาห์นี้ (บรรทัดอ้างอิง ไม่นับเป็นรายรับ) */ loanLines?: LoanLine[]; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** แตะ 📎 ในช่องไฟล์แนบ = เปิดดูรูปที่แนบ */ onFileClick?: (x: IncomeEntry) => void; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string; entries: IncomeEntry[]; types: IncomeType[]; sunday?: string; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: IncomeEntry | null) => void }) {
   const ROWS = 20
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const all = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated)
@@ -189,6 +203,7 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
               <PaperHead church={church} title="ใบบันทึกการถวาย" sub={`${heading}${np > 1 ? ` · แผ่นที่ ${k + 1}/${np}` : ''}`} compact />
               <div style={{ flex: 3, minHeight: 0 }}>{tbl(circ, k, CR, 'รายรับเงินหมุนเวียน', '#1a2b4c', '#eef1f7')}</div>
               <div style={{ flex: 1, minHeight: 0 }}>{tbl(fund, k, FR, 'รายรับเงินกองทุน', '#b8860b', '#fbf3d9')}</div>
+              {k === 0 && !blank && <LoanRef lines={loanLines ?? []} donated={tot(circ)} />}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginTop: 6 }}>
                 <div>{blank ? <>รวมจากตู้ถวาย .......................... บาท · รวมจากการโอน .......................... บาท<br /><b>ยอดรวมทั้งตู้ถวาย (หมุนเวียน + กองทุน) .......................... บาท</b></> : <>รวมจากตู้ถวาย {m(sum(all, 'cash'))} บาท · รวมจากการโอน {m(sum(all, 'transfer'))} บาท<br /><b>ยอดรวมทั้งตู้ถวาย (หมุนเวียน + กองทุน) {m(tot(all))} บาท</b> <span className="small">(หมุนเวียน {m(tot(circ))} · กองทุน {m(tot(fund))})</span></>}</div>
                 <div>ลงชื่อผู้ตรวจนับ 1 ..........................................<br />ลงชื่อผู้ตรวจนับ 2 ..........................................</div>
@@ -230,6 +245,7 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
               </tbody>
               <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น{gn > 1 ? ' (แผ่นนี้)' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr></tfoot>
             </table>
+            {pi === 0 && !blank && <LoanRef lines={loanLines ?? []} donated={all.filter((x) => !isFund(x)).reduce((a, x) => a + x.amount, 0)} />}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 'auto' }}>
               <div>{blank ? <>รวมจากตู้ถวาย .................................. บาท<br />รวมจากการโอน .................................. บาท</> : <>รวมจากตู้ถวาย {m(sum(rows, 'cash'))} บาท<br />รวมจากการโอน {m(sum(rows, 'transfer'))} บาท{gn > 1 && gi === gn - 1 ? <><br />ยอดรวมทุกแผ่น {m(sum(all, 'cash') + sum(all, 'transfer'))} บาท</> : null}</>}</div>
               <div>ลงชื่อผู้ตรวจนับ 1 ................................................<br />ลงชื่อผู้ตรวจนับ 2 ................................................</div>
