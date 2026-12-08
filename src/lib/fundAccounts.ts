@@ -30,6 +30,8 @@ export function fundAccounts(a: { types: IncomeType[]; opening?: Opening; income
       if (l.lender.kind === 'fund' && l.lender.fundId === t.id) {
         mv.push({ key: `ln:${l.id}`, date: l.date, label: `ให้ ${nm(l.borrower)} ยืม${note}`, amount: -l.principal })
         for (const r of l.repayments) mv.push({ key: `lr:${r.id}`, date: r.date, label: `รับคืนจาก ${nm(l.borrower)}`, amount: r.amount })
+        // รายจ่ายหมวด “ใช้คืน…” คือเงินที่จ่ายให้ผู้รับสวัสดิการจริง (เงินหมุนเวียนจ่าย) — เงินที่กองได้รับคืนจึงไหลออกทันที กองไม่มีเงินค้าง
+        for (const r of l.repayments) if (r.viaOwn) mv.push({ key: `lp:${r.id}`, date: r.date, label: `จ่ายออกตามรายจ่ายหมวดใช้คืน${r.note ? ` · ${r.note}` : ''}`, amount: -r.amount })
       }
       if (l.borrower === t.id) {
         mv.push({ key: `lb:${l.id}`, date: l.date, label: `ยืมจาก ${lender}${note}`, amount: l.principal })
