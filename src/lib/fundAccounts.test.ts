@@ -36,4 +36,11 @@ describe('fundAccounts', () => {
     expect(rows[1].balance).toBe(20000 + 30000 - 30000 - 10000)
     expect(rows[1].moves.map((m) => m.label)).toEqual(['ยืมจาก พี่ก · ก่อสร้าง', 'จ่าย · ค่าปูน', 'คืนเงินยืมให้ พี่ก'])
   })
+
+  it('ใช้คืนจากรายจ่ายหมวดใช้คืน (viaOwn): กองผู้ให้ยืมได้รับแล้วจ่ายออกทันที · กองผู้ยืมไม่ถูกหักซ้ำ', () => {
+    const loan = { id: 'l2', updated: 1, lender: { kind: 'fund', fundId: 'tt4' }, borrower: 'tt9', purpose: '', date: '2026-10-10', principal: 50000, repayments: [{ id: 'ex:e9', date: '2026-10-12', amount: 20000, viaOwn: true }] } as unknown as Loan
+    const rows = fundAccounts({ types, opening, rounds: [], expenses: [], income: [], loans: [loan] })
+    expect(rows[0].balance).toBe(500000 - 50000) // รับคืน 20,000 แล้วจ่ายออก 20,000
+    expect(rows[1].balance).toBe(20000 + 50000) // กองผู้ยืมไม่ถูกหักซ้ำ
+  })
 })
