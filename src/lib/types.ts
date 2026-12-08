@@ -40,6 +40,8 @@ export interface Settings extends SharedItem {
   vehicleFuel?: Record<string, number>
   /** เจ้าของรถ: church = รถคริสตจักร (คริสตจักรจ่ายค่าน้ำมันเอง) · personal = รถส่วนตัว (เจ้าของสำรองจ่าย → คริสตจักรจ่ายคืนตามระยะจริง) */
   vehicleOwner?: Record<string, { kind: 'church' | 'personal'; name?: string }>
+  /** ลำดับรายชื่อผู้ออกเยี่ยม/ผู้เดินทางในตัวเลือก (คนที่ออกบ่อยอยู่บน) — แอดมินจัดลำดับแล้วกดบันทึก */
+  visitorOrder?: string[]
   churchLat?: number
   churchLng?: number
   /** ใบเบิกที่เกินจำนวนนี้ต้องอนุมัติ 2 ขั้น (ผู้ตรวจสอบ + แอดมิน) · ต่ำกว่าอนุมัติ 1 ขั้น */

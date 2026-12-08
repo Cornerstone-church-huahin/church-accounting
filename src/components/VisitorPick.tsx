@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import MultiPick from './MultiPick'
-import { useActivityLog, useChurchMembers, useVisitorNames, useVisits, useWorkTeams } from '../lib/data'
+import { useActivityLog, useChurchMembers, useSettings, useVisitorNames, useVisits, useWorkTeams } from '../lib/data'
+import { useRole } from '../lib/members'
 import { isLive } from '../lib/pastoral'
 import { usePeople } from '../lib/usePeople'
 import { newId } from '../lib/money'
@@ -15,7 +16,11 @@ export default function VisitorPick({ id, title, value, onChange, empty, canEdit
   const names = useVisitorNames()
   const members = useChurchMembers()
   const people = usePeople(useMemo(() => members.items.filter((m) => !m.deleted && isLive(m)), [members.items]))
-  const roster = visitorRoster(team, names.items)
+  const st = useSettings()
+  const isAdmin = useRole() === 'admin'
+  const ord = st.settings.visitorOrder ?? []
+  const rank = (n: string) => { const i = ord.indexOf(n); return i < 0 ? ord.length : i }
+  const roster = visitorRoster(team, names.items).map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n) // ลำดับที่แอดมินจัดไว้ก่อน ที่เหลือเรียงเดิม
   const allVisits = useVisits(true)
   const allActs = useActivityLog()
   /** แก้ชื่อ: เปลี่ยนในรายชื่อ + การเยี่ยมและกิจกรรมที่เคยบันทึกไว้ทั้งหมด (ผู้ออกเยี่ยม/ผู้ไปทำ) */
@@ -46,6 +51,7 @@ export default function VisitorPick({ id, title, value, onChange, empty, canEdit
   }
   return (
     <MultiPick id={id} title={title} options={[...new Set([...roster, ...value])].map(people.optOf)} value={value} onChange={onChange} empty={empty ?? '— เลือก —'}
+      {...(isAdmin ? { reorder: { onSave: (o: string[]) => { st.save({ visitorOrder: o }) } } } : {})}
       search={{ find: people.find, placeholder: '🔎 ค้นจากทะเบียน: ชื่อจริง / นามสกุล / ชื่อเล่น / ญาติ' }}
       pending={canEdit ? value.filter((v) => !roster.includes(v)) : []} onAddPending={(ns) => { for (const n of ns) { const hid = names.items.find((x) => x.hide && x.name === n); if (hid) names.remove(hid.id); if (!names.items.some((x) => !x.hide && x.name === n)) names.put([{ id: newId('vn'), name: n, updated: 0 }]) } }}
       {...(canEdit ? { onAdd: addName, onRemove: dropName, onRename: renameName } : {})} addHint="พิมพ์ชื่อ → ระบบหาจากทะเบียนให้ · ไม่พบ = กด เพิ่ม เป็นชื่อใหม่" />
