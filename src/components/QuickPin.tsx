@@ -7,12 +7,14 @@ import { getMe } from '../lib/access'
 import { fetchRoad } from '../lib/road'
 import { distanceM, mapsLink, type Coord } from '../lib/geo'
 import { todayISO } from '../lib/money'
-import { VEHICLES, fuelBaht, inkOf, vehicleOf, vehicleRate } from '../lib/vehicles'
+import { VEHICLES, fuelBaht, inkOf, vehicleOf, vehicleOwner, vehicleRate } from '../lib/vehicles'
 import type { TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
 type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
+/** ไอคอนประเภทการไป — แตะแล้วปักหมุดทันที (ไม่ใช่ทุกครั้งที่ออกไปคือการเยี่ยม) */
+const KINDS: [string, string][] = [['🏠', 'เยี่ยม'], ['🎈', 'กิจกรรม'], ['✝️', 'พันธกิจ'], ['🤝', 'ประชุม'], ['🛒', 'ธุระ/รับของ'], ['🚗', 'อื่น ๆ']]
 const GAP_MS = 3 * 3600_000 // เงียบเกิน 3 ชม. = จบรอบอัตโนมัติ (เท่ากับที่รายงานเส้นทางแยกรอบ)
 
 /** ระยะรอบ (กม.) คริสตจักร → จุด 1 → จุด 2 … → กลับ ตามถนนจริง (เส้นตรงถ้าคำนวณไม่ได้) */
@@ -112,6 +114,26 @@ export default function QuickPin() {
       </div>
     )
   }
+  // ⛽ สรุปค่าน้ำมันของวันนี้ทุกรอบ แยกตามรถ — ใครต้องได้รับเงินคืน (ชุดเดียวกับรายงานค่าน้ำมัน)
+  const todayTrips = tl.list.filter((x) => x.date === today && x.km > 0)
+  const sumBy = new Map<string, { km: number; baht: number }>()
+  for (const t of todayTrips) { const r = sumBy.get(t.vehicle) ?? { km: 0, baht: 0 }; r.km += t.km; r.baht += fuelBaht(t.km * 1000, vehicleRate(st.settings.vehicleFuel, t.vehicle, base)); sumBy.set(t.vehicle, r) }
+  const personalOf = (id: string) => vehicleOwner(st.settings.vehicleOwner, id).kind !== 'church'
+  const ownerOf = (id: string) => vehicleOwner(st.settings.vehicleOwner, id).name?.trim() || vehicleOf(id)?.name || id
+  const baht = (n: number) => `${n.toLocaleString('th-TH')} บาท`
+  const todaySummary = sumBy.size > 0 ? (
+    <div style={{ ...LIGHT, background: '#eef6ff', border: '2px solid #9ec5f5', borderRadius: 12, padding: 10, marginTop: 8 }} role="status" aria-label="สรุปค่าน้ำมันวันนี้">
+      <b>⛽ สรุปวันนี้ · {todayTrips.length} รอบ</b>
+      {[...sumBy.entries()].map(([id, r]) => (
+        <div key={id} className="row row--between" style={{ gap: 6, padding: '3px 0' }}>
+          <span>{vehicleOf(id)?.name ?? 'ไม่ระบุรถ'} · {r.km.toFixed(1)} กม.<small className="muted"> · {personalOf(id) ? `👤 จ่ายคืน ${ownerOf(id)}` : '🏛 คริสตจักรจ่ายเอง'}</small></span>
+          <b>{baht(r.baht)}</b>
+        </div>))}
+      <div className="row row--between" style={{ borderTop: '1px solid #9ec5f5', paddingTop: 4, marginTop: 2 }}>
+        <span>รวมค่าน้ำมัน · ต้องจ่ายคืนเจ้าของรถ <b style={{ color: '#c2185b' }}>{baht([...sumBy.entries()].filter(([id]) => personalOf(id)).reduce((a, [, r]) => a + r.baht, 0))}</b></span>
+        <b>{baht([...sumBy.values()].reduce((a, r) => a + r.baht, 0))}</b>
+      </div>
+    </div>) : null
   return (
     <section aria-label="ปักหมุดด่วน">
       <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
@@ -127,6 +149,15 @@ export default function QuickPin() {
             </button>))}
         </div></div>
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
+      <div className="field"><label>🧭 ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที (พิมพ์ชื่อด้านล่างก่อนก็ได้)</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+          {KINDS.map(([ico, label]) => (
+            <button key={label} type="button" className="btn" disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 2px' }}>
+              <span style={{ fontSize: 24 }} aria-hidden="true">{ico}</span><span style={{ fontSize: 12.5, fontWeight: 700 }}>{label}</span>
+            </button>))}
+        </div>
+        {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะไอคอนได้เลย</span>}
+      </div>
       {(planNames.length > 0 || planPlaces.length > 0) && (
         <div className="field"><label>📅 นัดของวันนี้ — แตะชื่อเพื่อปักหมุดทันที</label>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -140,6 +171,7 @@ export default function QuickPin() {
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin()} style={{ fontSize: '1.15rem', padding: '14px 0' }}>{busy ? 'กำลังหาตำแหน่ง/คำนวณ…' : open ? `📍 ปักหมุดจุดที่ ${points(open).length + 1}` : '📍 ปักหมุดจุดที่ 1 (เริ่มรอบ)'}</button>
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
+      {todaySummary}
       {open && <>
         <Round t={open} live />
         <div className="row" style={{ gap: 8, marginTop: 8 }}>
