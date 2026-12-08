@@ -1,0 +1,43 @@
+import { activityId, activityLines } from './activityLines'
+import type { ActivityLog, TripLog, VisitPlan } from './types'
+
+type Slot = 'เช้า' | 'บ่าย' | 'ค่ำ'
+/** ภาคของวันตามเวลาที่ปักหมุด: ก่อน 12:00 เช้า · ก่อน 18:00 บ่าย · นอกนั้นค่ำ */
+export const slotOfTime = (at: number): Slot => { const h = new Date(at).getHours(); return h < 12 ? 'เช้า' : h < 18 ? 'บ่าย' : 'ค่ำ' }
+const ptsOf = (t: TripLog) => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
+const same = (a: ActivityLog, b: ActivityLog) => a.at === b.at && a.by === b.by && a.vehicle === b.vehicle && a.qp === b.qp && a.checkin?.lat === b.checkin?.lat && a.checkin?.lng === b.checkin?.lng && (a.doers ?? []).join('|') === (b.doers ?? []).join('|')
+
+/**
+ * ปักหมุดด่วน ⇄ ตารางงาน/การเยี่ยม: ทุกจุดที่ปักหมุดของรอบ (qp) = กิจกรรมที่ “ทำแล้ว” พร้อมเช็คอินในช่วง (เช้า/บ่าย/ค่ำ) ตามเวลา และมีบรรทัดกิจกรรมในแผนของวัน
+ * ไล่ให้ตรงกันทุกครั้ง: ปักเพิ่ม/แก้/ลบจุด → รายการในตารางตามไปด้วย · รายการที่สร้างจากการปักหมุดมี qp = รหัสรอบ (ไม่นับซ้ำในเส้นทาง/ค่าน้ำมัน เพราะรอบการเดินทางนับอยู่แล้ว)
+ */
+export function planPinSync(a: { trips: TripLog[]; acts: ActivityLog[]; plans: VisitPlan[]; since: string }) {
+  const want = new Map<string, ActivityLog>()
+  for (const t of a.trips) {
+    if (!t.qp || t.deleted || t.date < a.since) continue
+    for (const p of ptsOf(t)) {
+      const line = activityLines(p.name)[0]
+      if (!line) continue
+      const slot = slotOfTime(p.at), id = activityId(t.date, slot, line)
+      want.set(id, { id, date: t.date, slot, text: line, by: p.by ?? t.by, at: p.at, ...(t.vehicle ? { vehicle: t.vehicle } : {}), ...(t.riders?.length ? { doers: t.riders } : {}), checkin: { lat: p.lat, lng: p.lng }, qp: t.id, updated: 0 })
+    }
+  }
+  const have = new Map(a.acts.filter((x) => !x.deleted).map((x) => [x.id, x]))
+  const putActs = [...want.values()].filter((w) => { const h = have.get(w.id); return !h || (h.qp && !same(h, w)) }) // รายการที่ผู้ใช้ติ๊กเองในตาราง (ไม่มี qp) ไม่แตะ
+  const removeIds = a.acts.filter((x) => !x.deleted && x.qp && x.date >= a.since && !want.has(x.id)).map((x) => x.id)
+  const planPuts: VisitPlan[] = []
+  for (const date of new Set([...want.values()].map((w) => w.date))) {
+    const cur = a.plans.find((p) => p.id === `plan-${date}` && !p.deleted)
+    const notes: Partial<Record<Slot, string>> = { ...(cur?.slotNotes ?? {}) }
+    let changed = false
+    for (const w of want.values()) {
+      if (w.date !== date) continue
+      const s = w.slot as Slot
+      if (activityLines(notes[s]).includes(w.text)) continue
+      notes[s] = notes[s]?.trim() ? `${notes[s]!.trimEnd()}\n${w.text}` : w.text
+      changed = true
+    }
+    if (changed) planPuts.push({ ...(cur ?? { id: `plan-${date}`, date, items: [], groups: 1, names: {}, v: 2 }), slotNotes: notes, updated: 0 } as VisitPlan)
+  }
+  return { putActs, removeIds, planPuts }
+}

@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import VisitorPick from './VisitorPick'
 import { LIGHT } from '../lib/lightBox'
-import { useSettings, useTripLogs, useVisitPlans } from '../lib/data'
+import { useActivityLog, useSettings, useTripLogs, useVisitPlans } from '../lib/data'
 import { SLOTS } from '../lib/visitPlan'
 import { getMe } from '../lib/access'
 import { fetchRoad } from '../lib/road'
 import { distanceM, mapsLink, type Coord } from '../lib/geo'
 import { addDays, fmtDate, todayISO } from '../lib/money'
 import { VEHICLES, inkOf, vehicleOf } from '../lib/vehicles'
-import type { TripLog } from '../lib/types'
+import type { ActivityLog, TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
@@ -42,6 +42,7 @@ export async function roundKm(church: Coord | null, pts: Coord[]): Promise<numbe
  */
 export default function QuickPin() {
   const tl = useTripLogs('')
+  const acts = useActivityLog('')
   const st = useSettings()
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
   const [vehicle, setVehicleS] = useState(() => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
@@ -102,6 +103,9 @@ export default function QuickPin() {
   const [day, setDay] = useState(today)
   const dayTrips = tl.list.filter((x) => x.qp && x.date === day).sort((a, b) => a.at - b.at)
   const dayPts = dayTrips.flatMap((t) => points(t).map((x, i) => ({ t, x, i })))
+  // กิจกรรมที่ทำแล้วพร้อมเช็คอินจากตารางงาน/การเยี่ยม (ไม่ได้มาจากปักหมุด) — แสดงรวมในรายการของวันเดียวกัน
+  const dayActs = acts.list.filter((a) => a.date === day && a.checkin && !a.qp)
+  const rows: { at: number; pin?: (typeof dayPts)[number]; act?: ActivityLog }[] = [...dayPts.map((r) => ({ at: r.x.at, pin: r })), ...dayActs.map((a) => ({ at: a.at, act: a }))].sort((p, q) => p.at - q.at)
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
   return (
     <section aria-label="ปักหมุดด่วน">
@@ -143,12 +147,17 @@ export default function QuickPin() {
         <b>{dayLabel}{day === today ? ` · ${fmtDate(day)}` : ''}</b>
         <button type="button" className="mini" aria-label="วันถัดไป" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
       </div>
-      {dayPts.length === 0 ? <p className="muted small" style={{ textAlign: 'center' }}>ยังไม่มีจุดที่ปักในวันนี้</p> : dayPts.map(({ t, x, i }) => (
+      {rows.length === 0 ? <p className="muted small" style={{ textAlign: 'center' }}>ยังไม่มีจุดที่ปักในวันนี้</p> : rows.map((r) => r.pin ? (({ t, x, i }) => (
         <div key={`${t.id}-${x.at}`} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 10px', marginTop: 5, background: '#fff', ...LIGHT, borderRadius: 999, border: '1.5px solid #d6dbe8', borderLeft: `8px solid ${vehicleOf(t.vehicle) ? inkOf(vehicleOf(t.vehicle)!.color) : '#999'}` }}>
           <b style={{ flex: 'none' }}>จุดที่ {i + 1}</b>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
           <a href={mapsLink(x)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(x.at)}</a>
           {day === today && <button type="button" className="mini" aria-label={`ลบจุดที่ ${i + 1}`} disabled={busy} onClick={() => void delPoint(t, i)}>✕</button>}
+        </div>))(r.pin) : r.act && (
+        <div key={r.act.id} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 10px', marginTop: 5, background: '#fff', ...LIGHT, borderRadius: 999, border: '1.5px dashed #b9c2d6', borderLeft: `8px solid ${vehicleOf(r.act.vehicle) ? inkOf(vehicleOf(r.act.vehicle)!.color) : '#999'}` }}>
+          <b style={{ flex: 'none' }} title="จากตารางงาน/การเยี่ยม">📋</b>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.act.text}{r.act.place ? ` · ${r.act.place}` : ''}</span>
+          <a href={mapsLink(r.act.checkin!)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(r.act.at)}</a>
         </div>))}
     </section>
   )

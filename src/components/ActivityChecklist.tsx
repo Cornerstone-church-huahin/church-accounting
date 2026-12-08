@@ -53,17 +53,18 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
           return (
             <li key={id} style={{ padding: '4px 0' }}>
               <label className="row" style={{ gap: 10, alignItems: 'center' }}>
-                <input type="checkbox" style={{ width: 24, height: 24 }} disabled={busy} checked={!!rec} onChange={(e) => { if (e.target.checked) { setErr(''); setForm(l) } else { (rec?.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); acts.remove(id) } }} />
+                <input type="checkbox" style={{ width: 24, height: 24 }} disabled={busy || !!rec?.qp} checked={!!rec} onChange={(e) => { if (e.target.checked) { setErr(''); setForm(l) } else { (rec?.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); acts.remove(id) } }} />
                 <span style={{ flex: 1 }}>{l}</span>
+                {rec?.qp && <small className="muted">📌 จากปักหมุดด่วน</small>}
                 {rec && <small className="muted">✓ ทำแล้ว {new Date(rec.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.{rec.by ? ` · ${rec.by}` : ''}</small>}
               </label>
-              {rec && !(rec.photos?.length || rec.checkin) && isAdmin && <div style={{ marginLeft: 34, marginTop: 4 }}><button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน) · เพิ่มรูป/พิกัด</button></div>}
+              {rec && !rec.qp && !(rec.photos?.length || rec.checkin) && isAdmin && <div style={{ marginLeft: 34, marginTop: 4 }}><button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน) · เพิ่มรูป/พิกัด</button></div>}
               {rec && (rec.photos?.length || rec.checkin) && (
                 <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 34, marginTop: 4 }}>
                   {rec.photos?.map((p) => <MemberAvatar key={p} path={p} name="📷" size={64} />)}
                   {(rec.doers?.length || rec.vehicle || rec.place || vehicles) && <small className="muted" style={{ flexBasis: '100%' }}>{rec.doers?.length ? `👥 ${rec.doers.join(', ')}` : ''}{vehicles ? ` · ${actVehicle(rec) === NO_CAR ? '🚫' : '🚗'} ${vehicleLabel(actVehicle(rec))}` : ''}{rec.place ? ` · 📌 ${rec.place}` : ''}{rec.note ? ` · 📝 ${rec.note}` : ''}</small>}
                   {rec.checkin && <a className="mini" href={mapsLink(rec.checkin)} target="_blank" rel="noreferrer">📍 เช็คอินแล้ว · เปิดแผนที่</a>}
-                  {isAdmin && <button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน)</button>}
+                  {isAdmin && !rec.qp && <button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน)</button>}
                 </div>)}
               {!rec && <div className="muted small" style={{ marginLeft: 34 }}>ติ๊กแล้วเปิดฟอร์มบันทึกกิจกรรม — ต้องเช็คอินตำแหน่งและถ่ายรูป</div>}
             </li>)
