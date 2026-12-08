@@ -65,6 +65,9 @@ export function AdminZone() {
 const Back = ({ title }: { title: string }) => <div className="page-head page-head--tight no-print"><h1>{title}</h1><Link to="/meeting/4" className="mini">‹ งานอภิบาล</Link></div>
 
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} กม.` : `${m} ม.`)
+/** ลำดับในรายการเส้นทาง (มาตรฐานทุกที่): ⛪ เขียว = ออกจากคริสตจักร · เลข 1, 2, 3 … = สถานที่ที่ไปจริงตามลำดับ · ⛪ เทา = กลับคริสตจักร */
+const LI: React.CSSProperties = { display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6 }
+const Dot = ({ bg, children }: { bg: string; children: React.ReactNode }) => <span aria-hidden="true" style={{ flex: 'none', width: 26, height: 26, borderRadius: '50%', background: bg, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, marginTop: 1 }}>{children}</span>
 /** จุดบนเส้นทางที่แก้/ลบได้ในหน้านี้: จุดปักหมุดของรถ · เช็คอินกิจกรรม · เช็คอินเยี่ยม (หลายคนเช็คอินพร้อมกัน = จุดเดียว) */
 type PtRef = { k: 'trip'; id: string; i: number } | { k: 'act'; id: string } | { k: 'visit'; ids: string[] }
 const hhmm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
@@ -322,17 +325,17 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
             return (
               <section key={t[0].at} style={{ marginTop: 10, border: '1px solid #ddd', borderRadius: 12, padding: 10 }}>
                 {multi && <b style={{ color: inkOf(LINE_COL[lineOf(t) % LINE_COL.length]) }}>━ {byVehicle ? '🚗' : `สายที่ ${lineOf(t) + 1}`} <small style={{ color: '#555', fontWeight: 600 }}>({byVehicle ? whoName(t[0].who) : `หัวหน้า ${t[0].who || 'ไม่ระบุ'}`})</small> · </b>}<b>รอบที่ {ti + 1}</b> · {hhmm(t[0].at)} – {hhmm(t[t.length - 1].at)} · <b>{km(total)}</b>{church ? ' (ไป-กลับ)' : ''} · ⛽ <b>{bahtI(fuelBaht(total, rateOf(t[0].who)))}</b>
-                <ol style={{ margin: '6px 0 0', paddingLeft: '1.3rem' }}>
-                  {church && <li>⛪ คริสตจักร (ออกเดินทาง)</li>}
+                <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
+                  {church && <li style={LI}><Dot bg="#1e9e4a">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>คริสตจักร (ออกเดินทาง)</div></li>}
                   {t.map((s, i) => (
-                    <li key={s.at} style={{ marginBottom: 4 }}>
+                    <li key={s.at} style={LI}><Dot bg={LINE_COL[lineOf(t) % LINE_COL.length]}>{i + 1}</Dot><div style={{ flex: 1, minWidth: 0 }}>
                       <b>{s.names.join(', ')}</b> · {s.kind === 'work' ? '🏢 ที่ทำงาน' : s.kind === 'place' ? '📌 สถานที่นัดพบ' : '🏠 ที่บ้าน'}{s.sim ? ' 🧪จำลอง' : ''} · {hhmm(s.at)}
                       {legs[i - off] != null && i - off >= 0 && <small className="muted"> · +{km(legs[i - off].m)}{legs[i - off].road ? ` · ${mins(legs[i - off].s)}` : ''}</small>}
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
                       {adminEdit && s.ref && (() => { const r = s.ref, nm = r.k === 'trip' ? tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? '' : s.names.join(', '); return <> <button type="button" className="mini" aria-label="แก้จุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, nm)}>✕ ลบ</button></> })()}
-                    </li>))}
-                  {church && <li>⛪ กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></li>}
-                </ol>
+                    </div></li>))}
+                  {church && <li style={LI}><Dot bg="#6b7280">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></div></li>}
+                </ul>
                 {adminEdit && byVehicle && vehicleOf(t[0].who) && <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => openAdd(t)}>＋ เพิ่มจุด (ก่อนกลับคริสตจักร)</button></p>}
               </section>
             )
