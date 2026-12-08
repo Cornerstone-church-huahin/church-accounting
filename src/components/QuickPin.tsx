@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import VisitorPick from './VisitorPick'
 import { LIGHT } from '../lib/lightBox'
 import { useSettings, useTripLogs } from '../lib/data'
 import { getMe } from '../lib/access'
@@ -32,6 +33,8 @@ export default function QuickPin() {
   const [vehicle, setVehicleS] = useState(() => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
   const [name, setName] = useState('')
+  const [riders, setRiders] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('acct.qp.riders') ?? '[]') } catch { return [] } })
+  const setRidersS = (v: string[]) => { setRiders(v); try { localStorage.setItem('acct.qp.riders', JSON.stringify(v)) } catch { /* ignore */ } }
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const today = todayISO()
@@ -58,7 +61,7 @@ export default function QuickPin() {
       try {
         if (!open) {
           const me = getMe()
-          const t: TripLog = { id: `trip-qp-${at.toString(36)}-${Math.random().toString(36).slice(2, 5)}`, date: today, vehicle, title: label || 'ปักหมุดด่วน', km: 0, roundTrip: true, qp: true, by: me?.name ?? '', at, updated: 0 }
+          const t: TripLog = { id: `trip-qp-${at.toString(36)}-${Math.random().toString(36).slice(2, 5)}`, date: today, vehicle, title: label || 'ปักหมุดด่วน', km: 0, roundTrip: true, qp: true, ...(riders.length ? { riders } : {}), by: me?.name ?? '', at, updated: 0 }
           const ok = await save(t, [{ ...c, name: label || 'จุดที่ 1', at }])
           setMsg(ok ? '✓ ปักหมุดจุดที่ 1 แล้ว' : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
         } else {
@@ -88,7 +91,7 @@ export default function QuickPin() {
     const pts = points(t)
     return (
       <div style={{ ...LIGHT, background: '#fff', border: `2px solid ${live ? '#14264a' : '#d6dbe8'}`, borderRadius: 12, padding: 10, marginTop: 8 }}>
-        <b>{live ? '📍 รอบที่กำลังเดินทาง' : '✓ รอบที่จบแล้ว'} · ปักแล้ว {pts.length} จุด</b>
+        <b>{live ? '📍 รอบที่กำลังเดินทาง' : '✓ รอบที่จบแล้ว'} · ปักแล้ว {pts.length} จุด</b>{t.riders?.length ? <div className="small">👥 {t.riders.join(', ')}</div> : null}
         {pts.map((x, i) => (
           <div key={x.at} className="row" style={{ gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #eee' }}>
             <b style={{ flex: 'none' }}>จุดที่ {i + 1}</b>
@@ -114,6 +117,7 @@ export default function QuickPin() {
               <div style={{ fontSize: 10.5, fontWeight: 700 }}>{c.name.replace('รถ', '')}{vehicle === c.id ? ' ✓' : ''}</div>
             </button>))}
         </div></div>
+      <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={pin} style={{ fontSize: '1.15rem', padding: '14px 0' }}>{busy ? 'กำลังหาตำแหน่ง/คำนวณ…' : open ? `📍 ปักหมุดจุดที่ ${points(open).length + 1}` : '📍 ปักหมุดจุดที่ 1 (เริ่มรอบ)'}</button>
