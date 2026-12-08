@@ -86,7 +86,7 @@ export default function LoansPanel({ store, funds, canWrite, only, title, types,
             <div><b>{lenderLabel(l, fundName)}</b> · {l.purpose || ''} <span className="muted small">({fmtDate(l.date)}){l.lender.kind === 'own' ? ' · ยืมจากเงินหมุนเวียน' : l.lender.kind === 'fund' ? ' · ยืมจากกองทุน' : ' · ภายนอก'}</span></div>
             {l.borrower && <div className="small">ผู้ยืม: <b>{borrowerName(l.borrower)}</b></div>}
             <div className="small">ยืม {fmtBaht(l.principal)} · คืนแล้ว {fmtBaht(repaidOf(l))} · <b className={bal > 0 ? 'err' : 'ok'}>{bal > 0 ? `ค้างคืน ${fmtBaht(bal)}` : 'คืนครบแล้ว ✓'}</b></div>
-            {l.repayments.length > 0 && <ul className="plain small">{l.repayments.map((r) => <li key={r.id}>คืน {fmtBaht(r.amount)} · {fmtDate(r.date)}{r.note ? ` · ${r.note}` : ''}{canWrite && <button type="button" className="mini" aria-label="ลบการคืนนี้" onClick={() => store.put([{ ...l, repayments: l.repayments.filter((x) => x.id !== r.id) }])}>×</button>}</li>)}</ul>}
+            {l.repayments.length > 0 && <ul className="plain small">{l.repayments.map((r) => <li key={r.id}>คืน {fmtBaht(r.amount)} · {fmtDate(r.date)}{r.note ? ` · ${r.note}` : ''}{r.id.startsWith('ex:') ? <span className="muted"> (มาจากรายจ่าย — ลบ/แก้ที่รายจ่าย)</span> : canWrite && <button type="button" className="mini" aria-label="ลบการคืนนี้" onClick={() => store.put([{ ...l, repayments: l.repayments.filter((x) => x.id !== r.id) }])}>×</button>}</li>)}</ul>}
             {l.note && <div className="muted small">{l.note}</div>}
             {canWrite && (pay?.loanId === l.id ? (
               <div>
