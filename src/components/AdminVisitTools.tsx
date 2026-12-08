@@ -15,7 +15,7 @@ import type { TripLog } from '../lib/types'
 import { addDays, be, fmtDate, monthName, todayISO } from '../lib/money'
 import VisitTimetableLab from './VisitTimetableLab'
 import VisitStatsLab from './VisitStatsLab'
-import QuickPin, { rebuildTrip, tripPoints } from './QuickPin'
+import QuickPin, { nearPoint, rebuildTrip, tripPoints } from './QuickPin'
 import { VisitNs } from '../lib/labNs'
 import { useActivityLog, useLiveActs, useTripLogs, useVisitPlans } from '../lib/data'
 import { getMe } from '../lib/access'
@@ -149,6 +149,8 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
     navigator.geolocation.getCurrentPosition(async (p) => {
       const me = getMe()
       const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
+      const dup = nearPoint(pts, c)
+      if (dup) { setPtMsg(`📍 จุดนี้ปักไว้แล้ว (“${dup.name}”) — ไม่เพิ่มซ้ำ`); return }
       const ok = await tlogs.put([await rebuildTrip(t, [...pts, { ...c, name: n, at: Date.now(), ...(me?.name ? { by: me.name } : {}) }], church)])
       setPtMsg(ok ? `✓ เพิ่มจุดที่ ${pts.length + 1} แล้ว` : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
     }, () => setPtMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วลองอีกครั้ง'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
