@@ -106,7 +106,7 @@ export default function QuickPin() {
   return (
     <section aria-label="ปักหมุดด่วน">
       <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
-        🔒 <b>เฉพาะแอดมิน</b> — คนอื่นยังไม่เห็นเมนูนี้ · ถึงจุดไหนก็เลือกรถแล้วกดปักหมุดได้ทันที
+        📌 ถึงจุดไหนก็เลือกรถแล้วกดปักหมุดได้ทันที · เห็นตามสิทธิ์ของแต่ละคน (ปักหมุดได้เฉพาะผู้มีสิทธิ์บันทึกงานอภิบาล)
       </div>
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>

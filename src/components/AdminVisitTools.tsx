@@ -476,21 +476,20 @@ export function VisitLab({ step }: { step?: string }) {
  */
 export function VisitHub({ step }: { step?: string }) {
   const ok = useCanViewVisits()
-  const admin = useIsAdminZone()
   if (!ok) return <p className="empty">ไม่มีสิทธิ์ดูงาน/การเยี่ยม</p>
   const n = step === '2' ? 2 : step === '3' ? 3 : step === '4' ? 4 : step === '5' ? 5 : step === '6' ? 6 : step === '7' ? 7 : 1
-  const steps: [string, string, string][] = [['1', '📅', 'วางแผน'], ['2', '📍', 'บันทึก/เช็คอิน'], ['3', '📊', 'รายงาน'], ['4', '📈', 'สถิติ'], ['5', '🧭', 'เส้นทางรถ'], ['6', '⛽', 'ค่าน้ำมัน']]
-  if (admin) steps.push(['7', '📌', 'ปักหมุดด่วน 🔒'])
+  // ปักหมุดด่วนอยู่ลำดับที่ 1 (รหัสหน้า 7) · ทุกคนที่มีสิทธิ์ดูงาน/การเยี่ยมเห็น ส่วนการปักหมุดตามสิทธิ์บันทึกของแต่ละคน
+  const steps: [string, string, string][] = [['7', '📌', 'ปักหมุดด่วน'], ['1', '📅', 'วางแผน'], ['2', '📍', 'บันทึก/เช็คอิน'], ['3', '📊', 'รายงาน'], ['4', '📈', 'สถิติ'], ['5', '🧭', 'เส้นทางรถ'], ['6', '⛽', 'ค่าน้ำมัน']]
   return (
     <VisitNs.Provider value="">
       <div className="page-head no-print"><h1>🗓️ งาน/การเยี่ยม</h1><Link to="/meeting/4" className="mini">‹ งานอภิบาล</Link></div>
       <nav className="no-print" aria-label="ขั้นตอน (ใหม่)" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 8 }}>
-        {steps.map(([k, ico, label]) => (
+        {steps.map(([k, ico, label], pos) => (
           <Link key={k} to={`/meeting/4/3/${k}`} replace aria-current={String(n) === k ? 'page' : undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, padding: '6px 2px', borderRadius: 12, textDecoration: 'none', border: `2px solid ${String(n) === k ? '#14264a' : '#d6dbe8'}`, background: String(n) === k ? '#14264a' : '#fff', color: String(n) === k ? '#fff' : '#14264a', fontWeight: 700, fontSize: 12, lineHeight: 1.15, textAlign: 'center' }}>
-            <span style={{ fontSize: 20 }} aria-hidden="true">{ico}</span><span>{k}. {label}</span>
+            <span style={{ fontSize: 20 }} aria-hidden="true">{ico}</span><span>{pos + 1}. {label}</span>
           </Link>))}
       </nav>
-      {n === 7 && admin ? <QuickPin /> : n === 6 || n === 7 ? <><VehicleFuelReport ns="" /><details style={{ marginTop: 10 }}><summary><b>🚗 เที่ยวพิเศษนอกตาราง (กำหนดระยะเองได้ · มีจุดแวะ)</b></summary><p className="muted small" style={{ margin: '4px 0' }}>ปกติให้วางแผนและติ๊กกิจกรรมในตารางงานก่อน — ใช้ส่วนนี้เฉพาะทริปไกล/นอกตารางที่ต้องกำหนดระยะทางเอง</p><VehicleTripsPage ns="" /></details></> : n === 5 ? <VisitRoute ns="" byVehicle embedded /> : n === 4 ? <VisitStatsLab /> : <VisitTimetableLab mode={n === 1 ? 'plan' : n === 2 ? 'record' : 'report'} />}
+      {n === 7 ? <QuickPin /> : n === 6 ? <><VehicleFuelReport ns="" /><details style={{ marginTop: 10 }}><summary><b>🚗 เที่ยวพิเศษนอกตาราง (กำหนดระยะเองได้ · มีจุดแวะ)</b></summary><p className="muted small" style={{ margin: '4px 0' }}>ปกติให้วางแผนและติ๊กกิจกรรมในตารางงานก่อน — ใช้ส่วนนี้เฉพาะทริปไกล/นอกตารางที่ต้องกำหนดระยะทางเอง</p><VehicleTripsPage ns="" /></details></> : n === 5 ? <VisitRoute ns="" byVehicle embedded /> : n === 4 ? <VisitStatsLab /> : <VisitTimetableLab mode={n === 1 ? 'plan' : n === 2 ? 'record' : 'report'} />}
     </VisitNs.Provider>
   )
 }
