@@ -83,6 +83,7 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
 function FixSheet({ rec, vehicles, onClose, onSave, onDelete }: { rec: ActivityLog; vehicles: boolean; onClose: () => void; onSave: (a: ActivityLog) => void; onDelete: () => void }) {
   const [photos, setPhotos] = useState<string[]>(rec.photos ?? [])
   const [coord, setCoord] = useState(rec.checkin ? formatCoord(rec.checkin) : '')
+  const [time, setTime] = useState(() => new Date(rec.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
   const [vehicle, setVehicle] = useState(actVehicle(rec))
   const [doers, setDoers] = useState<string[]>(rec.doers ?? [])
   const [place, setPlace] = useState(rec.place ?? '')
@@ -116,11 +117,14 @@ function FixSheet({ rec, vehicles, onClose, onSave, onDelete }: { rec: ActivityL
   const save = () => {
     const c = coord.trim() ? parseCoords(coord) : null
     if (coord.trim() && !c) return setErr('อ่านพิกัดไม่ได้ (เช่น 12.5684, 99.9577)')
+    const tm = time.trim().match(/^(\d{1,2})[:.](\d{2})$/)
+    if (!tm || +tm[1] > 23 || +tm[2] > 59) return setErr('เวลาไม่ถูกต้อง — พิมพ์เช่น 09:30')
+    const at = new Date(`${rec.date}T${tm[1].padStart(2, '0')}:${tm[2]}:00`).getTime()
     ;(rec.photos ?? []).filter((p) => !photos.includes(p)).forEach((p) => void removeMemberPhotoFile(p))
     added.filter((p) => !photos.includes(p)).forEach((p) => void removeMemberPhotoFile(p))
     const { checkin: _c, photos: _p, vehicle: _v, doers: _d, place: _pl, ...rest } = rec
     void _c; void _p; void _v; void _d; void _pl
-    onSave({ ...rest, ...(photos.length ? { photos } : {}), ...(c ? { checkin: { lat: c.lat, lng: c.lng } } : {}), ...(vehicle ? { vehicle } : {}), ...(doers.length ? { doers } : {}), ...(place.trim() ? { place: place.trim() } : {}) })
+    onSave({ ...rest, at, ...(photos.length ? { photos } : {}), ...(c ? { checkin: { lat: c.lat, lng: c.lng } } : {}), ...(vehicle ? { vehicle } : {}), ...(doers.length ? { doers } : {}), ...(place.trim() ? { place: place.trim() } : {}) })
   }
   return (
     <Sheet title="✎ แก้กิจกรรม (แอดมิน)" onClose={onClose}>
@@ -131,6 +135,8 @@ function FixSheet({ rec, vehicles, onClose, onSave, onDelete }: { rec: ActivityL
           {photos.length < 2 && <button type="button" className="btn" disabled={busy} onClick={() => setCam(true)}>📸 ถ่ายรูป</button>}
           {photos.length < 2 && <label className="btn" style={{ cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>🖼️ เลือกจากอัลบั้ม<input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void pickFile(f) }} /></label>}
         </div></div>
+      <div className="field"><label htmlFor="fx-t">🕒 เวลาที่ทำ (ชั่วโมง:นาที เช่น 09:30) — ใช้จัดลำดับในเส้นทางและรายงาน</label>
+        <input id="fx-t" className="input" inputMode="numeric" value={time} onChange={(e) => setTime(e.target.value)} placeholder="09:30" /></div>
       <div className="field"><label htmlFor="fx-c">📍 พิกัดเช็คอิน (แก้แล้วเส้นทางและค่าน้ำมันคำนวณใหม่ตามพิกัดนี้)</label>
         <input id="fx-c" className="input" inputMode="decimal" value={coord} onChange={(e) => setCoord(e.target.value)} placeholder="เช่น 12.5684, 99.9577" />
         <div className="row" style={{ gap: 6, marginTop: 4 }}><button type="button" className="mini" disabled={busy} onClick={here}>📍 ใช้ตำแหน่งปัจจุบัน</button>{parseCoords(coord) && <a className="mini" href={mapsLink(parseCoords(coord)!)} target="_blank" rel="noreferrer">เปิดแผนที่</a>}</div></div>
