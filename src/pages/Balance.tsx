@@ -45,7 +45,6 @@ export default function BalancePage() {
   const church = useSettings().settings.churchName.split(' ')[0]
   const totalPaper = useRef<HTMLDivElement | null>(null)
   const fundPaper = useRef<HTMLDivElement | null>(null)
-  const [loanKey, setLoanKey] = useState(0) // ปุ่มบนสุดของหน้าหนี้ภายใน → เปิดฟอร์มบันทึกเงินยืม
   const [fundSheet, setFundSheet] = useState(false) // แผ่นรายงานกองทุนแบบเดียวกับรวมเงินสด (ส่งออกได้)
   const ext = loans.items.filter((l) => l.lender.kind === 'person')
   const inn = loans.items.filter((l) => l.lender.kind !== 'person')
@@ -178,8 +177,10 @@ export default function BalancePage() {
           <h2>🔁 หนี้ภายใน</h2>
           <p className="muted small" style={{ margin: 0 }}>เงินที่กองทุนให้ยืมกันเอง หรือกองทุน/เงินหมุนเวียนให้กันยืม — ผู้ให้ยืมถูกหักเงินออก กองทุนที่ยืมมาได้เงินสดเข้ามาจริง และมีแถบแดงเตือนว่าเป็นหนี้อยู่ ไม่หักลบกับหนี้จนกว่าจะบันทึกการคืน</p>
           <p className="bigfig">{fmtBaht(sums.fromFunds)} บาท</p>
-          {can(role, 'statement') && <button type="button" className="btn btn--gold no-print" style={{ width: '100%', margin: '6px 0' }} onClick={() => setLoanKey((k) => k + 1)}>＋ บันทึกการหยิบยืม / ใช้คืน (กองทุน ↔ กองทุน · เงินหมุนเวียน ↔ กองทุน)</button>}
-          <p className="small muted no-print" style={{ margin: '0 0 6px' }}>บันทึกแล้วยอดเปลี่ยนทันที: ผู้ให้ยืมถูกหักเงินออก ผู้ยืมได้เงินเข้า (ถ้าเงินหมุนเวียนยืมกองทุน เงินหมุนเวียนเพิ่ม กองทุนนั้นลด) และเมื่อบันทึกการคืนก็ย้อนกลับ</p>
+          <div className="no-print" style={{ margin: '6px 0' }}>
+            <LoansPanel part="form" store={loans} funds={types.filter((t) => t.active && !t.standalone && isFundType(t))} types={types} canWrite={can(role, 'statement')} only="fund" />
+            <p className="small muted" style={{ margin: '4px 0 0' }}>บันทึกแล้วยอดเปลี่ยนทันที: ผู้ให้ยืมถูกหักเงินออก ผู้ยืมได้เงินเข้า (เงินหมุนเวียนยืมกองทุน = เงินหมุนเวียนเพิ่ม กองทุนนั้นลด) เมื่อบันทึกคืนก็ย้อนกลับ</p>
+          </div>
           {inn.length === 0 ? <p className="muted">ยังไม่มีหนี้ภายใน</p> : (
             <table className="tbl tbl--paper" aria-label="รายการหนี้ภายใน">
               <thead><tr><th>วันที่ยืม</th><th>ผู้ให้ยืม → ผู้ยืม</th><th className="num">ยืม</th><th className="num">คืนแล้ว</th><th className="num">ค้างคืน</th></tr></thead>
@@ -189,7 +190,7 @@ export default function BalancePage() {
           )}
           {inn.some((l) => loanBalance(l) > 0) && <><div className="stat-title">ค้างคืนแยกตามผู้ให้ยืม (บาท)</div><HBars rows={inn.filter((l) => loanBalance(l) > 0).map((l) => ({ label: `${lenderNm(l)} → ${l.borrower ? fundNm(l.borrower) : 'ไม่ระบุ'}`, value: loanBalance(l) }))} tone="out" /></>}
           <AdvancePay loans={loans} expenses={expenses} types={types} year={year} ownBalance={b.own.balance} canWrite={can(role, 'statement') && can(role, 'voucherPay')} />
-          <LoansPanel store={loans} funds={types.filter((t) => t.active && !t.standalone && isFundType(t))} types={types} canWrite={can(role, 'statement')} only="fund" openKey={loanKey} title="เพิ่ม / บันทึกการคืน / แก้ไข" />
+          <LoansPanel store={loans} funds={types.filter((t) => t.active && !t.standalone && isFundType(t))} types={types} canWrite={can(role, 'statement')} only="fund" part="list" title="เพิ่ม / บันทึกการคืน / แก้ไข" />
         </section>
       )}
       {kind === 'spare' && <Navigate to="/meeting" replace />}

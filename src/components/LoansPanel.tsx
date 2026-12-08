@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import MoneyInput from './MoneyInput'
 import { fmtBaht, fmtDate, newId, todayISO } from '../lib/money'
 import { isInternalLoan, loanBalance, lenderLabel, repaidOf, summarizeLoans } from '../lib/loans'
@@ -11,10 +11,8 @@ interface Draft { id?: string; borrower: string; kind: 'person' | 'fund' | 'own'
 const blank = (fundId: string): Draft => ({ borrower: '', kind: 'person', name: '', fundId, purpose: '', date: todayISO(), principal: null, note: '' })
 
 /** ทะเบียนเงินยืม: เพิ่ม/แก้/ลบได้ทุกเมื่อ ไม่ต้องมีตัวเลขตั้งต้น · ยืมจากบุคคลภายนอก หรือจากกองทุนอื่น */
-export default function LoansPanel({ store, funds, canWrite, only, title, types, scope, openKey }: { /** เปลี่ยนค่า (เพิ่มขึ้น) = เปิดฟอร์มบันทึกเงินยืมและเลื่อนมาที่ฟอร์มทันที (ปุ่มด้านบนของหน้า) */ openKey?: number; store: Store; funds: IncomeType[]; canWrite: boolean; /** แสดงเฉพาะเงินยืมที่เกี่ยวกับกองทุนนี้ (ยืมเข้า/ให้ยืม) และมีปุ่มเพิ่มแยกสองแบบ */ scope?: { fundId: string }; /** ตัวเลือก "ผู้ยืม" (ประเภทรับทั้งหมดในระบบ) */ types?: IncomeType[]; /** แสดง/เพิ่มเฉพาะเงินยืมประเภทนี้ (person = หนี้สินภายนอก) */ only?: 'person' | 'fund'; title?: string }) {
+export default function LoansPanel({ store, funds, canWrite, only, title, types, scope, part }: { /** form = แสดงเฉพาะปุ่ม/ฟอร์มบันทึกเงินยืม·ใช้คืน (วางไว้บนสุดของหน้า) · list = แสดงเฉพาะรายการ (ฟอร์มแก้ไขรายการเปิดตรงรายการ) · ไม่ใส่ = แสดงทั้งหมด */ part?: 'form' | 'list'; store: Store; funds: IncomeType[]; canWrite: boolean; /** แสดงเฉพาะเงินยืมที่เกี่ยวกับกองทุนนี้ (ยืมเข้า/ให้ยืม) และมีปุ่มเพิ่มแยกสองแบบ */ scope?: { fundId: string }; /** ตัวเลือก "ผู้ยืม" (ประเภทรับทั้งหมดในระบบ) */ types?: IncomeType[]; /** แสดง/เพิ่มเฉพาะเงินยืมประเภทนี้ (person = หนี้สินภายนอก) */ only?: 'person' | 'fund'; title?: string }) {
   const [form, setForm] = useState<Draft | null>(null)
-  useEffect(() => { if (openKey) { setForm({ ...blank(funds[0]?.id ?? ''), ...(only ? { kind: only } : {}) }); setErr(''); setMode('borrow'); setTimeout(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60) } }, [openKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const box = useRef<HTMLElement | null>(null)
   const [mode, setMode] = useState<'borrow' | 'repay'>('borrow') // โหมดของฟอร์มเพิ่ม: ยืมเพิ่ม / ใช้คืน
   const [rp, setRp] = useState<Repay>({ lender: '', borrower: '', date: todayISO(), amount: null, note: '' })
   const [pay, setPay] = useState<{ loanId: string; date: string; amount: number | null; note: string } | null>(null)
@@ -76,7 +74,8 @@ export default function LoansPanel({ store, funds, canWrite, only, title, types,
   }
 
   return (
-    <section aria-label="เงินยืม" ref={box}>
+    <section aria-label="เงินยืม">
+      {part !== 'form' && <>
       <h3 style={{ marginTop: 14 }}>{title ?? 'เงินยืม (หนี้ที่ต้องคืน)'}</h3>
       <p className="muted small">เงินยืมไม่ใช่รายรับ และการคืนไม่ใช่รายจ่าย · เพิ่มได้ทุกเมื่อ ใส่ยอดที่ไม่แน่ใจไว้ก่อนแล้วแก้ภายหลังได้</p>
       {live.length === 0 && <p className="muted">ยังไม่มีรายการเงินยืม</p>}
@@ -107,8 +106,9 @@ export default function LoansPanel({ store, funds, canWrite, only, title, types,
       {live.length > 0 && <p className="small">รวมค้างคืน <b>{fmtBaht(sum.total)}</b> (ภายนอก {fmtBaht(sum.external)} · ยืมจากกองทุนอื่น {fmtBaht(sum.fromFunds)})</p>}
       {sum.fromOwn > 0 && <p className="small">เงินหมุนเวียนให้ยืมไป <b>{fmtBaht(sum.fromOwn)}</b> ยังไม่คืน</p>}
       {Object.entries(sum.lentByFund).map(([id, v]) => <p key={id} className="small">กองทุน {fundName(id)} ถูกยืมไป <b>{fmtBaht(v)}</b> ยังไม่คืน</p>)}
+      </>}
       {err && <p className="err" role="alert">{err}</p>}
-      {canWrite && (form ? (
+      {canWrite && (part === 'form' ? !form?.id : part === 'list' ? !!form?.id : true) && (form ? (
         <div className="pbdraft">
           {!form.id && (
             <div className="seg" role="group" aria-label="ประเภทรายการ" style={{ marginBottom: 8 }}>
@@ -165,7 +165,7 @@ export default function LoansPanel({ store, funds, canWrite, only, title, types,
           <button type="button" className="btn btn--ghost grow" onClick={() => setForm({ ...blank(scope.fundId), borrower: scope.fundId })}>＋ ยืมเข้ากองทุนนี้</button>
           <button type="button" className="btn btn--ghost grow" onClick={() => setForm({ ...blank(scope.fundId), kind: 'fund', fundId: scope.fundId })}>＋ ให้ยืมจากกองทุนนี้</button>
         </div>
-      ) : <button type="button" className="btn btn--ghost" onClick={() => setForm({ ...blank(funds[0]?.id ?? ''), ...(only ? { kind: only } : {}) })}>{only === 'person' ? '＋ บันทึกหนี้สินใหม่' : '＋ บันทึกเงินยืม'}</button>)}
+      ) : <button type="button" className={part === 'form' ? 'btn btn--gold' : 'btn btn--ghost'} style={part === 'form' ? { width: '100%' } : undefined} onClick={() => setForm({ ...blank(funds[0]?.id ?? ''), ...(only ? { kind: only } : {}) })}>{only === 'person' ? '＋ บันทึกหนี้สินใหม่' : part === 'form' ? '＋ บันทึกการหยิบยืม / ใช้คืน ▾' : '＋ บันทึกเงินยืม'}</button>)}
     </section>
   )
 }
