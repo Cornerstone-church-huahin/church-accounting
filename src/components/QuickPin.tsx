@@ -14,7 +14,7 @@ const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
 type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
 /** ไอคอนประเภทการไป — แตะแล้วปักหมุดทันที (ไม่ใช่ทุกครั้งที่ออกไปคือการเยี่ยม) */
-const KINDS: [string, string][] = [['🏠', 'เยี่ยม'], ['🎈', 'กิจกรรม'], ['✝️', 'พันธกิจ'], ['🤝', 'ประชุม'], ['🛒', 'ธุระ/รับของ'], ['🚗', 'อื่น ๆ']]
+const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เยี่ยม'], ['🎈', 'กิจกรรม', 'กิจกรรม'], ['✝️', 'พันธกิจ', 'พันธกิจ'], ['🤝', 'ประชุม', 'ประชุม'], ['🛒', 'ธุระ/รับของ', 'ธุระ'], ['🚗', 'อื่น ๆ', 'อื่น ๆ']]
 const GAP_MS = 3 * 3600_000 // เงียบเกิน 3 ชม. = จบรอบอัตโนมัติ (เท่ากับที่รายงานเส้นทางแยกรอบ)
 
 /** ระยะรอบ (กม.) คริสตจักร → จุด 1 → จุด 2 … → กลับ ตามถนนจริง (เส้นตรงถ้าคำนวณไม่ได้) */
@@ -111,10 +111,10 @@ export default function QuickPin() {
         </div></div>
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
-        <span className="small muted" style={{ flex: 'none' }}>แตะ =<br />ปักเลย</span>
-        {KINDS.map(([ico, label]) => (
-          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '4px 0', fontSize: 22, lineHeight: 1.2, borderRadius: 10 }}>
-            <span aria-hidden="true">{ico}</span>
+        {KINDS.map(([ico, label, short]) => (
+          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
+            <span aria-hidden="true" style={{ fontSize: 20 }}>{ico}</span>
+            <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{short}</span>
           </button>))}
       </div>
       {(planNames.length > 0 || planPlaces.length > 0) && (
