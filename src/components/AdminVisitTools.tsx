@@ -15,7 +15,7 @@ import type { TripLog } from '../lib/types'
 import { addDays, be, fmtDate, monthName, todayISO } from '../lib/money'
 import VisitTimetableLab from './VisitTimetableLab'
 import VisitStatsLab from './VisitStatsLab'
-import QuickPin from './QuickPin'
+import QuickPin, { rebuildTrip, tripPoints } from './QuickPin'
 import { VisitNs } from '../lib/labNs'
 import { useActivityLog, useLiveActs, useTripLogs, useVisitPlans } from '../lib/data'
 import { getMe } from '../lib/access'
@@ -126,16 +126,43 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const range = (() => { const [ya, ma, da] = days[0].split('-').map(Number), [yb, mb, db] = days[days.length - 1].split('-').map(Number); return ya === yb && ma === mb ? `${da}-${db} ${monthName(ma)} ${be(ya)}` : `${da} ${monthName(ma)} ${be(ya)} – ${db} ${monthName(mb)} ${be(yb)}` })()
   const tlogs = useTripLogs(ns)
   const actLog = useLiveActs(ns)
+  const [ptMsg, setPtMsg] = useState('')
+  const tripOf = (id: string) => tlogs.list.find((x) => x.id === id)
+  const renamePt = async (r: { id: string; i: number }, cur: string) => {
+    const t = tripOf(r.id); if (!t) return
+    const n = window.prompt('แก้ชื่อจุดนี้', cur)?.trim(); if (!n || n === cur) return
+    await tlogs.put([await rebuildTrip(t, tripPoints(t).map((p, j) => (j === r.i ? { ...p, name: n } : p)), church)])
+  }
+  const delPt = async (r: { id: string; i: number }, cur: string) => {
+    const t = tripOf(r.id); if (!t) return
+    if (!window.confirm(`ลบจุด “${cur}” ออกจากรอบนี้?${tripPoints(t).length === 1 ? '\n(เป็นจุดเดียวของรอบ — จะลบทั้งรอบ)' : ''}`)) return
+    const rest = tripPoints(t).filter((_, j) => j !== r.i)
+    if (rest.length === 0) tlogs.remove(t.id); else await tlogs.put([await rebuildTrip(t, rest, church)])
+  }
+  /** เพิ่มจุดต่อท้ายรอบ ที่ตำแหน่งปัจจุบัน (เฉพาะรอบของวันนี้) */
+  const addPt = (id: string) => {
+    const t = tripOf(id); if (!t) return
+    if (!navigator.geolocation) return setPtMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
+    const pts = tripPoints(t)
+    const n = window.prompt('ชื่อจุดที่เพิ่ม', pts[0]?.name ?? '')?.trim(); if (n === undefined || n === '') return
+    setPtMsg('⏳ กำลังหาตำแหน่ง…')
+    navigator.geolocation.getCurrentPosition(async (p) => {
+      const me = getMe()
+      const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
+      const ok = await tlogs.put([await rebuildTrip(t, [...pts, { ...c, name: n, at: Date.now(), ...(me?.name ? { by: me.name } : {}) }], church)])
+      setPtMsg(ok ? `✓ เพิ่มจุดที่ ${pts.length + 1} แล้ว` : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+    }, () => setPtMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วลองอีกครั้ง'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
+  }
   const trips = useMemo(() => {
-    const byAt = new Map<number, { at: number; lat: number; lng: number; kind?: 'home' | 'work' | 'place'; sim?: boolean; who: string; team: string[]; names: string[] }>()
+    const byAt = new Map<number, { at: number; lat: number; lng: number; kind?: 'home' | 'work' | 'place'; sim?: boolean; who: string; team: string[]; names: string[]; /** จุดของการเดินทางที่ปักหมุดไว้ — ใช้แก้/ลบในหน้านี้ */ ref?: { id: string; i: number } }>()
     for (const v of visits.list) {
       if (v.date !== date || !v.checkin || v.vehicle === NO_CAR) continue
       const s = byAt.get(v.checkin.at) ?? { at: v.checkin.at, lat: v.checkin.lat, lng: v.checkin.lng, kind: v.checkin.kind, sim: v.checkin.sim, who: byVehicle ? (v.vehicle ?? '') : splitVisitors(v.visitor ?? '')[0] ?? '', team: splitVisitors(v.visitor ?? ''), names: [] }
       s.names.push(v.memberName.replace(/^place:/, ''))
       byAt.set(v.checkin.at, s)
     }
-    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) for (const sp of x.stops ?? []) byAt.set(sp.at, { at: sp.at, lat: sp.lat, lng: sp.lng, kind: 'place', who: x.vehicle, team: [], names: [`🛣️ แวะ: ${sp.name}`] })
-    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) byAt.set(x.destAt ?? x.at, { at: x.destAt ?? x.at, lat: x.dest.lat, lng: x.dest.lng, kind: 'place', who: x.vehicle, team: [], names: [`🚗 ${x.title}${x.place ? ` · ${x.place}` : ''}`] }) // การเดินทางที่เช็คอินปลายทางแล้ว ขึ้นเส้นทางรวมกับการเยี่ยม
+    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) for (const [si, sp] of (x.stops ?? []).entries()) byAt.set(sp.at, { ref: { id: x.id, i: si + 1 }, at: sp.at, lat: sp.lat, lng: sp.lng, kind: 'place', who: x.vehicle, team: [], names: [`🛣️ แวะ: ${sp.name}`] })
+    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) byAt.set(x.destAt ?? x.at, { ref: { id: x.id, i: 0 }, at: x.destAt ?? x.at, lat: x.dest.lat, lng: x.dest.lng, kind: 'place', who: x.vehicle, team: [], names: [`🚗 ${x.title}${x.place ? ` · ${x.place}` : ''}`] }) // การเดินทางที่เช็คอินปลายทางแล้ว ขึ้นเส้นทางรวมกับการเยี่ยม
     // กิจกรรมที่ติ๊ก “ทำแล้ว” พร้อมเช็คอิน (ถ่ายรูป) ขึ้นเป็นจุดบนเส้นทางด้วย — คำนวณระยะ/ค่าน้ำมันไปทำกิจกรรม
     for (const a of actLog.list) if (a.date === date && a.checkin && actVehicle(a) !== NO_CAR) byAt.set(a.at, { at: a.at, lat: a.checkin.lat, lng: a.checkin.lng, kind: 'place', who: byVehicle ? (a.vehicle ?? '') : (a.doers?.[0] ?? a.by), team: a.doers ?? [], names: [`📋 ${a.text}${a.place ? ` · ${a.place}` : ''}${a.doers?.length ? ` (${a.doers.join(', ')})` : ''}`] })
     const stops = [...byAt.values()].sort((a, b) => a.at - b.at)
@@ -213,6 +240,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
       </div>
         <button type="button" className="btn btn--block" onClick={() => setCfg(false)}>เสร็จ</button>
       </Sheet>}
+      {ptMsg && <p className="small" role="status">{ptMsg}</p>}
       {trips.length === 0 ? <p className="empty">วันที่ {fmtDate(date)} ไม่มีการเช็คอิน</p> : (
         <>
           <p><b>{trips.length} รอบ · {all.length} จุด</b> · ระยะรวม{church ? 'ไป-กลับ' : ' (ยังไม่นับคริสตจักร)'} <b>{km(grand)}</b> · ⛽ ค่าน้ำมันประมาณ <b>{bahtI(calcs.reduce((x, c, ci) => x + fuelBaht(c.total, rateOf(trips[ci][0].who)), 0))}</b> <small className="muted">({roadNote})</small></p>
@@ -232,9 +260,11 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       <b>{s.names.join(', ')}</b> · {s.kind === 'work' ? '🏢 ที่ทำงาน' : s.kind === 'place' ? '📌 สถานที่นัดพบ' : '🏠 ที่บ้าน'}{s.sim ? ' 🧪จำลอง' : ''} · {hhmm(s.at)}
                       {legs[i - off] != null && i - off >= 0 && <small className="muted"> · +{km(legs[i - off].m)}{legs[i - off].road ? ` · ${mins(legs[i - off].s)}` : ''}</small>}
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
+                      {adminEdit && s.ref && (() => { const r = s.ref, nm = s.names.join(', ').replace(/^(🛣️ แวะ: |🚗 )/, '').split(' · ').pop() ?? ''; return <> <button type="button" className="mini" aria-label="แก้ชื่อจุด" onClick={() => void renamePt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✕ ลบ</button></> })()}
                     </li>))}
                   {church && <li>⛪ กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></li>}
                 </ol>
+                {adminEdit && date === todayISO() && (() => { const last = [...t].reverse().find((x) => x.ref); return last?.ref ? <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => addPt(last.ref!.id)}>＋ เพิ่มจุดต่อท้ายรอบนี้ (ที่ตำแหน่งตอนนี้)</button></p> : null })()}
               </section>
             )
           })}

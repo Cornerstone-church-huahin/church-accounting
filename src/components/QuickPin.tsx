@@ -12,7 +12,15 @@ import type { TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
+export type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
+/** จุดทั้งหมดของรอบ (จุด 1 = dest ตามด้วย stops) */
+export const tripPoints = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
+/** สร้างรอบใหม่จากรายการจุด: จุดแรก = dest · ที่เหลือ = stops · คำนวณระยะ (คริสตจักร → จุด … → กลับ) ใหม่ */
+export async function rebuildTrip(t: TripLog, pts: Pt[], church: Coord | null): Promise<TripLog> {
+  const km = Math.round((await roundKm(church, pts.map((p) => ({ lat: p.lat, lng: p.lng })))) * 10) / 10 + (t.extraKm ?? 0)
+  const [first, ...rest] = pts
+  return { ...t, ...(first ? { dest: { lat: first.lat, lng: first.lng }, destAt: first.at, place: first.name, title: t.title } : {}), stops: rest, km: Math.round(km * 10) / 10, updated: 0 }
+}
 /** ไอคอนประเภทการไป — แตะแล้วปักหมุดทันที (ไม่ใช่ทุกครั้งที่ออกไปคือการเยี่ยม) */
 const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เยี่ยม'], ['🎈', 'กิจกรรม', 'กิจกรรม'], ['✝️', 'พันธกิจ', 'พันธกิจ'], ['🤝', 'ประชุม', 'ประชุม'], ['🛒', 'ธุระ/รับของ', 'ธุระ'], ['🚗', 'อื่น ๆ', 'อื่น ๆ']]
 const GAP_MS = 3 * 3600_000 // เงียบเกิน 3 ชม. = จบรอบอัตโนมัติ (เท่ากับที่รายงานเส้นทางแยกรอบ)
@@ -50,15 +58,10 @@ export default function QuickPin() {
   const slotRank = (x: { slot?: string }) => SLOTS.findIndex((q) => q.k === x.slot)
   const planNames = [...plan.items].sort((a, b) => a.g - b.g || slotRank(a) - slotRank(b)).map((x) => x.name).filter(Boolean)
   const planPlaces = [...new Set(Object.values(plan.places ?? {}).flat().map((x) => String(x).trim()).filter(Boolean))]
-  const points = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
+  const points = tripPoints
   const pinned = new Set(mine.flatMap((t) => points(t).map((x) => x.name)))
 
-  const save = async (t: TripLog, pts: Pt[]) => {
-    const km = Math.round((await roundKm(church, pts.map((p) => ({ lat: p.lat, lng: p.lng })))) * 10) / 10 + (t.extraKm ?? 0)
-    const [first, ...rest] = pts
-    const rec: TripLog = { ...t, ...(first ? { dest: { lat: first.lat, lng: first.lng }, destAt: first.at, place: first.name, title: t.title } : {}), stops: rest, km: Math.round(km * 10) / 10, updated: 0 }
-    return tl.put([rec])
-  }
+  const save = async (t: TripLog, pts: Pt[]) => tl.put([await rebuildTrip(t, pts, church)])
   const pin = (given?: string) => {
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (!navigator.geolocation) return setMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
