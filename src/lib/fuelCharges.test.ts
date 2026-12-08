@@ -99,3 +99,17 @@ describe('วันที่ค่าน้ำมัน', () => {
     expect(w1.paid).toHaveLength(1); expect(w2.paid).toHaveLength(0)
   })
 })
+
+describe('ปักหมุดด่วนรวมในรอบเส้นทางเดียวกับเช็คอิน (ไม่นับระยะคริสตจักรซ้ำ)', () => {
+  const t0 = new Date(2026, 11, 8, 15, 0).getTime()
+  const qp = { date: '2026-12-08', vehicle: 'jazz', qp: true, deleted: false, at: t0, destAt: t0, dest: { lat: 12.5, lng: 99.9 }, stops: [{ lat: 12.6, lng: 99.9, name: 'ก', at: t0 + 3600e3 }] } as never
+  it('จุดปักหมุด + เช็คอินกิจกรรมของรถ/วันเดียวกัน = รอบเดียวเรียงเวลา', () => {
+    const acts = [{ date: '2026-12-08', vehicle: 'jazz', at: t0 + 1800e3, checkin: { lat: 12.55, lng: 99.9 } }]
+    const r = buildTrips([], acts as never, '2026-12-01', '2026-12-31', [qp])
+    expect(r).toHaveLength(1); expect(r[0].pts.map((p) => p.lat)).toEqual([12.5, 12.55, 12.6])
+  })
+  it('km ที่เก็บในรอบปักหมุดไม่ถูกนับเพิ่มซ้ำ', () => {
+    const ch = fuelCharges({ trips: [], tripLogs: [{ date: '2026-12-08', vehicle: 'pickup', km: 40, deleted: false, qp: true }, { date: '2026-12-08', vehicle: 'pickup', km: 10, deleted: false }], settings: S })
+    expect(ch.map((c) => c.meters)).toEqual([10000])
+  })
+})

@@ -658,7 +658,7 @@ export function VehicleFuelReport({ ns = '' }: { ns?: string }) {
     setAnchor(`${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-15`)
   }
   // รอบ = (วัน, รถ): จุดเช็คอินเรียงเวลา แยกรอบเมื่อห่าง > 3 ชม. · คริสตจักร → จุด → กลับ
-  const trips = useMemo(() => buildTrips(visits.list, fuelActs.list, range.from, range.to), [visits.list, fuelActs.list, range])
+  const trips = useMemo(() => buildTrips(visits.list, fuelActs.list, range.from, range.to, tl.list), [visits.list, fuelActs.list, tl.list, range])
   const chain = (pts: Coord[]) => (church ? [church, ...pts, church] : pts)
   const pairs = trips.slice(0, 120).flatMap((t) => { const c = chain(t.pts); return c.slice(1).map((p, i) => [c[i], p] as [Coord, Coord]) })
   const road = useRoadLegs(pairs)
@@ -670,7 +670,7 @@ export function VehicleFuelReport({ ns = '' }: { ns?: string }) {
   const bucketLabel = (k: string) => (mode === 'year' ? `${monthName(Number(k.slice(5)))}` : mode === 'month' ? `สัปดาห์ ${k.slice(8)}/${k.slice(5, 7)}` : `${DAY_NAMES[new Date(k + 'T00:00:00Z').getUTCDay()]} ${Number(k.slice(8))}`)
   const rows = new Map<string, Row>()
   for (const t of trips) { const k = bucketKey(t.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; const mt = meters(t); r.m[t.vehicle] = (r.m[t.vehicle] ?? 0) + mt; r.b[t.vehicle] = (r.b[t.vehicle] ?? 0) + fuelBaht(mt, rate(t.vehicle)); rows.set(k, r) }
-  const tripsIn = tl.list.filter((x) => x.date >= range.from && x.date <= range.to)
+  const tripsIn = tl.list.filter((x) => x.date >= range.from && x.date <= range.to && !x.qp) // ปักหมุดด่วนนับในรอบเส้นทางของวัน (trips) แล้ว
   for (const x of tripsIn) { const k = bucketKey(x.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; r.m[x.vehicle] = (r.m[x.vehicle] ?? 0) + x.km * 1000; r.b[x.vehicle] = (r.b[x.vehicle] ?? 0) + fuelBaht(x.km * 1000, rate(x.vehicle)); rows.set(k, r) }
   const tripM = (id: string) => tripsIn.filter((x) => x.vehicle === id).reduce((a, x) => a + x.km * 1000, 0)
   const list = [...rows.values()].sort((a, b) => a.key.localeCompare(b.key))
@@ -909,7 +909,7 @@ export function VehicleTripsPage({ ns = '' }: { ns?: string }) {
     const t = y * 12 + (m - 1) + n
     setAnchor(`${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}-15`)
   }
-  const list = tl.list.filter((x) => x.date >= range.from && x.date <= range.to)
+  const list = tl.list.filter((x) => x.date >= range.from && x.date <= range.to && !x.qp) // เที่ยวพิเศษ (ระยะที่บันทึกเอง) · ปักหมุดด่วนนับในรอบเส้นทางของวัน
   const vids = VEHICLES.map((v) => v.id).filter((id) => list.some((x) => x.vehicle === id))
   const rate = (id: string) => vehicleRate(st.settings.vehicleFuel, id, base)
   const sum = (id: string) => list.filter((x) => x.vehicle === id).reduce((a, x) => a + x.km, 0)
