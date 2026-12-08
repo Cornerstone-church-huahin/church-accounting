@@ -164,8 +164,15 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
     const circ = all.filter((x) => !isFund(x)), fund = all.filter(isFund)
     const np = Math.max(1, Math.ceil((circ.length + (blank ? 0 : (loanLines?.length ?? 0))) / CR), Math.ceil(fund.length / FR))
     const tbl = (xs: IncomeEntry[], k: number, per: number, title: string, color: string, tint: string, ref?: LoanLine[]) => {
-      const rows = xs.slice(k * per, (k + 1) * per)
-      const lns = ref && !blank && k === np - 1 ? ref : []
+      /** เงินยืมแทรกตามลำดับวันที่ รวมกับรายการถวาย (วันเก่าอยู่บน) แต่ไม่นับเข้ายอดถวาย */
+      const lns = ref && !blank ? ref : []
+      const merged: { x?: IncomeEntry; ln?: LoanLine }[] = []
+      { let a = 0, b = 0
+        while (a < xs.length || b < lns.length) {
+          if (b < lns.length && (a >= xs.length || lns[b].date <= xs[a].date)) merged.push({ ln: lns[b++] }); else merged.push({ x: xs[a++] })
+        } }
+      const slice = merged.slice(k * per, (k + 1) * per)
+      const rows = slice.flatMap((r) => (r.x ? [r.x] : []))
       const donated = xs.reduce((a, x) => a + x.amount, 0)
       const net = lns.reduce((a, l) => a + (l.dir === 'in' ? l.amount : -l.amount), 0)
       return (
@@ -176,11 +183,11 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
             <thead><tr><th>วันที่</th><th>No.</th><th>รายการ</th><th>ซอง</th><th>เงินสด</th><th>โอน</th><th>เงินโอน</th><th>รวม</th><th style={{ fontSize: 10 }}>ไฟล์แนบ</th></tr></thead>
             <tbody>
               {Array.from({ length: per }, (_, i) => {
-                const x = rows[i]
-                const ln = !x ? lns[i - rows.length] : undefined
+                const x = slice[i]?.x
+                const ln = slice[i]?.ln
                 if (ln) return (
                   <tr key={i} style={{ background: '#fff8e1', fontStyle: 'italic' }}>
-                    <td style={{ fontSize: 11 }}>{fmtDate(ln.date)}</td><td /><td>{ln.text} <span style={{ fontSize: 10 }}>(เงินยืม ไม่ใช่เงินถวาย)</span></td><td /><td /><td /><td /><td className="num"><b>{ln.dir === 'out' ? '−' : ''}{m(ln.amount)}</b></td><td />
+                    <td style={{ fontSize: 11 }}>{fmtDate(ln.date)}</td><td>{k * per + i + 1}.</td><td>{ln.text} <span style={{ fontSize: 10 }}>(เงินยืม ไม่ใช่เงินถวาย)</span></td><td /><td /><td /><td /><td className="num"><b>{ln.dir === 'out' ? '−' : ''}{m(ln.amount)}</b></td><td />
                   </tr>
                 )
                 return (
@@ -198,7 +205,7 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
                 )
               })}
             </tbody>
-            <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น ({title.replace('รายรับเงิน', '')}){np > 1 ? ' แผ่นนี้' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr>{lns.length > 0 && <tr style={{ background: '#fff3c4' }}><td colSpan={3}>รวมถวาย + เงินยืม (เงินที่ใช้บริหารสัปดาห์นี้)</td><td colSpan={4} /><td className="num"><b>{m(donated + net)}</b></td><td /></tr>}</tfoot>
+            <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น ({title.replace('รายรับเงิน', '')}){np > 1 ? ' แผ่นนี้' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr>{lns.length > 0 && k === np - 1 && <tr style={{ background: '#fff3c4' }}><td colSpan={3}>รวมถวาย + เงินยืม (เงินที่ใช้บริหารสัปดาห์นี้)</td><td colSpan={4} /><td className="num"><b>{m(donated + net)}</b></td><td /></tr>}</tfoot>
           </table>
         </>
       )
