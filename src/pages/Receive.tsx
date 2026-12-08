@@ -111,7 +111,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
     remove: (id: string, nm: string) => { if (confirm(`ลบรายการ “${nm}” ออกจากรายการรับ?\n(รายการที่บันทึกไว้แล้วยังอยู่ แต่จะแสดงเป็น “ประเภทที่ถูกลบ”)`)) types.remove(id) },
   } : undefined
   const loanList = useLoans().items
-  const loanLines = useMemo(() => (fund || fid ? [] : weekLoanLines(loanList, (d) => sheetSunday(d) === sunday, () => '', true)), [loanList, sunday, fund, fid])
+  const loanLines = useMemo(() => (fund || fid ? [] : weekLoanLines(loanList, (d) => sheetSunday(d) === sunday, (id) => types.byId(id ?? '')?.name ?? 'กองทุนที่ถูกลบ')), [loanList, types.list, sunday, fund, fid])
   const loanRows = useMemo(() => (fund && (fcat === 'all' || fcat === '') ? loanIncomeRows(fund).filter((x) => sheetSunday(x.date) === sunday) : []), [fund, sunday, fcat])
   // ใบบันทึกการถวายรายสัปดาห์: รายการบันทึกมือ + สลิปโอนที่สแกนเข้าระบบ (แสดงเป็น “ประเภท + รหัสสมาชิก” ไม่แสดงชื่อ)
   const weekSheet = week.filter((x) => kindOf(x) === 'manual' || kindOf(x) === 'slip')

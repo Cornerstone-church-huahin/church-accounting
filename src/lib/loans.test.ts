@@ -51,9 +51,9 @@ describe('weekLoanLines', () => {
   it('ยืมเข้า/ใช้คืนออก เฉพาะที่ผู้ยืมคือเงินหมุนเวียน', () => {
     const r = weekLoanLines(loans, inWeek, (id) => `กองทุน-${id}`)
     expect(r.map((x) => [x.dir, x.amount])).toEqual([['in', 100000], ['out', 20000]])
-    expect(r[0].text).toBe('ยืมจากกองทุน-f1')
+    expect(r[0].text).toBe('ยืมกองทุน-f1')
   })
   it('ฉบับเผยแพร่ซ่อนชื่อกองทุน', () => {
-    expect(weekLoanLines(loans, inWeek, (id) => `กองทุน-${id}`, true)[0].text).toBe('ยืมจากกองทุนอื่น')
+    expect(weekLoanLines(loans, inWeek, (id) => `กองทุน-${id}`, true)[0].text).toBe('ยืมกองทุนอื่น')
   })
 })

@@ -32,7 +32,7 @@ export function weekLoanLines(loans: Loan[], inWeek: (date: string) => boolean, 
   for (const l of loans) {
     if (l.deleted) continue
     const from = hideLender && l.lender.kind !== 'person' ? 'กองทุนอื่น' : lenderLabel(l, fundName)
-    if (l.borrower === 'own' && l.lender.kind !== 'own' && inWeek(l.date)) out.push({ id: l.id, date: l.date, text: `ยืมจาก${from.replace(/^ยืมจาก/, '')}`, amount: l.principal, dir: 'in' })
+    if (l.borrower === 'own' && l.lender.kind !== 'own' && inWeek(l.date)) out.push({ id: l.id, date: l.date, text: `ยืม${from}`, amount: l.principal, dir: 'in' })
     if (l.borrower === 'own' && l.lender.kind !== 'own') for (const r of l.repayments) if (inWeek(r.date)) out.push({ id: `${l.id}:${r.id}`, date: r.date, text: `ใช้คืน${from}`, amount: r.amount, dir: 'out' })
     if (l.lender.kind === 'own') {
       if (inWeek(l.date)) out.push({ id: l.id, date: l.date, text: 'ให้ยืมจากเงินหมุนเวียน', amount: l.principal, dir: 'out' })
