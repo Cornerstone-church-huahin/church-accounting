@@ -144,7 +144,7 @@ export function useSchoolDays() {
 export function useLiveActs(ns = '') {
   const acts = useActivityLog(ns)
   const plans = useVisitPlans(ns)
-  return { ...acts, list: acts.list.filter((a) => isActPlanned(a, plans.of(a.date))) }
+  return { ...acts, list: acts.list.filter((a) => !a.qp && isActPlanned(a, plans.of(a.date))) }
 }
 /** ตั้งค่างานรวี (ทีมครู การหมุนเวียน แม่แบบวันอาทิตย์) */
 export function useSchoolCfg() {
