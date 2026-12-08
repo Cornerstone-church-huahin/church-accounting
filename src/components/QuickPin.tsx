@@ -6,8 +6,8 @@ import { SLOTS } from '../lib/visitPlan'
 import { getMe } from '../lib/access'
 import { fetchRoad } from '../lib/road'
 import { distanceM, mapsLink, type Coord } from '../lib/geo'
-import { todayISO } from '../lib/money'
-import { VEHICLES, fuelBaht, inkOf, vehicleOf, vehicleOwner, vehicleRate } from '../lib/vehicles'
+import { addDays, fmtDate, todayISO } from '../lib/money'
+import { VEHICLES, inkOf, vehicleOf } from '../lib/vehicles'
 import type { TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
@@ -32,7 +32,6 @@ export async function roundKm(church: Coord | null, pts: Coord[]): Promise<numbe
 export default function QuickPin() {
   const tl = useTripLogs('')
   const st = useSettings()
-  const base = typeof st.settings.fuelPerKm === 'number' ? st.settings.fuelPerKm : 3.5
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
   const [vehicle, setVehicleS] = useState(() => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
@@ -47,12 +46,10 @@ export default function QuickPin() {
   const lastAt = (t: TripLog) => Math.max(t.destAt ?? t.at, ...(t.stops ?? []).map((q) => q.at))
   const stale = (t: TripLog) => Date.now() - lastAt(t) > GAP_MS // ไม่ปักเพิ่มเกิน 3 ชม. = จบรอบเอง
   const open = [...mine].reverse().find((x) => !x.closed && !stale(x))
-  const done = mine.filter((x) => x !== open)
   const plan = useVisitPlans('').of(today)
   const slotRank = (x: { slot?: string }) => SLOTS.findIndex((q) => q.k === x.slot)
   const planNames = [...plan.items].sort((a, b) => a.g - b.g || slotRank(a) - slotRank(b)).map((x) => x.name).filter(Boolean)
   const planPlaces = [...new Set(Object.values(plan.places ?? {}).flat().map((x) => String(x).trim()).filter(Boolean))]
-  const rate = vehicleRate(st.settings.vehicleFuel, vehicle, base)
   const points = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
   const pinned = new Set(mine.flatMap((t) => points(t).map((x) => x.name)))
 
@@ -84,56 +81,20 @@ export default function QuickPin() {
       } finally { setBusy(false) }
     }, () => { setBusy(false); setMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วกดอีกครั้ง') }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
-  const rename = async (t: TripLog, i: number, v: string) => {
+  // ลบจุดที่ปักผิด (ลบจุดเดียวของรอบ = ลบทั้งรอบ)
+  const delPoint = async (t: TripLog, i: number) => {
     const pts = points(t)
-    if (!pts[i] || pts[i].name === v) return
-    setBusy(true); await save(t, pts.map((x, j) => (j === i ? { ...x, name: v.trim() || x.name } : x))); setBusy(false)
-  }
-  const undo = async () => {
-    if (!open) return
-    const pts = points(open)
+    if (!window.confirm(`ลบจุดที่ ${i + 1} “${pts[i]?.name ?? ''}” ที่ปักไว้?`)) return
     setBusy(true)
-    if (pts.length <= 1) tl.remove(open.id); else await save(open, pts.slice(0, -1))
-    setBusy(false); setMsg('ลบจุดล่าสุดแล้ว')
+    const rest = pts.filter((_, j) => j !== i)
+    if (rest.length === 0) tl.remove(t.id); else await save(t, rest)
+    setBusy(false)
   }
-  const finish = () => { if (open) { tl.put([{ ...open, closed: true, updated: 0 }]); setMsg('✓ จบรอบแล้ว — ปักหมุดครั้งต่อไปจะเริ่มรอบใหม่') } }
-  const money = (t: TripLog) => fuelBaht(t.km * 1000, rate)
-  const Round = ({ t, live }: { t: TripLog; live: boolean }) => {
-    const pts = points(t)
-    return (
-      <div style={{ ...LIGHT, background: '#fff', border: `2px solid ${live ? '#14264a' : '#d6dbe8'}`, borderRadius: 12, padding: 10, marginTop: 8 }}>
-        <b>{live ? '📍 รอบที่กำลังเดินทาง' : '✓ รอบที่จบแล้ว'} · ปักแล้ว {pts.length} จุด</b>{t.riders?.length ? <div className="small">👥 {t.riders.join(', ')}</div> : null}
-        {pts.map((x, i) => (
-          <div key={x.at} className="row" style={{ gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #eee' }}>
-            <b style={{ flex: 'none' }}>จุดที่ {i + 1}</b>
-            <input className="input grow" aria-label={`ชื่อกิจกรรมจุดที่ ${i + 1}`} defaultValue={x.name} onBlur={(e) => void rename(t, i, e.target.value)} style={{ minWidth: 0 }} />
-            <a href={mapsLink(x)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none', textAlign: 'right' }}>{tm(x.at)} 🗺{x.by ? <><br /><span className="muted">✍️ {x.by}</span></> : null}</a>
-          </div>))}
-        <div className="row" style={{ gap: 6, padding: '4px 0' }}><b>🏁 กลับคริสตจักร</b></div>
-        <div className="small" role="status">ระยะรวมไป-กลับ <b>{t.km.toFixed(1)} กม.</b> · ⛽ ค่าน้ำมันประมาณ <b>{money(t).toLocaleString('th-TH')} บาท</b> ({rate} บ./กม. · {vehicleOf(t.vehicle)?.name})</div>
-      </div>
-    )
-  }
-  // ⛽ สรุปค่าน้ำมันของวันนี้ทุกรอบ แยกตามรถ — ใครต้องได้รับเงินคืน (ชุดเดียวกับรายงานค่าน้ำมัน)
-  const todayTrips = tl.list.filter((x) => x.date === today && x.km > 0)
-  const sumBy = new Map<string, { km: number; baht: number }>()
-  for (const t of todayTrips) { const r = sumBy.get(t.vehicle) ?? { km: 0, baht: 0 }; r.km += t.km; r.baht += fuelBaht(t.km * 1000, vehicleRate(st.settings.vehicleFuel, t.vehicle, base)); sumBy.set(t.vehicle, r) }
-  const personalOf = (id: string) => vehicleOwner(st.settings.vehicleOwner, id).kind !== 'church'
-  const ownerOf = (id: string) => vehicleOwner(st.settings.vehicleOwner, id).name?.trim() || vehicleOf(id)?.name || id
-  const baht = (n: number) => `${n.toLocaleString('th-TH')} บาท`
-  const todaySummary = sumBy.size > 0 ? (
-    <div style={{ ...LIGHT, background: '#eef6ff', border: '2px solid #9ec5f5', borderRadius: 12, padding: 10, marginTop: 8 }} role="status" aria-label="สรุปค่าน้ำมันวันนี้">
-      <b>⛽ สรุปวันนี้ · {todayTrips.length} รอบ</b>
-      {[...sumBy.entries()].map(([id, r]) => (
-        <div key={id} className="row row--between" style={{ gap: 6, padding: '3px 0' }}>
-          <span>{vehicleOf(id)?.name ?? 'ไม่ระบุรถ'} · {r.km.toFixed(1)} กม.<small className="muted"> · {personalOf(id) ? `👤 จ่ายคืน ${ownerOf(id)}` : '🏛 คริสตจักรจ่ายเอง'}</small></span>
-          <b>{baht(r.baht)}</b>
-        </div>))}
-      <div className="row row--between" style={{ borderTop: '1px solid #9ec5f5', paddingTop: 4, marginTop: 2 }}>
-        <span>รวมค่าน้ำมัน · ต้องจ่ายคืนเจ้าของรถ <b style={{ color: '#c2185b' }}>{baht([...sumBy.entries()].filter(([id]) => personalOf(id)).reduce((a, [, r]) => a + r.baht, 0))}</b></span>
-        <b>{baht([...sumBy.values()].reduce((a, r) => a + r.baht, 0))}</b>
-      </div>
-    </div>) : null
+  // เลื่อนดูแต่ละวัน: แถบเล็กยาว 1 แถบต่อ 1 จุดที่ปัก (จุดที่ 1, 2, … ของแต่ละรอบ)
+  const [day, setDay] = useState(today)
+  const dayTrips = tl.list.filter((x) => x.qp && x.date === day).sort((a, b) => a.at - b.at)
+  const dayPts = dayTrips.flatMap((t) => points(t).map((x, i) => ({ t, x, i })))
+  const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
   return (
     <section aria-label="ปักหมุดด่วน">
       <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
@@ -171,15 +132,18 @@ export default function QuickPin() {
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin()} style={{ fontSize: '1.15rem', padding: '14px 0' }}>{busy ? 'กำลังหาตำแหน่ง/คำนวณ…' : open ? `📍 ปักหมุดจุดที่ ${points(open).length + 1}` : '📍 ปักหมุดจุดที่ 1 (เริ่มรอบ)'}</button>
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
-      {todaySummary}
-      {open && <>
-        <Round t={open} live />
-        <div className="row" style={{ gap: 8, marginTop: 8 }}>
-          <button type="button" className="btn grow" disabled={busy} onClick={() => void undo()}>↩️ ลบจุดล่าสุด</button>
-          <button type="button" className="btn btn--gold grow" disabled={busy} onClick={finish}>🏁 กลับแล้ว · จบรอบ</button>
-        </div></>}
-      {done.map((t) => <Round key={t.id} t={t} live={false} />)}
-      <p className="muted small">รอบเดียวกัน: คริสตจักร → จุดที่ 1 → 2 → … → กลับ · ค่าน้ำมันและระยะรวมไปขึ้นในรายงานค่าน้ำมันของรถคันนั้นเหมือนทริปปกติ</p>
+      <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
+        <button type="button" className="mini" aria-label="วันก่อนหน้า" onClick={() => setDay(addDays(day, -1))}>‹</button>
+        <b>{dayLabel}{day === today ? ` · ${fmtDate(day)}` : ''}</b>
+        <button type="button" className="mini" aria-label="วันถัดไป" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
+      </div>
+      {dayPts.length === 0 ? <p className="muted small" style={{ textAlign: 'center' }}>ยังไม่มีจุดที่ปักในวันนี้</p> : dayPts.map(({ t, x, i }) => (
+        <div key={`${t.id}-${x.at}`} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 10px', marginTop: 5, background: '#fff', ...LIGHT, borderRadius: 999, border: '1.5px solid #d6dbe8', borderLeft: `8px solid ${vehicleOf(t.vehicle) ? inkOf(vehicleOf(t.vehicle)!.color) : '#999'}` }}>
+          <b style={{ flex: 'none' }}>จุดที่ {i + 1}</b>
+          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span>
+          <a href={mapsLink(x)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(x.at)}</a>
+          {day === today && <button type="button" className="mini" aria-label={`ลบจุดที่ ${i + 1}`} disabled={busy} onClick={() => void delPoint(t, i)}>✕</button>}
+        </div>))}
     </section>
   )
 }
