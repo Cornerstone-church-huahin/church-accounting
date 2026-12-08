@@ -110,14 +110,12 @@ export default function QuickPin() {
             </button>))}
         </div></div>
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
-      <div className="field"><label>🧭 ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที (พิมพ์ชื่อด้านล่างก่อนก็ได้)</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
-          {KINDS.map(([ico, label]) => (
-            <button key={label} type="button" className="btn" disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 2px' }}>
-              <span style={{ fontSize: 24 }} aria-hidden="true">{ico}</span><span style={{ fontSize: 12.5, fontWeight: 700 }}>{label}</span>
-            </button>))}
-        </div>
-        {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะไอคอนได้เลย</span>}
+      <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
+        <span className="small muted" style={{ flex: 'none' }}>แตะ =<br />ปักเลย</span>
+        {KINDS.map(([ico, label]) => (
+          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '4px 0', fontSize: 22, lineHeight: 1.2, borderRadius: 10 }}>
+            <span aria-hidden="true">{ico}</span>
+          </button>))}
       </div>
       {(planNames.length > 0 || planPlaces.length > 0) && (
         <div className="field"><label>📅 นัดของวันนี้ — แตะชื่อเพื่อปักหมุดทันที</label>
