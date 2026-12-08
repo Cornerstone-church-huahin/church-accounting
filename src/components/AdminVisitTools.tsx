@@ -65,6 +65,8 @@ export function AdminZone() {
 const Back = ({ title }: { title: string }) => <div className="page-head page-head--tight no-print"><h1>{title}</h1><Link to="/meeting/4" className="mini">‹ งานอภิบาล</Link></div>
 
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} กม.` : `${m} ม.`)
+/** จุดบนเส้นทางที่แก้/ลบได้ในหน้านี้: จุดปักหมุดของรถ · เช็คอินกิจกรรม · เช็คอินเยี่ยม (หลายคนเช็คอินพร้อมกัน = จุดเดียว) */
+type PtRef = { k: 'trip'; id: string; i: number } | { k: 'act'; id: string } | { k: 'visit'; ids: string[] }
 const hhmm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.'
 
 const bahtI = (n: number) => `${n.toLocaleString('th-TH')} บาท`
@@ -128,14 +130,19 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const actLog = useLiveActs(ns)
   const tripOf = (id: string) => tlogs.list.find((x) => x.id === id)
   /** แก้/เพิ่มจุด (เฉพาะแอดมิน): ชื่อ + พิกัด (พิมพ์ lat, lng หรือวางลิงก์แผนที่) */
-  const [pe, setPe] = useState<{ ref?: { id: string; i: number }; addTo?: string; newFor?: { vehicle: string; date: string }; name: string; coord: string; time: string } | null>(null)
+  const [pe, setPe] = useState<{ ref?: PtRef; addTo?: string; newFor?: { vehicle: string; date: string }; name: string; coord: string; time: string } | null>(null)
   const [peErr, setPeErr] = useState('')
   const t24 = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   const atOf = (d: string, hm: string) => { const m = hm.trim().match(/^(\d{1,2})[:.](\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return null; return new Date(`${d}T${m[1].padStart(2, '0')}:${m[2]}:00`).getTime() }
-  const openEdit = (r: { id: string; i: number }) => { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) { setPeErr(''); setPe({ ref: r, name: p.name, coord: formatCoord(p), time: t24(p.at) }) } }
+  const openEdit = (r: PtRef) => {
+    setPeErr('')
+    if (r.k === 'trip') { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) setPe({ ref: r, name: p.name, coord: formatCoord(p), time: t24(p.at) }) }
+    else if (r.k === 'act') { const a = actLog.list.find((x) => x.id === r.id); if (a?.checkin) setPe({ ref: r, name: a.place ?? '', coord: formatCoord(a.checkin), time: t24(a.at) }) }
+    else { const v = visits.list.find((x) => x.id === r.ids[0]); if (v?.checkin) setPe({ ref: r, name: '', coord: formatCoord(v.checkin), time: t24(v.checkin.at) }) }
+  }
   /** เพิ่มจุดท้ายรอบ: รอบที่มีจุดปักหมุดอยู่แล้ว = ต่อท้ายรอบนั้น · รอบที่มีแต่เช็คอิน = สร้างรอบการเดินทางใหม่ของรถคันนั้น */
-  const openAdd = (round: { at: number; who: string; ref?: { id: string } }[]) => {
-    const last = Math.max(...round.map((x) => x.at)), ref = [...round].reverse().find((x) => x.ref)?.ref
+  const openAdd = (round: { at: number; who: string; ref?: PtRef }[]) => {
+    const last = Math.max(...round.map((x) => x.at)), tr = [...round].reverse().find((x) => x.ref?.k === 'trip')?.ref, ref = tr?.k === 'trip' ? tr : undefined
     const defAt = date === todayISO() ? Math.max(Date.now(), last + 60_000) : last + 60_000
     setPeErr('')
     setPe(ref ? { addTo: ref.id, name: tripPoints(tripOf(ref.id) ?? ({} as TripLog))[0]?.name ?? '', coord: '', time: t24(defAt) } : { newFor: { vehicle: round[0].who, date }, name: '', coord: '', time: t24(defAt) })
@@ -143,14 +150,27 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const savePe = async (gps?: Coord) => {
     if (!pe) return
     const name = pe.name.trim()
-    if (!name) return setPeErr('ใส่ชื่อจุดก่อน')
+    if (!name && (!pe.ref || pe.ref.k === 'trip')) return setPeErr('ใส่ชื่อจุดก่อน')
     const c = gps ?? (pe.coord.trim() ? parseCoords(pe.coord) : null)
     if (pe.coord.trim() && !gps && !c) return setPeErr('อ่านพิกัดไม่ได้ — พิมพ์เช่น 12.5481, 99.9621 หรือวางลิงก์ Google Maps')
-    const baseDate = pe.ref ? tripOf(pe.ref.id)?.date : pe.addTo ? tripOf(pe.addTo)?.date : pe.newFor?.date
+    const baseDate = pe.ref?.k === 'trip' ? tripOf(pe.ref.id)?.date : pe.ref ? date : pe.addTo ? tripOf(pe.addTo)?.date : pe.newFor?.date
     const at = atOf(baseDate ?? date, pe.time)
     if (at == null) return setPeErr('เวลาไม่ถูกต้อง — พิมพ์เช่น 15:30')
     const sorted = (xs: ReturnType<typeof tripPoints>) => [...xs].sort((x, y) => x.at - y.at)
     const uniq = (xs: ReturnType<typeof tripPoints>, v: number, skip = -1) => { let z = v; while (xs.some((q, j) => j !== skip && q.at === z)) z += 1000; return z }
+    if (pe.ref?.k === 'act') {
+      const a = actLog.list.find((x) => x.id === (pe.ref as { id: string }).id); if (!a?.checkin) return
+      const ok = actLog.put([{ ...a, at, ...(name ? { place: name } : { place: undefined }), checkin: { ...a.checkin, ...(c ? { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 } : {}) }, updated: 0 }])
+      if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+      return
+    }
+    if (pe.ref?.k === 'visit') {
+      const ids = pe.ref.ids
+      const vs = visits.list.filter((x) => ids.includes(x.id) && x.checkin)
+      const ok = visits.put(vs.map((v) => ({ ...v, checkin: { ...v.checkin!, at, manual: true, ...(c ? { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 } : {}) }, updated: 0 })))
+      if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+      return
+    }
     if (pe.ref) {
       const t = tripOf(pe.ref.id); if (!t) return
       const pts = tripPoints(t), i = pe.ref.i
@@ -179,24 +199,31 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
     setPeErr('⏳ กำลังหาตำแหน่ง…')
     navigator.geolocation.getCurrentPosition((p) => { setPeErr(''); void savePe({ lat: p.coords.latitude, lng: p.coords.longitude }) }, () => setPeErr('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่ง หรือพิมพ์พิกัดเอง'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
-  const delPt = async (r: { id: string; i: number }, cur: string) => {
+  const delPt = async (r: PtRef, cur: string) => {
+    if (r.k === 'act' || r.k === 'visit') {
+      if (!window.confirm(`ลบจุด “${cur}” ออกจากเส้นทาง?\n(ลบเฉพาะพิกัดเช็คอิน — ตัว${r.k === 'act' ? 'กิจกรรม' : 'บันทึกการเยี่ยม'}ยังอยู่)`)) return
+      if (r.k === 'act') { const a = actLog.list.find((x) => x.id === r.id); if (a) actLog.put([{ ...a, checkin: undefined, updated: 0 }]) }
+      else visits.put(visits.list.filter((x) => r.ids.includes(x.id)).map((v) => ({ ...v, checkin: undefined, updated: 0 })))
+      return
+    }
     const t = tripOf(r.id); if (!t) return
     if (!window.confirm(`ลบจุด “${cur}” ออกจากรอบนี้?${tripPoints(t).length === 1 ? '\n(เป็นจุดเดียวของรอบ — จะลบทั้งรอบ)' : ''}`)) return
     const rest = tripPoints(t).filter((_, j) => j !== r.i)
     if (rest.length === 0) tlogs.remove(t.id); else await tlogs.put([await rebuildTrip(t, rest, church)])
   }
   const trips = useMemo(() => {
-    const byAt = new Map<number, { at: number; lat: number; lng: number; kind?: 'home' | 'work' | 'place'; sim?: boolean; who: string; team: string[]; names: string[]; /** จุดของการเดินทางที่ปักหมุดไว้ — ใช้แก้/ลบในหน้านี้ */ ref?: { id: string; i: number } }>()
+    const byAt = new Map<number, { at: number; lat: number; lng: number; kind?: 'home' | 'work' | 'place'; sim?: boolean; who: string; team: string[]; names: string[]; /** จุดของการเดินทางที่ปักหมุดไว้ — ใช้แก้/ลบในหน้านี้ */ ref?: PtRef }>()
     for (const v of visits.list) {
       if (v.date !== date || !v.checkin || v.vehicle === NO_CAR) continue
-      const s = byAt.get(v.checkin.at) ?? { at: v.checkin.at, lat: v.checkin.lat, lng: v.checkin.lng, kind: v.checkin.kind, sim: v.checkin.sim, who: byVehicle ? (v.vehicle ?? '') : splitVisitors(v.visitor ?? '')[0] ?? '', team: splitVisitors(v.visitor ?? ''), names: [] }
+      const s = byAt.get(v.checkin.at) ?? { ref: { k: 'visit', ids: [] } as PtRef, at: v.checkin.at, lat: v.checkin.lat, lng: v.checkin.lng, kind: v.checkin.kind, sim: v.checkin.sim, who: byVehicle ? (v.vehicle ?? '') : splitVisitors(v.visitor ?? '')[0] ?? '', team: splitVisitors(v.visitor ?? ''), names: [] }
       s.names.push(v.memberName.replace(/^place:/, ''))
+      if (s.ref?.k === 'visit') s.ref.ids.push(v.id)
       byAt.set(v.checkin.at, s)
     }
-    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) for (const [si, sp] of (x.stops ?? []).entries()) byAt.set(sp.at, { ref: { id: x.id, i: si + 1 }, at: sp.at, lat: sp.lat, lng: sp.lng, kind: 'place', who: x.vehicle, team: [], names: [`🛣️ แวะ: ${sp.name}`] })
-    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) byAt.set(x.destAt ?? x.at, { ref: { id: x.id, i: 0 }, at: x.destAt ?? x.at, lat: x.dest.lat, lng: x.dest.lng, kind: 'place', who: x.vehicle, team: [], names: [`🚗 ${x.title}${x.place ? ` · ${x.place}` : ''}`] }) // การเดินทางที่เช็คอินปลายทางแล้ว ขึ้นเส้นทางรวมกับการเยี่ยม
+    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) for (const [si, sp] of (x.stops ?? []).entries()) byAt.set(sp.at, { ref: { k: 'trip', id: x.id, i: si + 1 }, at: sp.at, lat: sp.lat, lng: sp.lng, kind: 'place', who: x.vehicle, team: [], names: [`🛣️ แวะ: ${sp.name}`] })
+    if (byVehicle) for (const x of tlogs.list) if (x.date === date && x.dest) byAt.set(x.destAt ?? x.at, { ref: { k: 'trip', id: x.id, i: 0 }, at: x.destAt ?? x.at, lat: x.dest.lat, lng: x.dest.lng, kind: 'place', who: x.vehicle, team: [], names: [`🚗 ${x.title}${x.place ? ` · ${x.place}` : ''}`] }) // การเดินทางที่เช็คอินปลายทางแล้ว ขึ้นเส้นทางรวมกับการเยี่ยม
     // กิจกรรมที่ติ๊ก “ทำแล้ว” พร้อมเช็คอิน (ถ่ายรูป) ขึ้นเป็นจุดบนเส้นทางด้วย — คำนวณระยะ/ค่าน้ำมันไปทำกิจกรรม
-    for (const a of actLog.list) if (a.date === date && a.checkin && actVehicle(a) !== NO_CAR) byAt.set(a.at, { at: a.at, lat: a.checkin.lat, lng: a.checkin.lng, kind: 'place', who: byVehicle ? (a.vehicle ?? '') : (a.doers?.[0] ?? a.by), team: a.doers ?? [], names: [`📋 ${a.text}${a.place ? ` · ${a.place}` : ''}${a.doers?.length ? ` (${a.doers.join(', ')})` : ''}`] })
+    for (const a of actLog.list) if (a.date === date && a.checkin && actVehicle(a) !== NO_CAR) byAt.set(a.at, { ref: { k: 'act', id: a.id }, at: a.at, lat: a.checkin.lat, lng: a.checkin.lng, kind: 'place', who: byVehicle ? (a.vehicle ?? '') : (a.doers?.[0] ?? a.by), team: a.doers ?? [], names: [`📋 ${a.text}${a.place ? ` · ${a.place}` : ''}${a.doers?.length ? ` (${a.doers.join(', ')})` : ''}`] })
     const stops = [...byAt.values()].sort((a, b) => a.at - b.at)
     // แยกสายตามชุดผู้ออกเยี่ยม (ชุดเดียวกัน = สายเดียวกัน) แล้วแยกรอบด้วยช่วงเวลาห่างกัน
     const byWho = new Map<string, typeof stops>()
@@ -273,7 +300,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
         <button type="button" className="btn btn--block" onClick={() => setCfg(false)}>เสร็จ</button>
       </Sheet>}
       {pe && adminEdit && <Sheet title={pe.ref ? '✎ แก้จุด' : '＋ เพิ่มจุด'} onClose={() => setPe(null)}>
-        <div className="field"><label htmlFor="pe-name">ชื่อจุด</label><input id="pe-name" className="input" value={pe.name} onChange={(e) => setPe({ ...pe, name: e.target.value })} /></div>
+        {pe.ref?.k !== 'visit' && <div className="field"><label htmlFor="pe-name">{pe.ref?.k === 'act' ? 'ชื่อสถานที่ (ไม่ใส่ก็ได้)' : 'ชื่อจุด'}</label><input id="pe-name" className="input" value={pe.name} onChange={(e) => setPe({ ...pe, name: e.target.value })} /></div>}
         <div className="field"><label htmlFor="pe-co">พิกัด (เฉพาะแอดมิน)</label><input id="pe-co" className="input" inputMode="text" placeholder="12.5481, 99.9621 หรือวางลิงก์ Google Maps" value={pe.coord} onChange={(e) => setPe({ ...pe, coord: e.target.value })} /><span className="small muted">{pe.ref ? 'แก้พิกัดได้ ถ้าไม่เปลี่ยนก็ปล่อยไว้' : 'พิมพ์พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”'}</span></div>
         <div className="field"><label htmlFor="pe-tm">เวลาที่ไป (ชั่วโมง:นาที เช่น 15:30)</label><input id="pe-tm" className="input" inputMode="numeric" placeholder="15:30" value={pe.time} onChange={(e) => setPe({ ...pe, time: e.target.value })} /></div>
         {peErr && <p className="small" role="alert" style={{ color: '#c0392b' }}>{peErr}</p>}
@@ -302,7 +329,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       <b>{s.names.join(', ')}</b> · {s.kind === 'work' ? '🏢 ที่ทำงาน' : s.kind === 'place' ? '📌 สถานที่นัดพบ' : '🏠 ที่บ้าน'}{s.sim ? ' 🧪จำลอง' : ''} · {hhmm(s.at)}
                       {legs[i - off] != null && i - off >= 0 && <small className="muted"> · +{km(legs[i - off].m)}{legs[i - off].road ? ` · ${mins(legs[i - off].s)}` : ''}</small>}
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
-                      {adminEdit && s.ref && (() => { const r = s.ref, nm = s.names.join(', ').replace(/^(🛣️ แวะ: |🚗 )/, '').split(' · ').pop() ?? ''; return <> <button type="button" className="mini" aria-label="แก้ชื่อจุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✕ ลบ</button></> })()}
+                      {adminEdit && s.ref && (() => { const r = s.ref, nm = r.k === 'trip' ? tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? '' : s.names.join(', '); return <> <button type="button" className="mini" aria-label="แก้จุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, nm)}>✕ ลบ</button></> })()}
                     </li>))}
                   {church && <li>⛪ กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></li>}
                 </ol>
