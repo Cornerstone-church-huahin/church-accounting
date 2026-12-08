@@ -15,6 +15,7 @@ import type { TripLog } from '../lib/types'
 import { addDays, be, fmtDate, monthName, todayISO } from '../lib/money'
 import VisitTimetableLab from './VisitTimetableLab'
 import VisitStatsLab from './VisitStatsLab'
+import QuickPin from './QuickPin'
 import { VisitNs } from '../lib/labNs'
 import { useActivityLog, useLiveActs, useTripLogs, useVisitPlans } from '../lib/data'
 import { getMe } from '../lib/access'
@@ -475,9 +476,11 @@ export function VisitLab({ step }: { step?: string }) {
  */
 export function VisitHub({ step }: { step?: string }) {
   const ok = useCanViewVisits()
+  const admin = useIsAdminZone()
   if (!ok) return <p className="empty">ไม่มีสิทธิ์ดูงาน/การเยี่ยม</p>
   const n = step === '2' ? 2 : step === '3' ? 3 : step === '4' ? 4 : step === '5' ? 5 : step === '6' ? 6 : step === '7' ? 7 : 1
-  const steps = [['1', '📅', 'วางแผน'], ['2', '📍', 'บันทึก/เช็คอิน'], ['3', '📊', 'รายงาน'], ['4', '📈', 'สถิติ'], ['5', '🧭', 'เส้นทางรถ'], ['6', '⛽', 'ค่าน้ำมัน']] as const
+  const steps: [string, string, string][] = [['1', '📅', 'วางแผน'], ['2', '📍', 'บันทึก/เช็คอิน'], ['3', '📊', 'รายงาน'], ['4', '📈', 'สถิติ'], ['5', '🧭', 'เส้นทางรถ'], ['6', '⛽', 'ค่าน้ำมัน']]
+  if (admin) steps.push(['7', '📌', 'ปักหมุดด่วน 🔒'])
   return (
     <VisitNs.Provider value="">
       <div className="page-head no-print"><h1>🗓️ งาน/การเยี่ยม</h1><Link to="/meeting/4" className="mini">‹ งานอภิบาล</Link></div>
@@ -487,7 +490,7 @@ export function VisitHub({ step }: { step?: string }) {
             <span style={{ fontSize: 20 }} aria-hidden="true">{ico}</span><span>{k}. {label}</span>
           </Link>))}
       </nav>
-      {n === 6 || n === 7 ? <><VehicleFuelReport ns="" /><details style={{ marginTop: 10 }}><summary><b>🚗 เที่ยวพิเศษนอกตาราง (กำหนดระยะเองได้ · มีจุดแวะ)</b></summary><p className="muted small" style={{ margin: '4px 0' }}>ปกติให้วางแผนและติ๊กกิจกรรมในตารางงานก่อน — ใช้ส่วนนี้เฉพาะทริปไกล/นอกตารางที่ต้องกำหนดระยะทางเอง</p><VehicleTripsPage ns="" /></details></> : n === 5 ? <VisitRoute ns="" byVehicle embedded /> : n === 4 ? <VisitStatsLab /> : <VisitTimetableLab mode={n === 1 ? 'plan' : n === 2 ? 'record' : 'report'} />}
+      {n === 7 && admin ? <QuickPin /> : n === 6 || n === 7 ? <><VehicleFuelReport ns="" /><details style={{ marginTop: 10 }}><summary><b>🚗 เที่ยวพิเศษนอกตาราง (กำหนดระยะเองได้ · มีจุดแวะ)</b></summary><p className="muted small" style={{ margin: '4px 0' }}>ปกติให้วางแผนและติ๊กกิจกรรมในตารางงานก่อน — ใช้ส่วนนี้เฉพาะทริปไกล/นอกตารางที่ต้องกำหนดระยะทางเอง</p><VehicleTripsPage ns="" /></details></> : n === 5 ? <VisitRoute ns="" byVehicle embedded /> : n === 4 ? <VisitStatsLab /> : <VisitTimetableLab mode={n === 1 ? 'plan' : n === 2 ? 'record' : 'report'} />}
     </VisitNs.Provider>
   )
 }
