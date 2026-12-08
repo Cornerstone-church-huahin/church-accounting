@@ -5,7 +5,8 @@ import { Navigate, NavLink, Link, Outlet, useLocation, useNavigate } from 'react
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { can, isSolo, isWorkStaffOnly, myFunds, myWorks, rolesOf, READONLY_EVENT, whoAmI } from '../lib/access'
 import { useMembers, useMembership, useRole } from '../lib/members'
-import { useIncomeTypes, useSettings, useVouchers } from '../lib/data'
+import { useExpenseCats, useExpenses, useIncomeTypes, useLoans, useSettings, useVouchers } from '../lib/data'
+import { syncExpenseRepayments } from '../lib/expenseRepay'
 import { tasksFor } from '../lib/ledger'
 import { be, todayISO, yearOf } from '../lib/money'
 import { refreshSharedGemini } from '../lib/gemini'
@@ -26,6 +27,16 @@ const FULL = [
   { to: '/members', label: 'สมาชิก', Icon: IconPeople, end: false },
   { to: '/more', label: 'เพิ่มเติม', Icon: IconMore, end: false },
 ]
+/** รายจ่ายหมวด “ใช้คืนกองทุน…” → บันทึกเป็นการใช้คืนในทะเบียนหนี้อัตโนมัติ (แอดมินเท่านั้น · ไม่นับซ้ำ) */
+function RepaySync() {
+  const y = yearOf(todayISO())
+  const loans = useLoans(), ex = useExpenses(y), ex0 = useExpenses(y - 1), cats = useExpenseCats(), { list: types } = useIncomeTypes()
+  useEffect(() => {
+    const ch = syncExpenseRepayments(loans.items, [...ex0.items, ...ex.items], cats.list, (id) => types.find((t) => t.id === id)?.name ?? '')
+    if (ch.length) loans.put(ch)
+  }, [loans.items, ex.items, ex0.items, cats.list, types]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
 /** ผู้บันทึกการนมัสการ: เห็นเมนูเดียว */
 const WORSHIP = [{ to: '/members', label: 'สมาชิก', Icon: IconPeople, end: false }]
 const VIEW = [
@@ -151,6 +162,7 @@ export default function AppShell() {
         )}
         {role === 'admin' && ms.pendingCount > 0 && <Link to="/settings" className="role-bar role-bar--req" role="status">🔔 มีผู้ขอร่วมใช้ <b>{ms.pendingCount} คน</b> รอคุณอนุมัติ — กดเพื่อดูชื่อและให้สิทธิ์</Link>}
         {role === 'admin' && <div className="no-print" aria-label="เวอร์ชันของแอป" style={{ position: 'fixed', left: 6, bottom: 'calc(4.2rem + env(safe-area-inset-bottom, 0px))', zIndex: 30, fontSize: 9.5, lineHeight: 1.2, color: '#5b6577', background: 'rgba(255,255,255,.75)', borderRadius: 6, padding: '1px 5px', pointerEvents: 'none' }}>v {__BUILD__} · {__SHA__}</div>}
+        {role === 'admin' && <RepaySync />}
         {roToast && <p className="role-toast" role="alert">🔒 สิทธิ์ของท่านทำรายการนี้ไม่ได้</p>}
 
         {role === 'paused' ? (

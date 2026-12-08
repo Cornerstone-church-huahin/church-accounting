@@ -326,7 +326,7 @@ export interface Opening extends SharedItem {
 }
 
 /** เงินยืม (หนี้): ยืมจากบุคคลภายนอก หรือยืมระหว่างกองทุน — ไม่ใช่รายรับ และการคืนไม่ใช่รายจ่าย */
-export interface LoanRepayment { id: string; date: string; amount: number; note?: string }
+export interface LoanRepayment { id: string; date: string; amount: number; note?: string; /** จ่ายออกจากเงินหมุนเวียน (รายจ่ายหมวดใช้คืน) — กองทุนผู้ยืมไม่ถูกหักซ้ำ */ viaOwn?: boolean }
 export interface Loan extends SharedItem {
   /** ผู้ให้ยืม: own = เงินหมุนเวียนของคริสตจักร · person = บุคคลภายนอก (ใส่ชื่อ) · fund = กองทุนในคริสตจักร (id ประเภทถวายที่เป็นกองทุน) */
   lender: { kind: 'person' | 'fund' | 'own'; name?: string; fundId?: string }

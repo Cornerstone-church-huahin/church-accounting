@@ -33,7 +33,7 @@ export function fundAccounts(a: { types: IncomeType[]; opening?: Opening; income
       }
       if (l.borrower === t.id) {
         mv.push({ key: `lb:${l.id}`, date: l.date, label: `ยืมจาก ${lender}${note}`, amount: l.principal })
-        for (const r of l.repayments) mv.push({ key: `lq:${r.id}`, date: r.date, label: `คืนเงินยืมให้ ${lender}`, amount: -r.amount })
+        for (const r of l.repayments) if (!r.viaOwn) mv.push({ key: `lq:${r.id}`, date: r.date, label: `คืนเงินยืมให้ ${lender}`, amount: -r.amount })
       }
     }
     mv.sort((p, q) => p.date.localeCompare(q.date) || p.key.localeCompare(q.key))
