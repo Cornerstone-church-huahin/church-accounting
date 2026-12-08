@@ -38,3 +38,22 @@ describe('loans', () => {
     expect(incomeBeforeCutoff({ income, rounds: [], types }, undefined)).toMatchObject({ count: 0, total: 0 })
   })
 })
+
+import { weekLoanLines } from './loans'
+describe('weekLoanLines', () => {
+  const base = { updated: 1, purpose: '', principal: 100000, repayments: [] as { id: string; date: string; amount: number }[] }
+  const loans = [
+    { ...base, id: 'a', date: '2030-01-05', lender: { kind: 'fund' as const, fundId: 'f1' }, borrower: 'own' },
+    { ...base, id: 'b', date: '2030-01-05', lender: { kind: 'fund' as const, fundId: 'f2' }, borrower: 'f1' },
+    { ...base, id: 'c', date: '2029-12-01', lender: { kind: 'fund' as const, fundId: 'f1' }, borrower: 'own', repayments: [{ id: 'r', date: '2030-01-06', amount: 20000 }] },
+  ] as never[]
+  const inWeek = (d: string) => d >= '2030-01-05' && d <= '2030-01-11'
+  it('ยืมเข้า/ใช้คืนออก เฉพาะที่ผู้ยืมคือเงินหมุนเวียน', () => {
+    const r = weekLoanLines(loans, inWeek, (id) => `กองทุน-${id}`)
+    expect(r.map((x) => [x.dir, x.amount])).toEqual([['in', 100000], ['out', 20000]])
+    expect(r[0].text).toBe('ยืมจากกองทุน-f1')
+  })
+  it('ฉบับเผยแพร่ซ่อนชื่อกองทุน', () => {
+    expect(weekLoanLines(loans, inWeek, (id) => `กองทุน-${id}`, true)[0].text).toBe('ยืมจากกองทุนอื่น')
+  })
+})

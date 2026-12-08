@@ -23,3 +23,21 @@ export const lenderLabel = (l: Loan, fundName: (id?: string) => string) => (l.le
 export const ownLent = (loans: Loan[], asOf?: string) => loans.filter((l) => !l.deleted && l.lender.kind === 'own').reduce((s, l) => s + loanBalance(l, asOf), 0)
 /** หนี้ภายใน = ผู้ให้ยืมเป็นกองทุนหรือเงินหมุนเวียน (ไม่ใช่บุคคลภายนอก) */
 export const isInternalLoan = (l: Loan) => l.lender.kind !== 'person'
+
+/** บรรทัดอ้างอิงเงินยืมของ "เงินหมุนเวียน" ในสัปดาห์หนึ่ง (แสดงใต้ใบบันทึกการถวาย — ไม่นับเป็นรายรับ ไม่เข้ายอดรวมถวาย)
+ *  ข้อมูลมาจากทะเบียนหนี้ชุดเดียวกับหน้าแรก จึงไม่บวกซ้ำ */
+export interface LoanLine { id: string; date: string; text: string; amount: number; dir: 'in' | 'out' }
+export function weekLoanLines(loans: Loan[], inWeek: (date: string) => boolean, fundName: (id?: string) => string, hideLender = false): LoanLine[] {
+  const out: LoanLine[] = []
+  for (const l of loans) {
+    if (l.deleted) continue
+    const from = hideLender && l.lender.kind !== 'person' ? 'กองทุนอื่น' : lenderLabel(l, fundName)
+    if (l.borrower === 'own' && l.lender.kind !== 'own' && inWeek(l.date)) out.push({ id: l.id, date: l.date, text: `ยืมจาก${from.replace(/^ยืมจาก/, '')}`, amount: l.principal, dir: 'in' })
+    if (l.borrower === 'own' && l.lender.kind !== 'own') for (const r of l.repayments) if (inWeek(r.date)) out.push({ id: `${l.id}:${r.id}`, date: r.date, text: `ใช้คืน${from}`, amount: r.amount, dir: 'out' })
+    if (l.lender.kind === 'own') {
+      if (inWeek(l.date)) out.push({ id: l.id, date: l.date, text: 'ให้ยืมจากเงินหมุนเวียน', amount: l.principal, dir: 'out' })
+      for (const r of l.repayments) if (inWeek(r.date)) out.push({ id: `${l.id}:${r.id}`, date: r.date, text: 'ได้รับคืนเงินยืม', amount: r.amount, dir: 'in' })
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date))
+}
