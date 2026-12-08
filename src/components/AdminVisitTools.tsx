@@ -126,34 +126,44 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const range = (() => { const [ya, ma, da] = days[0].split('-').map(Number), [yb, mb, db] = days[days.length - 1].split('-').map(Number); return ya === yb && ma === mb ? `${da}-${db} ${monthName(ma)} ${be(ya)}` : `${da} ${monthName(ma)} ${be(ya)} – ${db} ${monthName(mb)} ${be(yb)}` })()
   const tlogs = useTripLogs(ns)
   const actLog = useLiveActs(ns)
-  const [ptMsg, setPtMsg] = useState('')
   const tripOf = (id: string) => tlogs.list.find((x) => x.id === id)
-  const renamePt = async (r: { id: string; i: number }, cur: string) => {
-    const t = tripOf(r.id); if (!t) return
-    const n = window.prompt('แก้ชื่อจุดนี้', cur)?.trim(); if (!n || n === cur) return
-    await tlogs.put([await rebuildTrip(t, tripPoints(t).map((p, j) => (j === r.i ? { ...p, name: n } : p)), church)])
+  /** แก้/เพิ่มจุด (เฉพาะแอดมิน): ชื่อ + พิกัด (พิมพ์ lat, lng หรือวางลิงก์แผนที่) */
+  const [pe, setPe] = useState<{ ref?: { id: string; i: number }; addTo?: string; name: string; coord: string } | null>(null)
+  const [peErr, setPeErr] = useState('')
+  const openEdit = (r: { id: string; i: number }) => { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) { setPeErr(''); setPe({ ref: r, name: p.name, coord: formatCoord(p) }) } }
+  const openAdd = (id: string) => { const t = tripOf(id); if (t) { setPeErr(''); setPe({ addTo: id, name: tripPoints(t)[0]?.name ?? '', coord: '' }) } }
+  const savePe = async (gps?: Coord) => {
+    if (!pe) return
+    const name = pe.name.trim()
+    if (!name) return setPeErr('ใส่ชื่อจุดก่อน')
+    const c = gps ?? (pe.coord.trim() ? parseCoords(pe.coord) : null)
+    if (pe.coord.trim() && !gps && !c) return setPeErr('อ่านพิกัดไม่ได้ — พิมพ์เช่น 12.5481, 99.9621 หรือวางลิงก์ Google Maps')
+    if (pe.ref) {
+      const t = tripOf(pe.ref.id); if (!t) return
+      const ok = await tlogs.put([await rebuildTrip(t, tripPoints(t).map((p, j) => (j === pe.ref!.i ? { ...p, name, ...(c ? { lat: c.lat, lng: c.lng } : {}) } : p)), church)])
+      if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+      return
+    }
+    const t = tripOf(pe.addTo ?? ''); if (!t) return
+    if (!c) return setPeErr('ใส่พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”')
+    const pts = tripPoints(t)
+    if (nearPoint(pts, c)) return setPeErr('จุดนี้อยู่ใกล้จุดที่ปักไว้แล้ว (ภายใน 50 ม.) — ไม่เพิ่มซ้ำ')
+    const last = Math.max(...pts.map((q) => q.at))
+    const at = t.date === todayISO() ? Math.max(Date.now(), last + 1000) : last + 60_000
+    const me = getMe()
+    const ok = await tlogs.put([await rebuildTrip(t, [...pts, { lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6, name, at, ...(me?.name ? { by: me.name } : {}) }], church)])
+    if (ok) setPe(null); else setPeErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+  }
+  const gpsAdd = () => {
+    if (!navigator.geolocation) return setPeErr('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
+    setPeErr('⏳ กำลังหาตำแหน่ง…')
+    navigator.geolocation.getCurrentPosition((p) => { setPeErr(''); void savePe({ lat: p.coords.latitude, lng: p.coords.longitude }) }, () => setPeErr('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่ง หรือพิมพ์พิกัดเอง'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
   const delPt = async (r: { id: string; i: number }, cur: string) => {
     const t = tripOf(r.id); if (!t) return
     if (!window.confirm(`ลบจุด “${cur}” ออกจากรอบนี้?${tripPoints(t).length === 1 ? '\n(เป็นจุดเดียวของรอบ — จะลบทั้งรอบ)' : ''}`)) return
     const rest = tripPoints(t).filter((_, j) => j !== r.i)
     if (rest.length === 0) tlogs.remove(t.id); else await tlogs.put([await rebuildTrip(t, rest, church)])
-  }
-  /** เพิ่มจุดต่อท้ายรอบ ที่ตำแหน่งปัจจุบัน (เฉพาะรอบของวันนี้) */
-  const addPt = (id: string) => {
-    const t = tripOf(id); if (!t) return
-    if (!navigator.geolocation) return setPtMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
-    const pts = tripPoints(t)
-    const n = window.prompt('ชื่อจุดที่เพิ่ม', pts[0]?.name ?? '')?.trim(); if (n === undefined || n === '') return
-    setPtMsg('⏳ กำลังหาตำแหน่ง…')
-    navigator.geolocation.getCurrentPosition(async (p) => {
-      const me = getMe()
-      const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
-      const dup = nearPoint(pts, c)
-      if (dup) { setPtMsg(`📍 จุดนี้ปักไว้แล้ว (“${dup.name}”) — ไม่เพิ่มซ้ำ`); return }
-      const ok = await tlogs.put([await rebuildTrip(t, [...pts, { ...c, name: n, at: Date.now(), ...(me?.name ? { by: me.name } : {}) }], church)])
-      setPtMsg(ok ? `✓ เพิ่มจุดที่ ${pts.length + 1} แล้ว` : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-    }, () => setPtMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วลองอีกครั้ง'), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
   const trips = useMemo(() => {
     const byAt = new Map<number, { at: number; lat: number; lng: number; kind?: 'home' | 'work' | 'place'; sim?: boolean; who: string; team: string[]; names: string[]; /** จุดของการเดินทางที่ปักหมุดไว้ — ใช้แก้/ลบในหน้านี้ */ ref?: { id: string; i: number } }>()
@@ -242,7 +252,16 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
       </div>
         <button type="button" className="btn btn--block" onClick={() => setCfg(false)}>เสร็จ</button>
       </Sheet>}
-      {ptMsg && <p className="small" role="status">{ptMsg}</p>}
+      {pe && adminEdit && <Sheet title={pe.ref ? '✎ แก้จุด' : '＋ เพิ่มจุด'} onClose={() => setPe(null)}>
+        <div className="field"><label htmlFor="pe-name">ชื่อจุด</label><input id="pe-name" className="input" value={pe.name} onChange={(e) => setPe({ ...pe, name: e.target.value })} /></div>
+        <div className="field"><label htmlFor="pe-co">พิกัด (เฉพาะแอดมิน)</label><input id="pe-co" className="input" inputMode="text" placeholder="12.5481, 99.9621 หรือวางลิงก์ Google Maps" value={pe.coord} onChange={(e) => setPe({ ...pe, coord: e.target.value })} /><span className="small muted">{pe.ref ? 'แก้พิกัดได้ ถ้าไม่เปลี่ยนก็ปล่อยไว้' : 'พิมพ์พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”'}</span></div>
+        {peErr && <p className="small" role="alert" style={{ color: '#c0392b' }}>{peErr}</p>}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn--gold" onClick={() => void savePe()}>บันทึก</button>
+          {!pe.ref && tripOf(pe.addTo ?? '')?.date === todayISO() && <button type="button" className="btn" onClick={gpsAdd}>📍 ใช้ตำแหน่งตอนนี้</button>}
+          <button type="button" className="btn" onClick={() => setPe(null)}>ยกเลิก</button>
+        </div>
+      </Sheet>}
       {trips.length === 0 ? <p className="empty">วันที่ {fmtDate(date)} ไม่มีการเช็คอิน</p> : (
         <>
           <p><b>{trips.length} รอบ · {all.length} จุด</b> · ระยะรวม{church ? 'ไป-กลับ' : ' (ยังไม่นับคริสตจักร)'} <b>{km(grand)}</b> · ⛽ ค่าน้ำมันประมาณ <b>{bahtI(calcs.reduce((x, c, ci) => x + fuelBaht(c.total, rateOf(trips[ci][0].who)), 0))}</b> <small className="muted">({roadNote})</small></p>
@@ -262,11 +281,11 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       <b>{s.names.join(', ')}</b> · {s.kind === 'work' ? '🏢 ที่ทำงาน' : s.kind === 'place' ? '📌 สถานที่นัดพบ' : '🏠 ที่บ้าน'}{s.sim ? ' 🧪จำลอง' : ''} · {hhmm(s.at)}
                       {legs[i - off] != null && i - off >= 0 && <small className="muted"> · +{km(legs[i - off].m)}{legs[i - off].road ? ` · ${mins(legs[i - off].s)}` : ''}</small>}
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
-                      {adminEdit && s.ref && (() => { const r = s.ref, nm = s.names.join(', ').replace(/^(🛣️ แวะ: |🚗 )/, '').split(' · ').pop() ?? ''; return <> <button type="button" className="mini" aria-label="แก้ชื่อจุด" onClick={() => void renamePt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✕ ลบ</button></> })()}
+                      {adminEdit && s.ref && (() => { const r = s.ref, nm = s.names.join(', ').replace(/^(🛣️ แวะ: |🚗 )/, '').split(' · ').pop() ?? ''; return <> <button type="button" className="mini" aria-label="แก้ชื่อจุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? nm)}>✕ ลบ</button></> })()}
                     </li>))}
                   {church && <li>⛪ กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></li>}
                 </ol>
-                {adminEdit && date === todayISO() && (() => { const last = [...t].reverse().find((x) => x.ref); return last?.ref ? <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => addPt(last.ref!.id)}>＋ เพิ่มจุดต่อท้ายรอบนี้ (ที่ตำแหน่งตอนนี้)</button></p> : null })()}
+                {adminEdit && (() => { const last = [...t].reverse().find((x) => x.ref); return last?.ref ? <p style={{ margin: '6px 0 0' }}><button type="button" className="btn" onClick={() => openAdd(last.ref!.id)}>＋ เพิ่มจุดต่อท้ายรอบนี้</button></p> : null })()}
               </section>
             )
           })}
