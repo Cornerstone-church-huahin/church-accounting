@@ -54,6 +54,9 @@ export default function BalancePage() {
   const standIds = new Set(input.types.filter((t) => t.standalone).map((t) => t.id))
   const funds = b.funds.filter((f) => !standIds.has(f.id)) // เงินกิจกรรมแยกจากกองทุน
   const fundSum = b.fundTotal
+  /** เงินสดที่มีอยู่ในมือจริง: กองที่ติดลบ = ไม่มีเงิน (นับเป็น 0 ไม่หักจากกองอื่น) — ส่วนติดลบรอเคลียร์ภายหลัง */
+  const cash0 = (v: number) => Math.max(0, v)
+  const cashTotal = cash0(b.own.balance) + funds.reduce((t, f) => t + cash0(f.balance), 0)
   const fc = fundColorMap(funds.map((f) => f.id))
   const dot = (c: string) => <i aria-hidden="true" style={{ display: 'inline-block', width: 11, height: 11, borderRadius: 3, background: c, marginRight: 6, verticalAlign: 'baseline' }} />
   const debt = sums.external
@@ -149,20 +152,20 @@ export default function BalancePage() {
       {kind === 'total' && (
         <>
           <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
-          <TotalPaper church={church} asOf={today} since={opening?.date} total={b.total} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
+          <TotalPaper church={church} asOf={today} since={opening?.date} total={cashTotal} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
         </>
       )}
       {kind === 'total' && (
         <section className="card" aria-label="รวมเงินทั้งหมด">
           <h2>🧮 รวมเงินคริสตจักร</h2>
           <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียน + เงินกองทุนทุกกอง (เงินกิจกรรมแสดงแยกต่างหาก)</p>
-          <p className="bigfig">{fmtBaht(b.total)} บาท</p>
+          <p className="bigfig">{fmtBaht(cashTotal)} บาท</p>
           <table className="tbl tbl--paper" aria-label="รวมเงินทั้งหมด">
             <tbody>
-              <tr><td>{dot(OWN_COLOR)}🏠 เงินหมุนเวียน</td><td className="num">{m(b.own.balance)}</td></tr>
-              {funds.map((f) => <tr key={f.id}><td>{dot(fc[f.id])}💰 {f.name}</td><td className="num">{m(f.balance)}</td></tr>)}
+              <tr><td>{dot(OWN_COLOR)}🏠 เงินหมุนเวียน</td><td className="num">{m(cash0(b.own.balance))}</td></tr>
+              {funds.map((f) => <tr key={f.id}><td>{dot(fc[f.id])}💰 {f.name}</td><td className="num">{m(cash0(f.balance))}</td></tr>)}
             </tbody>
-            <tfoot><tr><td>รวมทั้งหมด (ไม่รวมเงินกิจกรรม)</td><td className="num">{m(b.total)}</td></tr></tfoot>
+            <tfoot><tr><td>รวมเงินสดที่มีอยู่ (ไม่รวมเงินกิจกรรม)</td><td className="num">{m(cashTotal)}</td></tr></tfoot>
           </table>
           {b.act !== 0 && <p className="healthact" role="status" aria-label="เงินกิจกรรม"><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดข้างบน)</small></span><b>{fmtBaht(b.act)} บาท</b></p>}
           <div className="stat-title">สัดส่วนเงินทั้งหมด (บาท · %)</div>
