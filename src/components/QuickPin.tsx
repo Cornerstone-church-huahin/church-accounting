@@ -15,6 +15,9 @@ const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-d
 export type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
 /** จุดทั้งหมดของรอบ (จุด 1 = dest ตามด้วย stops) */
 export const tripPoints = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
+/** ปักซ้ำที่เดิม: ระยะที่ถือว่า “จุดเดิม” (เมตร) · ใครปักก็ตาม รอบเดียวกันใช้จุดเดิมได้ครั้งเดียว */
+export const SAME_SPOT_M = 50
+export const nearPoint = (pts: Pt[], c: Coord): Pt | undefined => pts.find((p) => distanceM({ lat: p.lat, lng: p.lng }, c) <= SAME_SPOT_M)
 /** สร้างรอบใหม่จากรายการจุด: จุดแรก = dest · ที่เหลือ = stops · คำนวณระยะ (คริสตจักร → จุด … → กลับ) ใหม่ */
 export async function rebuildTrip(t: TripLog, pts: Pt[], church: Coord | null): Promise<TripLog> {
   const km = Math.round((await roundKm(church, pts.map((p) => ({ lat: p.lat, lng: p.lng })))) * 10) / 10 + (t.extraKm ?? 0)
@@ -77,6 +80,8 @@ export default function QuickPin() {
           setMsg(ok ? '✓ ปักหมุดจุดที่ 1 แล้ว' : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
         } else {
           const pts = points(open)
+          const dup = nearPoint(pts, c)
+          if (dup) { setMsg(`📍 จุดนี้ปักไว้แล้ว (“${dup.name}”${dup.by ? ` โดย ${dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`); return }
           const ok = await save(open, [...pts, { ...c, name: label || pts[0]?.name || `จุดที่ ${pts.length + 1}`, at, ...(me?.name ? { by: me.name } : {}) }])
           setMsg(ok ? `✓ ปักหมุดจุดที่ ${pts.length + 1} แล้ว` : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
         }
