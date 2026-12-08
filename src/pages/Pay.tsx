@@ -149,7 +149,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
   const weekAll = all.filter(inWeek)
   const fundNm = (id?: string) => (id === 'own' ? 'เงินหมุนเวียน' : types.byId(id ?? '')?.name ?? 'กองทุน')
   const loanLines = fid ? [] : ownLoanLines(loansAll.items, fundNm, weekRange.from, weekRange.to)
-  const pendingBills = wd ? wd.circ : [...weekAll.filter((x) => x.status === 'open' || (x.channel === 'manual' && x.biller)).map((x) => ({ desc: x.desc, person: x.biller || x.who || '', kind: x.channel, amount: x.amount })), ...loanLines]
+  const pendingBills = wd ? wd.circ : [...weekAll.filter((x) => x.status === 'open' || (x.channel === 'manual' && x.amount > 0 && !x.reimbursed)).map((x) => ({ desc: x.desc, person: x.biller || x.who || '', kind: x.channel, amount: x.amount })), ...loanLines]
   const weekLoan = loanFlows(fund, weekRange.from, weekRange.to)
   const weekSummary = { inn: { ...weekL.inSum, cash: weekL.inSum.cash + weekLoan.inn }, funds: fundOut, pending: pendingBills, out: { ...weekL.outSum, cash: weekL.outSum.cash + weekLoan.out }, balance: fund ? fund.balance : circulatingOnly(bal, loansAll.items), asOf, net: { week: netOf(weekL, weekRange), month: netMonth, year: netYear }, ...(fid ? {} : { lent: ownLent(loansAll.items, asOf) }), ...(fund ? { scopeName: fund.name } : {}) }
   /** เพิ่ม/แก้ชื่อ/ลบรายการจ่าย จากฟอร์มและป๊อปอัพ — ข้อมูลชุดเดียวกับ ตั้งค่า › รายการจ่าย */

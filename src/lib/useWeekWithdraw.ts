@@ -24,7 +24,7 @@ export function computeWeekWithdraw(a: WithdrawInput, year: number, sunday: stri
   const nm = (id?: string) => (id === 'own' ? 'เงินหมุนเวียน' : a.types.find((t) => t.id === id)?.name ?? 'กองทุน')
   const week = a.expenses.filter((x) => !x.deleted && !x.fundId && sheetSunday(effDate(x)) === sunday)
   const item = (x: ExpenseEntry, done: boolean): WithdrawItem => ({ id: x.id, desc: x.desc, person: x.biller || x.who || '', kind: x.channel as WithdrawItem['kind'], amount: x.amount, ...(x.derived === 'fuel' ? { fuel: true } : {}), ...(done ? { done: true, paidDate: x.channel === 'manual' ? x.reimbursed : x.paidDate } : {}) })
-  const isManualDue = (x: ExpenseEntry) => x.channel === 'manual' && !!x.biller
+  const isManualDue = (x: ExpenseEntry) => x.channel === 'manual' && x.amount > 0
   const circ: WithdrawItem[] = [
     ...week.filter((x) => (x.status === 'open' || isManualDue(x)) && !(isManualDue(x) && x.reimbursed)).map((x) => item(x, false)),
     ...ownLoanLines(a.loans, nm, range.from, range.to),
