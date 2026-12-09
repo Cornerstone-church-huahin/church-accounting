@@ -83,7 +83,7 @@ const WORK_LABELS: Record<number, string[]> = {
   4: ['รวมสมาชิก', 'บ้านสมาชิก', 'งาน/การเยี่ยม', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   8: ['รวมสมาชิก', 'ตารางงานรวี', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   9: ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
-  14: ['รวมสมาชิก', 'ตารางถวาย', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
+  14: ['รวมสมาชิก', 'ตารางถวาย'], // งานโรงครัว: มีแค่ 2 ช่อง (ไม่แสดงแท็บเปล่า 3–6)
 }
 /** ความคืบหน้าการพัฒนา: จำนวนแท็บ (จาก 6) ที่ตั้งชื่อ/มีหน้าใช้งานแล้ว — งานที่มีหน้าพิเศษระบุเองตรงนี้ */
 const DEV_FIXED: Record<number, number> = { 2: 1, 3: 6 }
@@ -177,7 +177,7 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
         {n === 4 && k === 3 && <Link to="/meeting/4/stats" className="mini" aria-label="สถิติงานเยี่ยม">📈 สถิติ</Link>}
         <Link to={`/meeting/${n}`} className="mini">‹ {name}</Link>
       </div>
-      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : <TabIcons n={n} active={k} upTo={6} />}
+      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} />}
       {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 14 && label === 'ตารางถวาย' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
   )
