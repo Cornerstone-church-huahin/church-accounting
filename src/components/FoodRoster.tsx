@@ -51,22 +51,6 @@ export default function FoodRoster() {
   return (
     <div aria-label="ตารางถวายอาหาร">
       {pages.map((mp, i) => <FoodRosterPaper key={`${start.y}-${start.m}-${i}`} ref={(el) => { refs.current[i] = el }} church={church} months={mp} slots={slots.byDate} onRowClick={canEdit ? open : undefined} pay={foodPay.pay} pageNo={pages.length > 1 ? `แผ่นที่ ${i + 1}/${pages.length}` : undefined} />)}
-      <details className="card no-print" style={{ margin: '0 0 8px' }} open={payOpen} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setPayOpen(o); if (o) setPf({ bank: foodPay.pay.bank, accName: foodPay.pay.accName, accNo: foodPay.pay.accNo, note: foodPay.pay.note }) }}>
-        <summary><b>💳 บัญชีรับถวาย (แสดงท้ายใบ)</b>{foodPay.pay.accNo.trim() ? <span className="small muted"> · {foodPay.pay.accNo}</span> : <span className="small muted"> · ยังไม่ได้ใส่</span>}</summary>
-        {canEdit ? (
-          <div style={{ marginTop: 6 }}>
-            <div className="field"><label htmlFor="fp-bank">ธนาคาร</label><input id="fp-bank" className="input" maxLength={40} value={pf.bank} onChange={(e) => setPf({ ...pf, bank: e.target.value })} placeholder="เช่น ธนาคารกสิกรไทย" /></div>
-            <div className="field"><label htmlFor="fp-name">ชื่อบัญชี</label><input id="fp-name" className="input" maxLength={60} value={pf.accName} onChange={(e) => setPf({ ...pf, accName: e.target.value })} /></div>
-            <div className="field"><label htmlFor="fp-no">เลขที่บัญชี</label><input id="fp-no" className="input" inputMode="numeric" maxLength={24} value={pf.accNo} onChange={(e) => setPf({ ...pf, accNo: e.target.value.replace(/[^\d\- ]/g, '') })} placeholder="เช่น 123-4-56789-0" /></div>
-            <div className="field"><label htmlFor="fp-note">ข้อความสั้น ๆ (ไม่บังคับ)</label><input id="fp-note" className="input" maxLength={40} value={pf.note} onChange={(e) => setPf({ ...pf, note: e.target.value })} placeholder="เช่น โอนแล้วแจ้งงานโรงครัว" /></div>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="btn btn--gold" onClick={() => { foodPay.save({ bank: pf.bank.trim(), accName: pf.accName.trim(), accNo: pf.accNo.trim(), note: pf.note.trim() }); setMsg('บันทึกบัญชีแล้ว — แสดงท้ายทุกแผ่น') }}>บันทึกบัญชี</button>
-              {foodPay.pay.accNo.trim() && <button type="button" className="btn btn--ghost" onClick={() => { foodPay.save({ bank: '', accName: '', accNo: '', note: '' }); setPf({ bank: '', accName: '', accNo: '', note: '' }); setMsg('เอาบัญชีออกจากใบแล้ว') }}>เอาออกจากใบ</button>}
-            </div>
-            <p className="small muted" style={{ margin: '4px 0 0' }}>เลขที่บัญชีจะพิมพ์เป็นตัวใหญ่ในกรอบท้ายทุกแผ่น (ทั้งใบเปล่าและใบพร้อมชื่อ) — ตรวจเลขให้ถูกต้องก่อนพิมพ์แจก</p>
-          </div>
-        ) : <p className="small muted">ผู้มีสิทธิ์เท่านั้นที่แก้บัญชีได้</p>}
-      </details>
       {edit && (
         <Sheet title={`ผู้ถวายอาหาร · ${shortThaiDate(edit)}`} onClose={() => setEdit(null)}>
           <div className="field"><label htmlFor="fr-donor">ชื่อผู้ถวาย</label><input id="fr-donor" className="input" maxLength={40} value={donor} onChange={(e) => setDonor(e.target.value)} placeholder="เช่น ครอบครัวสมชาย" autoFocus /><span className="small muted">{donor.length}/40</span></div>
@@ -79,9 +63,28 @@ export default function FoodRoster() {
           </div>
         </Sheet>
       )}
+      {payOpen && (
+        <Sheet title="⚙️ ตั้งค่าบัญชีรับถวาย" onClose={() => setPayOpen(false)}>
+        <p className="small muted" style={{ margin: 0 }}>แสดงเป็นกรอบเลขที่บัญชีท้ายตาราง (ทั้งใบเปล่าและใบที่มีชื่อ)</p>
+        {canEdit ? (
+          <div style={{ marginTop: 6 }}>
+            <div className="field"><label htmlFor="fp-bank">ธนาคาร</label><input id="fp-bank" className="input" maxLength={40} value={pf.bank} onChange={(e) => setPf({ ...pf, bank: e.target.value })} placeholder="เช่น ธนาคารกสิกรไทย" /></div>
+            <div className="field"><label htmlFor="fp-name">ชื่อบัญชี</label><input id="fp-name" className="input" maxLength={60} value={pf.accName} onChange={(e) => setPf({ ...pf, accName: e.target.value })} /></div>
+            <div className="field"><label htmlFor="fp-no">เลขที่บัญชี</label><input id="fp-no" className="input" inputMode="numeric" maxLength={24} value={pf.accNo} onChange={(e) => setPf({ ...pf, accNo: e.target.value.replace(/[^\d\- ]/g, '') })} placeholder="เช่น 123-4-56789-0" /></div>
+            <div className="field"><label htmlFor="fp-note">ข้อความสั้น ๆ (ไม่บังคับ)</label><input id="fp-note" className="input" maxLength={40} value={pf.note} onChange={(e) => setPf({ ...pf, note: e.target.value })} placeholder="เช่น โอนแล้วแจ้งงานโรงครัว" /></div>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn btn--gold" onClick={() => { foodPay.save({ bank: pf.bank.trim(), accName: pf.accName.trim(), accNo: pf.accNo.trim(), note: pf.note.trim() }); setPayOpen(false); setMsg('บันทึกบัญชีแล้ว — แสดงท้ายทุกแผ่น') }}>บันทึกบัญชี</button>
+              {foodPay.pay.accNo.trim() && <button type="button" className="btn btn--ghost" onClick={() => { foodPay.save({ bank: '', accName: '', accNo: '', note: '' }); setPf({ bank: '', accName: '', accNo: '', note: '' }); setPayOpen(false); setMsg('เอาบัญชีออกจากใบแล้ว') }}>เอาออกจากใบ</button>}
+            </div>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>เลขที่บัญชีจะพิมพ์เป็นตัวใหญ่ในกรอบท้ายทุกแผ่น (ทั้งใบเปล่าและใบพร้อมชื่อ) — ตรวจเลขให้ถูกต้องก่อนพิมพ์แจก</p>
+          </div>
+        ) : <p className="small muted">ผู้มีสิทธิ์เท่านั้นที่แก้บัญชีได้</p>}
+        </Sheet>
+      )}
       {msg && <p className="note no-print" role="status" style={{ margin: '6px 0 0', textAlign: 'center' }}>{msg}</p>}
       <PdfTools compact els={els} file={file} title="ตารางถวายอาหาร" label="ตารางถวายอาหาร" />
       <p className="muted small no-print" style={{ textAlign: 'center' }}>แตะที่หน้ากระดาษเพื่อขยาย (แตะอีกครั้งเพื่อย่อ)</p>
+      {canEdit && <div className="no-print" style={{ textAlign: 'right', margin: '4px 0 0' }}><button type="button" className="mini" aria-label="ตั้งค่าบัญชีและข้อความท้ายตาราง" onClick={() => { setPf({ bank: foodPay.pay.bank, accName: foodPay.pay.accName, accNo: foodPay.pay.accNo, note: foodPay.pay.note }); setPayOpen(true) }}>⚙️ ตั้งค่า</button></div>}
     </div>
   )
 }
