@@ -487,6 +487,10 @@ export interface Visit extends SharedItem { date: string; /** ยานพาห
 export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number }
 
 /** บัญชีธนาคารรับถวายอาหาร (แสดงท้ายตารางถวายอาหาร) — รายการเดียว id = food-pay */
+/** รายการเครื่องปรุง/วัตถุดิบที่ตั้งไว้ให้เลือก (งานโรงครัว) */
+export interface FoodIngredient extends SharedItem { name: string; /** หน่วยตั้งต้น เช่น ขวด รัง ถุง */ unit: string; order: number }
+/** รายการวัตถุดิบที่เลือกไว้ (จำนวน + หน่วย) */
+export interface FoodNeed extends SharedItem { name: string; qty: number; unit: string; at: number }
 export interface FoodPay extends SharedItem { bank: string; accName: string; accNo: string; note: string }
 
 // ---------- ข่าวจากแอดมินถึงแต่ละงาน (กระดิ่ง) ----------

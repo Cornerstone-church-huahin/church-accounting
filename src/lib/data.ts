@@ -20,7 +20,7 @@ import { normCfg } from './schoolTimetable'
 import { planDoc, type PlanDoc } from './visitPlan'
 import { LETTER_KINDS, type LetterKindId } from './letterKinds'
 import { DEFAULT_EXPENSE_CATS, isLegacyCatId } from './expenseCats'
-import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
+import type { FoodIngredient, FoodNeed, DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
 
 const k = (n: string) => `acct.${n}.v1`
 
@@ -184,6 +184,16 @@ export function useVisits(log = false, ns = '') {
   return { ...s, list: [...s.items].filter((x) => !x.deleted).sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated) }
 }
 
+/** เครื่องปรุง/วัตถุดิบที่ตั้งไว้ให้เลือก (งานโรงครัว) */
+export function useFoodIngredients() {
+  const s = useSharedStore<FoodIngredient>({ localKey: k('food-ingredients'), file: 'food-ingredients.json', label: 'รายการวัตถุดิบ' })
+  return { ...s, list: s.items.filter((x) => !x.deleted).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'th')) }
+}
+/** รายการวัตถุดิบที่เลือกไว้ (จำนวน + หน่วย) */
+export function useFoodNeeds() {
+  const s = useSharedStore<FoodNeed>({ localKey: k('food-needs'), file: 'food-needs.json', label: 'รายการวัตถุดิบที่เลือก' })
+  return { ...s, list: s.items.filter((x) => !x.deleted).sort((a, b) => a.at - b.at) }
+}
 /** ตารางถวายอาหารของงานโรงครัว (ไฟล์เดียว ไม่แบ่งปี · วันอาทิตย์ละหนึ่งรายการ) */
 export function useFoodSlots() {
   const s = useSharedStore<FoodSlot>({ localKey: k('foodslots'), file: 'food-slots.json', label: 'ตารางถวายอาหาร' })
