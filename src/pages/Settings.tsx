@@ -10,7 +10,7 @@ import { useMembers, useRole } from '../lib/members'
 import { fmtBaht, newId, parseBaht, todayISO } from '../lib/money'
 import { autoActivities } from '../lib/fundActs'
 import QuotaMeter from '../components/QuotaMeter'
-import { DEFAULT_REPO, deleteFile, getSync, listDir, saveSync, testSync } from '../lib/sync'
+import { DEFAULT_REPO, deleteFile, fileAt, fileHistory, getSync, listDir, saveSync, testSync } from '../lib/sync'
 import InstallApp from '../components/InstallApp'
 import { WORK_LEVELS, workLevelHelp, WORK_LEVEL_LABEL, workLevelOf, type Member, type WorkLevel } from '../lib/access'
 import { buildInstallOnlyMessage, buildInviteMessage, installUrlOf } from '../lib/inviteMessage'
@@ -119,10 +119,38 @@ function Members() {
     } catch { /* ผู้ใช้ปิดหน้าต่างแชร์ */ }
   }
   const installUrl = installUrlOf(location.origin, location.pathname)
+  const myName = cfg.name.trim()
+  const clobbered = m.members.filter((x) => x.id !== m.meId && !x.deleted && x.name.trim() === myName)
+  const [fixing, setFixing] = useState(false)
+  /** กู้ชื่อที่ถูกเขียนทับเป็นชื่อแอดมินเอง: ย้อนดูประวัติ members.json แล้วใช้ชื่อล่าสุดที่ไม่ใช่ชื่อนี้ */
+  const restoreNames = async () => {
+    setFixing(true)
+    try {
+      const shas = await fileHistory(cfg, 'members.json')
+      const todo = new Map(clobbered.map((x) => [x.id, x]))
+      let fixed = 0
+      for (const sha of shas) {
+        if (todo.size === 0) break
+        const old = await fileAt<Member>(cfg, 'members.json', sha)
+        for (const o of old) {
+          if (todo.has(o.id) && o.name.trim() && o.name.trim() !== myName) { if (m.setName(o.id, o.name)) fixed++; todo.delete(o.id) }
+        }
+      }
+      flash(`กู้ชื่อแล้ว ${fixed} คน${todo.size ? ` · หาชื่อเดิมไม่พบ ${todo.size} คน (แก้ชื่อเองได้)` : ''}`)
+    } catch (e) { flash(e instanceof Error ? e.message : 'กู้ชื่อไม่สำเร็จ') }
+    setFixing(false)
+  }
   const share = () => send(buildInviteMessage({ forName: inviteFor, installUrl, inviteUrl: link, level: inviteWork ? `${WORK_LEVEL_LABEL[inviteLevel]} ของ${MEETING_TABS.find((t) => t.n === inviteWork)?.name} — ${workLevelHelp(inviteLevel, inviteWork)}` : 'ผู้ดู (ดูข้อมูลทั่วไป ยังไม่ได้ระบุงาน)' }), 'เข้าร่วมแอปบัญชีคริสตจักร', 'คัดลอกข้อความเชิญแล้ว วางในแชตส่วนตัวได้เลย (อย่าโพสต์ในกลุ่ม)')
   const shareInstall = () => send(buildInstallOnlyMessage(installUrl), 'ติดตั้งแอปบัญชีคริสตจักร', 'คัดลอกลิงก์ติดตั้งแล้ว')
   return (
     <Fold id="h-mem" open={m.isAdmin && m.pending.length > 0} title={<>👤 ผู้ใช้ร่วมและสิทธิ์ {m.isAdmin && m.pending.length > 0 && <span className="badge badge--gold">รออนุมัติ {m.pending.length}</span>}</>}>
+      {m.isAdmin && clobbered.length > 0 && (
+        <div className="card" role="alert" style={{ borderColor: '#c4332a' }}>
+          <b>⚠️ พบ {clobbered.length} คนที่ชื่อซ้ำกับชื่อของท่าน ({myName})</b>
+          <p className="small" style={{ margin: '0.3rem 0' }}>น่าจะเป็นชื่อที่ถูกเขียนทับโดยความผิดพลาด กดเพื่อกู้ชื่อเดิมจากประวัติข้อมูล (สิทธิ์และห้องงานของแต่ละคนไม่ได้หาย)</p>
+          <button type="button" className="btn btn--gold" disabled={fixing} onClick={() => void restoreNames()}>{fixing ? 'กำลังกู้ชื่อ…' : '🛠 กู้ชื่อเดิม'}</button>
+        </div>
+      )}
       {m.isAdmin && (
         <div className="stack">
           <h3>① ส่งลิงก์เชิญ</h3>

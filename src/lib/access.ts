@@ -152,7 +152,7 @@ export function getMe(): { id: string; name: string } | null {
   if (v) return { id: v.id, name: v.name }
   return getRealMe()
 }
-function getRealMe(): { id: string; name: string } | null {
+export function getRealMe(): { id: string; name: string } | null {
   const cfg = getSync()
   let saved: { id: string } | null = null
   try { saved = JSON.parse(localStorage.getItem(ME_KEY) ?? 'null') } catch { /* ignore */ }

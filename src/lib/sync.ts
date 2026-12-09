@@ -348,3 +348,18 @@ export async function deleteFile(cfg: SyncConfig, path: string, sha: string, lab
   if (!r) throw new Error(OFFLINE)
   if (!r.ok && r.status !== 404) throw new Error(explain(r.status))
 }
+
+/** ประวัติการแก้ไฟล์หนึ่ง (ใหม่→เก่า) — ใช้กู้ข้อมูลที่ถูกเขียนทับ */
+export async function fileHistory(cfg: SyncConfig, file: string, max = 60): Promise<string[]> {
+  const r = await api(cfg, `commits?path=${encodeURIComponent(file)}&per_page=${max}`)
+  if (!r.ok) throw new Error(`อ่านประวัติไม่สำเร็จ (${r.status})`)
+  return ((await r.json()) as { sha: string }[]).map((c) => c.sha)
+}
+/** เนื้อหาไฟล์ ณ รุ่นที่ระบุ */
+export async function fileAt<T>(cfg: SyncConfig, file: string, sha: string): Promise<T[]> {
+  const r = await api(cfg, `contents/${encPath(file)}?ref=${sha}`)
+  if (!r.ok) throw new Error(`อ่านรุ่นเก่าไม่สำเร็จ (${r.status})`)
+  const j = (await r.json()) as { content: string }
+  const d = JSON.parse(b64decode(j.content)) as { items?: T[] } | T[]
+  return Array.isArray(d) ? d : d.items ?? []
+}

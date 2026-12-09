@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getMe, normalizeRoles, primaryRole, rolesOf, INVITE_ACT_KEY, INVITE_FOR_KEY, INVITE_ROLE_KEY, INVITE_WORK_KEY, MEMBERS_KEY, myRole, ROLE_EVENT, STORE_EVENT, type AccessRole, type FundAssign, type Member, type Role, type WorkLevel } from './access'
+import { getRealMe, normalizeRoles, primaryRole, rolesOf, INVITE_ACT_KEY, INVITE_FOR_KEY, INVITE_ROLE_KEY, INVITE_WORK_KEY, MEMBERS_KEY, myRole, ROLE_EVENT, STORE_EVENT, type AccessRole, type FundAssign, type Member, type Role, type WorkLevel } from './access'
 import { isInstalled } from './install'
 import { useSharedStore } from './sharedStore'
 import { getSync, saveSync, SYNC_EVENT } from './sync'
@@ -43,7 +43,7 @@ export const migrateWorshipRole = (m: Member): Member | null => {
 /** รายชื่อผู้ใช้ร่วม (members.json) + การจัดการโดยแอดมิน */
 export function useMembers() {
   const store = useSharedStore<Member>({ localKey: MEMBERS_KEY, file: 'members.json', label: 'ผู้ใช้ร่วม', scope: 'members' })
-  const me = getMe()
+  const me = getRealMe() // ตัวตนจริงของเครื่อง (ไม่ใช่คนที่กำลังจำลองดู) — ใช้ลงทะเบียน/แก้ชื่อตัวเอง
   const isAdmin = myRole() === 'admin'
   const everyone = store.items
   const pending = everyone.filter((m) => m.status === 'pending')
@@ -104,6 +104,14 @@ export function useMembers() {
       const device = `${/iphone|ipad|ipod/i.test(ua) ? 'iPhone/iPad' : /android/i.test(ua) ? 'Android' : 'คอมพิวเตอร์'} · ${isInstalled() ? 'แอปที่ติดตั้ง' : 'เบราว์เซอร์'}`
       store.put([{ id: me.id, name: cfg.name.trim(), role, joined: Date.now(), status, device, ...(invitedFor ? { invitedFor } : {}), ...(invitedWork ? { invitedWork } : {}), ...(invitedAct ? { invitedAct } : {}), updated: 0 }])
       announce()
+    },
+    /** แอดมินแก้ชื่อสมาชิกคนหนึ่ง (กู้ชื่อที่ถูกเขียนทับ) */
+    setName: (id: string, name: string) => {
+      if (!isAdmin) return false
+      const x = store.all.find((q) => q.id === id)
+      if (!x) return false
+      store.put([{ ...x, name }])
+      return true
     },
     rename: (name: string) => {
       const mine = store.all.find((m) => m.id === me?.id)
