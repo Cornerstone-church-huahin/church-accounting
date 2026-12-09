@@ -10,8 +10,9 @@ describe('ตารางถวายอาหาร: วันอาทิต�
     for (let m = 1; m <= 12; m++) for (const d of sundaysOfMonth(2027, m)) { expect(new Date(d + 'T00:00:00Z').getUTCDay()).toBe(0); expect(Number(d.slice(5, 7))).toBe(m) }
   })
   it('แผ่นละ 2 เดือนต่อเนื่องข้ามปี และเดือนสุดท้ายเดี่ยวได้', () => {
-    expect(monthPages({ y: 2026, m: 11 }, 4)).toEqual([[{ y: 2026, m: 11 }, { y: 2026, m: 12 }], [{ y: 2027, m: 1 }, { y: 2027, m: 2 }]])
-    expect(monthPages({ y: 2026, m: 10 }, 3)).toHaveLength(2)
+    expect(monthPages({ y: 2026, m: 11 }, 4, 2)).toEqual([[{ y: 2026, m: 11 }, { y: 2026, m: 12 }], [{ y: 2027, m: 1 }, { y: 2027, m: 2 }]])
+    expect(monthPages({ y: 2026, m: 12 }, 3)).toEqual([[{ y: 2026, m: 12 }, { y: 2027, m: 1 }, { y: 2027, m: 2 }]])
+    expect(monthPages({ y: 2026, m: 10 }, 4)).toHaveLength(2)
     expect(shiftMonth({ y: 2026, m: 12 }, 1)).toEqual({ y: 2027, m: 1 })
   })
   it('รูปแบบวันที่แบบเขียนมือ 4/10/69', () => { expect(shortThaiDate('2026-10-04')).toBe('4/10/69') })

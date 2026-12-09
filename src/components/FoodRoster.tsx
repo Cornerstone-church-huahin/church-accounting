@@ -5,14 +5,14 @@ import PdfTools from './PdfTools'
 import { canRole, canWork } from '../lib/access'
 import { useFoodPay, useFoodSlots, useSettings } from '../lib/data'
 import { foodFile } from '../lib/blankFood'
-import { monthPages, shortThaiDate, type YM } from '../lib/foodRoster'
+import { monthPages, shortThaiDate, type YM, MONTHS_PER_SHEET } from '../lib/foodRoster'
 import { useRole } from '../lib/members'
 import { todayISO } from '../lib/money'
 
 const OCCASIONS = ['วันเกิด', 'ครบรอบแต่งงาน', 'ขอบพระคุณพระเจ้า', 'ขอพระพรให้ครอบครัว', 'ระลึกถึงผู้ล่วงลับ', 'คริสต์มาส', 'อีสเตอร์']
 
 /**
- * งานโรงครัว › ตารางถวายอาหาร: แผ่น A4 แผ่นละ 2 เดือนต่อเนื่อง วันอาทิตย์กำกับถูกต้อง
+ * งานโรงครัว › ตารางถวายอาหาร: แผ่น A4 แผ่นละ 3 เดือนต่อเนื่อง วันอาทิตย์กำกับถูกต้อง
  * แตะแถวเพื่อบันทึกชื่อผู้ถวาย/โอกาส (เก็บในระบบ ซิงก์ร่วม) · ดาวน์โหลด/แชร์ PDF ได้ทั้ง ใบเปล่า (ให้เขียนเอง) และ ใบที่มีชื่อ · พิมพ์ได้
  */
 export default function FoodRoster() {
@@ -26,7 +26,7 @@ export default function FoodRoster() {
   const [payOpen, setPayOpen] = useState(false)
   const today = todayISO()
   const start: YM = { y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }
-  const count = 2
+  const count = MONTHS_PER_SHEET
   const [edit, setEdit] = useState<string | null>(null)
   const [donor, setDonor] = useState('')
   const [occasion, setOccasion] = useState('')

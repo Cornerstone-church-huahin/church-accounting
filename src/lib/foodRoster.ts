@@ -12,11 +12,13 @@ export function sundaysOfMonth(y: number, m: number): string[] {
   return out
 }
 export const shiftMonth = ({ y, m }: YM, n: number): YM => { const i = y * 12 + (m - 1) + n; return { y: Math.floor(i / 12), m: (i % 12) + 1 } }
-/** แผ่นละ 2 เดือนต่อเนื่อง: count เดือนเริ่มจาก start → [[เดือน1, เดือน2], …] (เดือนสุดท้ายอาจเหลือเดือนเดียว) */
-export function monthPages(start: YM, count: number): YM[][] {
+/** จำนวนเดือนต่อแผ่น A4 */
+export const MONTHS_PER_SHEET = 3
+/** แผ่นละ 3 เดือนต่อเนื่อง: count เดือนเริ่มจาก start → [[เดือน1, เดือน2], …] (เดือนสุดท้ายอาจเหลือเดือนเดียว) */
+export function monthPages(start: YM, count: number, per = MONTHS_PER_SHEET): YM[][] {
   const months = Array.from({ length: Math.max(1, count) }, (_, i) => shiftMonth(start, i))
   const pages: YM[][] = []
-  for (let i = 0; i < months.length; i += 2) pages.push(months.slice(i, i + 2))
+  for (let i = 0; i < months.length; i += per) pages.push(months.slice(i, i + per))
   return pages
 }
 /** "4/10/69" — วัน/เดือน/ปี พ.ศ. 2 หลัก ตามที่เขียนในใบประกาศกระดาษ */

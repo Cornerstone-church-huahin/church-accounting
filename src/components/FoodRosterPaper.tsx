@@ -6,12 +6,12 @@ import { be, monthName } from '../lib/money'
 import { sundaysOfMonth, shortThaiDate, type YM } from '../lib/foodRoster'
 import type { FoodPay, FoodSlot } from '../lib/types'
 
-const ICONS: [FoodKind, FoodKind][] = [['burger', 'taco'], ['donut', 'sandwich']] // เดือนที่ 1 / 2 ของแผ่น
+const ICONS: [FoodKind, FoodKind][] = [['burger', 'taco'], ['donut', 'sandwich'], ['taco', 'donut']] // เดือนที่ 1 / 2 / 3 ของแผ่น
 const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const ROWS = 5 // เดือนหนึ่งมีวันอาทิตย์ได้ 4–5 วัน — เว้นแถวไว้ 5 เสมอเพื่อให้ทุกเดือนหน้าตาเหมือนกัน
 
 /**
- * ตารางถวายอาหาร A4 แนวตั้ง แผ่นละ 2 เดือน (ตามใบที่ติดบอร์ด): วันที่ (วันอาทิตย์ ถูกต้องตามปฏิทิน) · ชื่อผู้ถวาย · เนื่องในโอกาส
+ * ตารางถวายอาหาร A4 แนวตั้ง แผ่นละ 3 เดือน (ตามใบที่ติดบอร์ด): วันที่ (วันอาทิตย์ ถูกต้องตามปฏิทิน) · ชื่อผู้ถวาย · เนื่องในโอกาส
  * blank = ใบเปล่า (เหลือเฉพาะวันที่) สำหรับให้พี่น้องเขียนชื่อเอง · onRowClick = แตะแถวเพื่อบันทึก/แก้ชื่อ
  */
 const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[]; slots: Map<string, FoodSlot>; blank?: boolean; onRowClick?: (date: string) => void; pageNo?: string; /** บัญชีธนาคารรับถวาย (แสดงกรอบท้ายแผ่นเมื่อมีเลขที่บัญชี) */ pay?: FoodPay }>(function FoodRosterPaper({ church, months, slots, blank, onRowClick, pageNo, pay }, ref) {
@@ -25,17 +25,17 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
           <div style={{ fontSize: 20, fontWeight: 800, color: '#1a2b4c', lineHeight: 1.15 }}>Cornerstone Church · Special Occasion Food Offering Schedule</div>
           <div style={{ display: 'inline-block', marginTop: 4, padding: '3px 14px', border: '2px solid #b8860b', borderRadius: 999, background: '#fff8e6', fontSize: 16, fontWeight: 800 }}>🎉 ถวายอาหารในโอกาสพิเศษ · Food offering for a special occasion</div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, flex: 1, minHeight: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
           {months.map((x) => {
             const sun = sundaysOfMonth(x.y, x.m)
             return (
-              <section key={`${x.y}-${x.m}`} aria-label={`เดือน${monthName(x.m)} ${be(x.y)}`} style={{ border: '2.5px solid #1a2b4c', borderRadius: 14, padding: '8px 10px 10px', background: '#eef5fb' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, margin: '0 0 6px' }}>
-                  <FoodIcon kind={ICONS[months.indexOf(x) % 2][0]} />
-                  <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 21, lineHeight: 1.15, background: '#fff', border: '2px solid #1a2b4c', borderRadius: 18, padding: '3px 14px', flex: 1, maxWidth: '62%' }}>เดือน{monthName(x.m)} {be(x.y)}<div style={{ fontSize: 16, fontWeight: 700, color: '#1a2b4c' }}>{MONTH_EN[x.m - 1]} {x.y}</div></div>
-                  <FoodIcon kind={ICONS[months.indexOf(x) % 2][1]} />
+              <section key={`${x.y}-${x.m}`} aria-label={`เดือน${monthName(x.m)} ${be(x.y)}`} style={{ border: '2.5px solid #1a2b4c', borderRadius: 14, padding: '5px 9px 7px', background: '#eef5fb' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, margin: '0 0 4px' }}>
+                  <FoodIcon kind={ICONS[months.indexOf(x) % 3][0]} size={44} />
+                  <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 18, lineHeight: 1.1, background: '#fff', border: '2px solid #1a2b4c', borderRadius: 18, padding: '1px 12px', flex: 1, maxWidth: '62%' }}>เดือน{monthName(x.m)} {be(x.y)}<div style={{ fontSize: 16, fontWeight: 700, color: '#1a2b4c' }}>{MONTH_EN[x.m - 1]} {x.y}</div></div>
+                  <FoodIcon kind={ICONS[months.indexOf(x) % 3][1]} size={44} />
                 </div>
-                <table className="sheetpaper sheetpaper--foodrow" aria-label={`ตารางถวายอาหาร เดือน${monthName(x.m)} ${be(x.y)}`} style={{ background: '#fff' }}>
+                <table className="sheetpaper sheetpaper--foodrow sheetpaper--food3" aria-label={`ตารางถวายอาหาร เดือน${monthName(x.m)} ${be(x.y)}`} style={{ background: '#fff' }}>
                   <colgroup><col style={{ width: '17%' }} /><col style={{ width: '41%' }} /><col style={{ width: '42%' }} /></colgroup>
                   <thead><tr><th>วันที่<br /><small>Date</small></th><th>ชื่อผู้ถวาย<br /><small>Donor</small></th><th>เนื่องในโอกาส<br /><small>Occasion</small></th></tr></thead>
                   <tbody>
@@ -43,7 +43,7 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                       const d = sun[i], s = d && !blank ? slots.get(d) : undefined
                       return (
                         <tr key={i} style={s?.donor ? { background: '#fff3c4' } : undefined} className={onRowClick && d ? 'sheetrow' : undefined} onClick={onRowClick && d ? (e) => { e.stopPropagation(); onRowClick(d) } : undefined}>
-                          <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 23, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
+                          <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 19, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#8a3b00', fontWeight: 800 } : undefined}>{s?.occasion ?? ''}</td>
                         </tr>
