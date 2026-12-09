@@ -20,7 +20,6 @@ import AdminNotes from '../components/AdminNotes'
 import { FlowPage, WorkflowMenu } from '../components/WorkFlow'
 import DocLibrary from '../components/DocLibrary'
 import FoodRoster from '../components/FoodRoster'
-import FoodIngredients from '../components/FoodIngredients'
 import WorkCalendar from '../components/WorkCalendar'
 import { can, isRegistryHelper, myWorks } from '../lib/access'
 import { useRole } from '../lib/members'
@@ -79,14 +78,14 @@ const isPlaceholderTab = (l: string) => /^แท็บ \d+$/.test(l)
 const DEFAULT_LABELS = ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6']
 const TAB_ICONS = ['📋', '📝', '📂', '🗂️', '📌', '📎']
 /** ไอคอนของแท็บที่ตั้งชื่อแล้ว */
-const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'เครื่องปรุง/วัตถุดิบ': '🧂', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
+const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
 /** ชื่อแท็บของแต่ละงาน (ที่ยังไม่มีข้อมูล) — งานเลขา: การประชุม · งานอภิบาล: สมาชิก / ตารางเยี่ยม */
 const WORK_LABELS: Record<number, string[]> = {
   1: ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'สร้างเอกสาร', 'คลังเอกสาร', 'แผนประจำปี'],
   4: ['รวมสมาชิก', 'บ้านสมาชิก', 'งาน/การเยี่ยม', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   8: ['รวมสมาชิก', 'ตารางงานรวี', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   9: ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
-  14: ['รวมสมาชิก', 'ถวายมื้อพิเศษ', 'เครื่องปรุง/วัตถุดิบ'], // งานโรงครัว: ไม่แสดงแท็บเปล่า 4–6
+  14: ['รวมสมาชิก', 'ถวายมื้อพิเศษ'], // งานโรงครัว: ไม่แสดงแท็บเปล่า 4–6
 }
 /** ความคืบหน้าการพัฒนา: จำนวนแท็บ (จาก 6) ที่ตั้งชื่อ/มีหน้าใช้งานแล้ว — งานที่มีหน้าพิเศษระบุเองตรงนี้ */
 const DEV_FIXED: Record<number, number> = { 2: 1, 3: 6 }
@@ -181,7 +180,7 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
         <Link to={`/meeting/${n}`} className="mini">‹ {name}</Link>
       </div>
       {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} />}
-      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 14 && label === 'เครื่องปรุง/วัตถุดิบ' ? <FoodIngredients /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
+      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
   )
 }
