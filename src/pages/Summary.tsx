@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import NoticePaper from '../components/NoticePaper'
 import WeekFile from '../components/WeekFile'
 import { MonthTab, WeekTab, YearTab } from '../components/report/Tabs'
-import { can } from '../lib/access'
+import { can, canSeeActivityMoney } from '../lib/access'
 import { useLoans } from '../lib/data'
 import { useRole } from '../lib/members'
 import { useSettings } from '../lib/data'
@@ -64,7 +64,7 @@ export default function Summary({ year }: { year: number }) {
   const meeting = useMemo(() => {
     const ls = summarizeLoans(loans, asOf)
     const f = (x: number) => fmtBaht(x, { dec: false })
-    return { tiles: [['🏠 หมุนเวียน', f(bw.own.balance)], ['💰 กองทุน', f(bw.fundTotal)], ['🧮 รวมเงินสด (ไม่รวมเงินกิจกรรม)', f(bw.total)], ['🔁 หนี้ภายใน', f(ls.fromFunds)], ['🧾 หนี้ภายนอก', f(ls.external)], ['🏞️ ภาระที่ดิน', '6,000,000'], ...(bw.act !== 0 ? [['🎈 เงินกิจกรรม (แยกต่างหาก)', f(bw.act)]] : [])] as [string, string][], withdraw: { totalC: wd.totalC, totalF: wd.totalF, total: wd.total }, follow: periodReport(rangeOf('week', year, { sunday }), a).follow.map((x) => x.text) }
+    return { tiles: [['🏠 หมุนเวียน', f(bw.own.balance)], ['💰 กองทุน', f(bw.fundTotal)], ['🧮 รวมเงินสด (ไม่รวมเงินกิจกรรม)', f(bw.total)], ['🔁 หนี้ภายใน', f(ls.fromFunds)], ['🧾 หนี้ภายนอก', f(ls.external)], ['🏞️ ภาระที่ดิน', '6,000,000'], ...(bw.act !== 0 && canSeeActivityMoney(role) ? [['🎈 เงินกิจกรรม (แยกต่างหาก)', f(bw.act)]] : [])] as [string, string][], withdraw: { totalC: wd.totalC, totalF: wd.totalF, total: wd.total }, follow: periodReport(rangeOf('week', year, { sunday }), a).follow.map((x) => x.text) }
   }, [bw, wd, loans, asOf, a, year, sunday])
   const pd = useMemo(() => (notice === 'month' || notice === 'year' ? buildPeriod(notice, year, month, a, loans) : null), [notice, year, month, a, loans])
   const bridgeData = useMemo(() => {

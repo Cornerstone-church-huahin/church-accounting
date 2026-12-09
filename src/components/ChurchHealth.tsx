@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { canSeeBalances } from '../lib/access'
+import { canSeeActivityMoney, canSeeBalances } from '../lib/access'
 import { useLoans } from '../lib/data'
 import { summarizeLoans } from '../lib/loans'
 import { useRole } from '../lib/members'
@@ -30,7 +30,9 @@ export default function ChurchHealth({ n, name }: { n: number; name: string }) {
   const { health: h, own, fund, act } = useChurchHealth(year)
   const ls = summarizeLoans(useLoans().items)
   const ui = LEVEL_UI[h.level]
-  const nums = canSeeBalances(useRole())
+  const myRole = useRole()
+  const nums = canSeeBalances(myRole)
+  const showAct = canSeeActivityMoney(myRole)
   const pct = Math.round(h.progress * 100)
   const wk = h.weeks === null ? null : Math.floor(h.weeks)
   return (
@@ -51,9 +53,9 @@ export default function ChurchHealth({ n, name }: { n: number; name: string }) {
         <p className="small" style={{ margin: '0.2rem 0 0' }}>เงินสำรองหมุนเวียน {wk === null ? 'ยังไม่มีรายจ่ายให้เทียบ' : `พอใช้ ${wk} สัปดาห์`} · เป้าหมาย {TARGET_WEEKS} สัปดาห์ ({pct}%) · {TREND_UI[h.trend]}</p>
       </section>
       {nums && (<>
-        <section className="healthact" role="status" aria-label={`เงินกิจกรรม ${fmtBaht(act)} บาท`}>
+        {showAct && <section className="healthact" role="status" aria-label={`เงินกิจกรรม ${fmtBaht(act)} บาท`}>
           <span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกจากกองทุน)</small></span><b>{fmtBaht(act)} บาท</b>
-        </section>
+        </section>}
         <section className="card healthnums healthnums--compact" aria-label="ตัวเลขเงินคริสตจักร">
           <div><small>🏠 เงินหมุนเวียน</small><b>{fmtBaht(own, { dec: false })}</b></div>
           <div><small>💰 เงินกองทุน</small><b>{fmtBaht(fund, { dec: false })}</b></div>
