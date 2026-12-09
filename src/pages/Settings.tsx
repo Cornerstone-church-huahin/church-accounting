@@ -39,6 +39,7 @@ export default function Settings() {
   return (
     <>
       <div className="page-head"><h1>ตั้งค่า</h1></div>
+      {cfg && !staffOnly && <Members />}
       {can(role, 'settings') && <General />}
       {can(role, 'settings') && <OpeningCard />}
       {can(role, 'settings') && <Types />}
@@ -46,7 +47,6 @@ export default function Settings() {
       {can(role, 'settings') && <DataClean />}
       <Fold id="h-inst" title="📲 ติดตั้งเป็นแอป"><InstallApp /></Fold>
       {!staffOnly && <Connect />}
-      {cfg && !staffOnly && <Members />}
       {can(role, 'income') && !staffOnly && <Reader />}
       {can(role, 'settings') && <Accounts />}
       <Display />
