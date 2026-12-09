@@ -74,6 +74,8 @@ function WorkHead({ n, name, back, extra }: { n: number; name: string; /** ป�
 
 /** รูปแบบมาตรฐานของงานที่ยังไม่มีข้อมูล: บนสุดปุ่ม 📅 ตารางงาน แล้วช่องแท็บ 1–6 — กดช่องไหนเปิดหน้าเต็มของแท็บนั้น (ว่างไว้ก่อน รอพัฒนา) */
 /** โครงมาตรฐานของทุกงานที่ยังไม่พัฒนา (รวมงานใหม่): ช่องแรก “รวมสมาชิก” (ทะเบียนชุดเดียวกันทุกงาน) + แท็บว่างรอพัฒนา */
+/** แท็บที่ยังไม่ได้สร้าง (“แท็บ 2”…) ไม่แสดงให้ผู้ใช้สับสน */
+const isPlaceholderTab = (l: string) => /^แท็บ \d+$/.test(l)
 const DEFAULT_LABELS = ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6']
 const TAB_ICONS = ['📋', '📝', '📂', '🗂️', '📌', '📎']
 /** ไอคอนของแท็บที่ตั้งชื่อแล้ว */
@@ -101,7 +103,7 @@ function WorkMenu({ n, name }: { n: number; name: string }) {
       <HealthButton n={n} />
       <CalToggle n={n} />
       <nav className="balance-tiles tiletabs no-print" aria-label={`หมวด${name}`}>
-        {labelsOf(n).map((l, i) => ((
+        {labelsOf(n).map((l, i) => (isPlaceholderTab(l) ? null : (
           <Link key={l} to={`/meeting/${n}/${i + 1}`} className={`btile btile--${TILE_TONES[i % TILE_TONES.length]}`}>
             <small aria-hidden="true">{iconOf(l, i)}</small><b>{l}</b>
           </Link>
@@ -117,11 +119,11 @@ function TabIcons({ n, active, upTo, text = false }: { n: number; active: number
   const labels = labelsOf(n)
   return (
     <nav className={`tabicons no-print${text ? ' tabicons--txt' : ''}`} aria-label="ทางลัดแท็บของงานนี้">
-      {labels.slice(0, upTo).map((l, i) => (
+      {labels.slice(0, upTo).map((l, i) => (isPlaceholderTab(l) ? null : (
         <Link key={l} to={`/meeting/${n}/${i + 1}`} replace className={`tabicons__i${i + 1 === active ? ' on' : ''}`} aria-label={`${i + 1} ${l}`} aria-current={i + 1 === active ? 'page' : undefined} title={l}>
           <i aria-hidden="true">{i + 1}</i><span aria-hidden="true">{iconOf(l, i)}</span>{text && <em aria-hidden="true">{l}</em>}
         </Link>
-      ))}
+      )))}
     </nav>
   )
 }
