@@ -3,6 +3,9 @@ import VisitorPick from './VisitorPick'
 import PointEditor, { type PtRef } from './PointEditor'
 import VehicleCards from './VehicleCards'
 import { useRole } from '../lib/members'
+import NoCarToggle from './NoCarToggle'
+import { slotOfTime } from '../lib/pinSync'
+import { activityId } from '../lib/activityLines'
 import { LIGHT } from '../lib/lightBox'
 import { useLiveActs, useSettings, useTripLogs, useVisitPlans, useVisits } from '../lib/data'
 import { numberRounds } from '../lib/dayStops'
@@ -42,7 +45,8 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
   const mine = tl.list.filter((x) => x.qp && x.date === today && x.vehicle === vehicle)
     const stale = (t: TripLog) => Date.now() - lastAtOf(t) > GAP_MS // ไม่ปักเพิ่มเกิน 3 ชม. = จบรอบเอง
   const open = [...mine].reverse().find((x) => !x.closed && !stale(x))
-  const plan = useVisitPlans('').of(today)
+  const plans = useVisitPlans('')
+  const plan = plans.of(today)
   const slotRank = (x: { slot?: string }) => SLOTS.findIndex((q) => q.k === x.slot)
   const planNames = [...plan.items].sort((a, b) => a.g - b.g || slotRank(a) - slotRank(b)).map((x) => x.name).filter(Boolean)
   const planPlaces = [...new Set(Object.values(plan.places ?? {}).flat().map((x) => String(x).trim()).filter(Boolean))]
@@ -52,10 +56,17 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
   const save = async (t: TripLog, pts: Pt[]) => tl.put([await rebuildTrip(t, pts, church)])
   /** mode: continue = ปักต่อเนื่อง (จุดถัดไปของรอบ) · new = เริ่มรอบใหม่ — ทั้งสองใช้ฟังก์ชันกลาง placePoint เดียวกับหน้าเส้นทางรถ */
   // เริ่มรอบใหม่ = เปิดโหมดรอ (ยังไม่สร้างอะไร) → กรอกข้อมูลแล้วกดเช็คอิน/แตะไอคอน/ชื่อนัด จึงจะเกิดรอบใหม่
-  const [fresh, setFresh] = useState(false)
+  const [fresh, setFreshS] = useState(false)
+  const [prevVeh, setPrevVeh] = useState('')
+  /** เปิดโหมดเริ่มรอบใหม่: ล้างรถที่ติ๊กไว้ → เริ่มที่ “ไม่ใช้รถ” (ติ๊กรถใหม่ถ้าใช้) · ปิดโหมด: คืนรถเดิม */
+  const setFresh = (on: boolean) => { if (on === fresh) return; setFreshS(on); if (on) { setPrevVeh(vehicle); setVehicleS(NO_CAR) } else setVehicleS(prevVeh) }
   const pin = (m?: 'continue' | 'new', given?: string) => {
     const mode = m ?? (fresh ? 'new' : 'continue')
     if (!vehicle) return setMsg('เลือกรถก่อน')
+    if (vehicle === NO_CAR) {
+      if (!(given ?? name).trim()) return setMsg('ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
+      if (!window.confirm('กิจกรรมนี้ไม่ได้ใช้รถใช่หรือไม่?\n\nตกลง = ไม่ใช้รถ (เช็คอินเลย)\nยกเลิก = กลับไปติ๊กเลือกรถ')) return
+    }
     if (!navigator.geolocation) return setMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
     setBusy(true); setMsg('')
     navigator.geolocation.getCurrentPosition(async (p) => {
@@ -63,6 +74,15 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
       const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
       const label = (given ?? name).trim()
       try {
+        if (vehicle === NO_CAR) { // ไม่ใช้รถ: บันทึกเป็นกิจกรรมที่เช็คอิน (อยู่ในกลุ่ม “ไม่ใช้รถ” ไม่นับเส้นทาง/ค่าน้ำมัน)
+          const slot = slotOfTime(at)
+          const ok = acts.put([{ id: activityId(today, slot, label), date: today, slot, text: label, by: me?.name ?? '', at, photos: [], vehicle: NO_CAR, doers: riders, checkin: c, updated: 0 }])
+          const cur = plans.items.find((x) => x.id === `plan-${today}` && !x.deleted)
+          const lines = (cur?.slotNotes?.[slot] ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
+          if (ok && !lines.includes(label)) plans.put([{ ...(cur ?? { id: `plan-${today}`, date: today, items: [], groups: 1, names: {}, v: 2 }), slotNotes: { ...(cur?.slotNotes ?? {}), [slot]: [...lines, label].join('\n') }, updated: 0 } as typeof plans.items[number]])
+          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+          return
+        }
         const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}) }, riders, by: me?.name ?? '', church })
         if (r.status === 'dup') setMsg(mode === 'new' ? '📍 เพิ่งเริ่มรอบใหม่ที่จุดนี้แล้ว — ไม่สร้างซ้ำ' : `📍 จุดนี้ปักไว้แล้ว (“${r.dup.name}”${r.dup.by ? ` โดย ${r.dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`)
         else if (!tl.put(r.puts)) setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
@@ -99,7 +119,8 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
       </div>
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>
-        <VehicleCards value={vehicle} onChange={setVehicle} /></div>
+        <VehicleCards value={vehicle} onChange={(id) => (fresh ? setVehicleS(id) : setVehicle(id))} />
+        {fresh && <NoCarToggle value={vehicle} onChange={setVehicleS} />}</div>
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
@@ -108,7 +129,7 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
             <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{short}</span>
           </button>))}
       </div>
-      {(planNames.length > 0 || planPlaces.length > 0) && (
+      {!fresh && (planNames.length > 0 || planPlaces.length > 0) && (
         <div className="field"><label>📅 นัดของวันนี้ — แตะชื่อเพื่อปักหมุดทันที</label>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {planNames.map((n) => <button key={`n-${n}`} type="button" className="btn" disabled={busy || !vehicle} style={{ opacity: pinned.has(n) ? 0.55 : 1 }} onClick={() => pin(undefined, n)}>{pinned.has(n) ? '✓ ' : '📍 '}{n}</button>)}
@@ -116,9 +137,9 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
           </div>
           {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะชื่อได้เลย</span>}
         </div>)}
-      <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
+      <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin()} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : fresh ? '📍 เช็คอิน · เริ่มรอบใหม่ จุดที่ 1' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
         <button type="button" className="btn" disabled={busy} onClick={() => { setFresh(!fresh); setMsg('') }} style={{ flex: 1, fontSize: '1.05rem', padding: '14px 4px' }}>{fresh ? '✕ ยกเลิก' : '🚩 เริ่มรอบใหม่'}</button>
