@@ -89,6 +89,11 @@ export default function FoodRoster() {
         <Sheet title={`${s?.donor || 'ผู้ถวาย'} · ${shortThaiDate(view)}`} onClose={() => setView(null)}>
           {s?.note ? <p style={{ whiteSpace: 'pre-wrap' }}><b>📝 หมายเหตุ:</b> {s.note}</p> : <p className="muted small">ไม่มีหมายเหตุ</p>}
           {s?.slip ? <StoredImage path={s.slip} alt="สลิปถวายอาหาร" /> : <p className="muted small">ไม่มีสลิปแนบ</p>}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn--gold" onClick={() => { const d = view; setView(null); open(d) }}>✏️ แก้ไข</button>
+            {s?.note && <button type="button" className="btn btn--ghost" onClick={() => { slots.put([{ ...s, updated: 0, note: undefined }]); setMsg('ลบหมายเหตุแล้ว') }}>🗑 ลบหมายเหตุ</button>}
+            {s?.slip && <button type="button" className="btn btn--ghost" onClick={() => { slots.put([{ ...s, updated: 0, slip: undefined }]); setMsg('ลบสลิปแล้ว') }}>🗑 ลบสลิป</button>}
+          </div>
         </Sheet>) })()}
       {payOpen && (
         <Sheet title="⚙️ ตั้งค่าบัญชีรับถวาย" onClose={() => setPayOpen(false)}>
