@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import VisitorPick from './VisitorPick'
+import { VisitGroupEdit } from './VisitEditSheet'
+import { useRole } from '../lib/members'
 import { LIGHT } from '../lib/lightBox'
 import { useLiveActs, useSettings, useTripLogs, useVisitPlans, useVisits } from '../lib/data'
 import { numberRounds } from '../lib/dayStops'
 import { SLOTS } from '../lib/visitPlan'
-import { getMe } from '../lib/access'
+import { getMe, isWorkStaffOnly } from '../lib/access'
 import { GAP_MS, lastAtOf, placePoint, rebuildTrip, roundBreaks, tripPoints, type Pt } from '../lib/pinOps'
 import { mapsLink, type Coord } from '../lib/geo'
 import { addDays, fmtDate, todayISO } from '../lib/money'
@@ -23,6 +25,8 @@ export default function QuickPin() {
   const tl = useTripLogs('')
   const acts = useLiveActs('')
   const visits = useVisits(true, '')
+  const admin = useRole() === 'admin' && !isWorkStaffOnly()
+  const [vEdit, setVEdit] = useState<string[] | null>(null)
   const st = useSettings()
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
   const [vehicle, setVehicleS] = useState(() => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
@@ -74,13 +78,13 @@ export default function QuickPin() {
   // เลื่อนดูแต่ละวัน: แถบเล็กยาว 1 แถบต่อ 1 จุดที่ปัก (จุดที่ 1, 2, … ของแต่ละรอบ)
   const [day, setDay] = useState(today)
   // รายการของวัน: ใช้กฎเดียวกับรายงานเส้นทางรถ (ทุกจุดที่ใช้รถ แยกตามรถ → แยกรอบเมื่อห่าง > 3 ชม. → เลขจุดที่ 1, 2, 3 ตามเวลา) เลขจึงตรงกันทุกหน้า
-  type Ref = { pin?: { t: TripLog; i: number }; label: string; icon: string; at: number; c: Coord; vehicle: string }
+  type Ref = { pin?: { t: TripLog; i: number }; label: string; icon: string; at: number; c: Coord; vehicle: string; vids?: string[] }
   const dayStops: { at: number; vehicle: string; ref: Ref }[] = []
   for (const t of tl.list) if (t.date === day && t.dest) points(t).forEach((x, i) => dayStops.push({ at: x.at, vehicle: t.vehicle, ref: { pin: t.qp ? { t, i } : undefined, label: x.name, icon: t.qp ? '📍' : '🚗', at: x.at, c: x, vehicle: t.vehicle } }))
   for (const a of acts.list) if (a.date === day && a.checkin && actVehicle(a) !== NO_CAR) dayStops.push({ at: a.at, vehicle: a.vehicle ?? '', ref: { label: `${a.text}${a.place ? ` · ${a.place}` : ''}`, icon: '📋', at: a.at, c: a.checkin, vehicle: a.vehicle ?? '' } })
-  const visitAt = new Map<number, { names: string[]; vehicle: string; c: Coord }>()
-  for (const v of visits.list) if (v.date === day && v.checkin && v.vehicle !== NO_CAR) { const g = visitAt.get(v.checkin.at) ?? { names: [], vehicle: v.vehicle ?? '', c: v.checkin }; g.names.push(v.memberName.replace(/^place:/, '')); visitAt.set(v.checkin.at, g) }
-  for (const [at, g] of visitAt) dayStops.push({ at, vehicle: g.vehicle, ref: { label: g.names.join(', '), icon: '🏠', at, c: g.c, vehicle: g.vehicle } })
+  const visitAt = new Map<number, { names: string[]; ids: string[]; vehicle: string; c: Coord }>()
+  for (const v of visits.list) if (v.date === day && v.checkin && v.vehicle !== NO_CAR) { const g = visitAt.get(v.checkin.at) ?? { names: [], ids: [], vehicle: v.vehicle ?? '', c: v.checkin }; g.ids.push(v.id); g.names.push(v.memberName.replace(/^place:/, '')); visitAt.set(v.checkin.at, g) }
+  for (const [at, g] of visitAt) dayStops.push({ at, vehicle: g.vehicle, ref: { label: g.names.join(', '), icon: '🏠', at, c: g.c, vehicle: g.vehicle, vids: g.ids } })
   const rounds = numberRounds(dayStops, GAP_MS, roundBreaks(tl.list, day))
   const noCar = acts.list.filter((a) => a.date === day && a.checkin && actVehicle(a) === NO_CAR).sort((p, q) => p.at - q.at) // ไม่ใช้รถ: ไม่อยู่ในเส้นทาง ไม่มีเลขจุด
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
@@ -136,6 +140,7 @@ export default function QuickPin() {
               <b style={{ flex: 'none' }}>จุดที่ {no}</b>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.pin ? '' : `${x.icon} `}{x.label}</span>
               <a href={mapsLink(x.c)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(x.at)}</a>
+              {x.vids && admin && <button type="button" className="mini" aria-label={`แก้ ${x.label}`} onClick={() => setVEdit(x.vids!)}>✎</button>}
               {x.pin && day === today && <button type="button" className="mini" aria-label={`ลบจุดที่ ${no}`} disabled={busy} onClick={() => void delPoint(x.pin!.t, x.pin!.i)}>✕</button>}
             </div>))}
         </div>))}
@@ -146,6 +151,7 @@ export default function QuickPin() {
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.text}</span>
           <a href={mapsLink(a.checkin!)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(a.at)}</a>
         </div>))}
+      {vEdit && admin && <VisitGroupEdit ids={vEdit} onClose={() => setVEdit(null)} />}
     </section>
   )
 }

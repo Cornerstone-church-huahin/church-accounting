@@ -15,6 +15,7 @@ import type { TripLog } from '../lib/types'
 import { addDays, be, fmtDate, monthName, todayISO } from '../lib/money'
 import VisitTimetableLab from './VisitTimetableLab'
 import VisitStatsLab from './VisitStatsLab'
+import { VisitGroupEdit } from './VisitEditSheet'
 import QuickPin from './QuickPin'
 import { brokenBetween, placePoint, rebuildTrip, roundBreaks, tripPoints } from '../lib/pinOps'
 import { VisitNs } from '../lib/labNs'
@@ -138,11 +139,12 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const [peErr, setPeErr] = useState('')
   const t24 = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   const atOf = (d: string, hm: string) => { const m = hm.trim().match(/^(\d{1,2})[:.](\d{2})$/); if (!m || +m[1] > 23 || +m[2] > 59) return null; return new Date(`${d}T${m[1].padStart(2, '0')}:${m[2]}:00`).getTime() }
+  const [vEdit, setVEdit] = useState<string[] | null>(null) // แก้การเยี่ยม: ฟอร์มเดียวกับหน้ารายงาน (ชื่อ เวลา พิกัด รถ)
   const openEdit = (r: PtRef) => {
     setPeErr('')
     if (r.k === 'trip') { const t = tripOf(r.id), p = t && tripPoints(t)[r.i]; if (p) setPe({ ref: r, name: p.name, coord: formatCoord(p), time: t24(p.at) }) }
     else if (r.k === 'act') { const a = actLog.list.find((x) => x.id === r.id); if (a?.checkin) setPe({ ref: r, name: a.place ?? '', coord: formatCoord(a.checkin), time: t24(a.at) }) }
-    else { const v = visits.list.find((x) => x.id === r.ids[0]); if (v?.checkin) setPe({ ref: r, name: '', coord: formatCoord(v.checkin), time: t24(v.checkin.at) }) }
+    else setVEdit(r.ids)
   }
   /** เพิ่มจุดของรอบ: ต่อเนื่อง = จุดถัดไปของรอบนี้ · เริ่มรอบใหม่ = จบรอบนี้ จุดนี้เป็นจุดที่ 1 ของรอบใหม่ */
   const openAdd = (round: { at: number; who: string; ref?: PtRef }[], mode: 'continue' | 'new') => {
@@ -295,6 +297,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
       </div>
         <button type="button" className="btn btn--block" onClick={() => setCfg(false)}>เสร็จ</button>
       </Sheet>}
+      {vEdit && adminEdit && <VisitGroupEdit ids={vEdit} onClose={() => setVEdit(null)} />}
       {pe && adminEdit && <Sheet title={pe.ref ? '✎ แก้จุด' : pe.mode === 'new' ? '🚩 เริ่มรอบใหม่' : '＋ เพิ่มจุดต่อเนื่อง'} onClose={() => setPe(null)}>
         {pe.ref?.k !== 'visit' && <div className="field"><label htmlFor="pe-name">{pe.ref?.k === 'act' ? 'ชื่อสถานที่ (ไม่ใส่ก็ได้)' : 'ชื่อจุด'}</label><input id="pe-name" className="input" value={pe.name} onChange={(e) => setPe({ ...pe, name: e.target.value })} /></div>}
         <div className="field"><label htmlFor="pe-co">พิกัด (เฉพาะแอดมิน)</label><input id="pe-co" className="input" inputMode="text" placeholder="12.5481, 99.9621 หรือวางลิงก์ Google Maps" value={pe.coord} onChange={(e) => setPe({ ...pe, coord: e.target.value })} /><span className="small muted">{pe.ref ? 'แก้พิกัดได้ ถ้าไม่เปลี่ยนก็ปล่อยไว้' : 'พิมพ์พิกัด หรือกด “ใช้ตำแหน่งตอนนี้”'}</span></div>
