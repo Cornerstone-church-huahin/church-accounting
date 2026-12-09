@@ -14,7 +14,7 @@ const ROWS = 5 // เดือนหนึ่งมีวันอาทิต�
  * ตารางถวายอาหาร A4 แนวตั้ง แผ่นละ 3 เดือน (ตามใบที่ติดบอร์ด): วันที่ (วันอาทิตย์ ถูกต้องตามปฏิทิน) · ชื่อผู้ถวาย · เนื่องในโอกาส
  * blank = ใบเปล่า (เหลือเฉพาะวันที่) สำหรับให้พี่น้องเขียนชื่อเอง · onRowClick = แตะแถวเพื่อบันทึก/แก้ชื่อ
  */
-const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[]; slots: Map<string, FoodSlot>; blank?: boolean; onRowClick?: (date: string) => void; pageNo?: string; /** บัญชีธนาคารรับถวาย (แสดงกรอบท้ายแผ่นเมื่อมีเลขที่บัญชี) */ pay?: FoodPay }>(function FoodRosterPaper({ church, months, slots, blank, onRowClick, pageNo, pay }, ref) {
+const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[]; slots: Map<string, FoodSlot>; blank?: boolean; onRowClick?: (date: string) => void; /** แตะไอคอน 📝/🧾 ดูหมายเหตุ/สลิป (ไม่ติดไปกับไฟล์ที่ดาวน์โหลด/พิมพ์) */ onInfo?: (date: string) => void; pageNo?: string; /** บัญชีธนาคารรับถวาย (แสดงกรอบท้ายแผ่นเมื่อมีเลขที่บัญชี) */ pay?: FoodPay }>(function FoodRosterPaper({ church, months, slots, blank, onRowClick, onInfo, pageNo, pay }, ref) {
   const title = months.map((x) => `${monthName(x.m)}`).join(' – ')
   const yrs = [...new Set(months.map((x) => be(x.y)))].join('–')
   return (
@@ -45,7 +45,7 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                       return (
                         <tr key={i} style={s?.donor ? { background: '#fff3c4' } : undefined} className={onRowClick && d ? 'sheetrow' : undefined} onClick={onRowClick && d ? (e) => { e.stopPropagation(); onRowClick(d) } : undefined}>
                           <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 17, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
-                          <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}</td>
+                          <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}{onInfo && d && (s?.note || s?.slip) && <span className="no-print" style={{ marginLeft: 4 }}>{s.note && <button type="button" aria-label="ดูหมายเหตุ" title="ดูหมายเหตุ" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>📝</button>}{s.slip && <button type="button" aria-label="ดูสลิป" title="ดูสลิป" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>🧾</button>}</span>}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#8a3b00', fontWeight: 800 } : undefined}>{s?.occasion ?? ''}</td>
                           <td style={{ textAlign: 'right', ...(s?.donor ? { background: '#fff3c4', color: '#0b6b2e', fontWeight: 800 } : {}) }}>{s?.amount ? fmtBaht(s.amount, { dec: s.amount % 100 !== 0 }) : ''}</td>
                         </tr>

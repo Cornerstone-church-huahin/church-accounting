@@ -484,7 +484,7 @@ export interface Visit extends SharedItem { date: string; /** ยานพาห
 
 // ---------- งานโรงครัว › ตารางถวายอาหาร ----------
 /** ผู้ถวายอาหารของวันอาทิตย์หนึ่ง: date = วันอาทิตย์ (ISO) · id = food-{date} (วันละหนึ่งรายการ) */
-export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number }
+export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number; /** หมายเหตุเพิ่มเติม */ note?: string; /** ที่อยู่รูปสลิปที่แนบ */ slip?: string }
 
 /** บัญชีธนาคารรับถวายอาหาร (แสดงท้ายตารางถวายอาหาร) — รายการเดียว id = food-pay */
 /** รายการเครื่องปรุง/วัตถุดิบที่ตั้งไว้ให้เลือก (งานโรงครัว) */
