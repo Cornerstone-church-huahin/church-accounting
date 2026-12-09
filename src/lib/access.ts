@@ -128,8 +128,31 @@ export function personIdOf(name: string): string {
   return `p${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`
 }
 
+export const VIEWAS_KEY = 'acct.viewAs.v1'
+/** โหมดจำลองดูตามสิทธิ์: เฉพาะแอดมินตัวจริง · เก็บแค่แท็บนี้ (ปิดแท็บ = กลับเป็นแอดมิน) */
+export function viewAsMember(): Member | null {
+  let id: string | null = null
+  try { id = sessionStorage.getItem(VIEWAS_KEY) } catch { /* ignore */ }
+  if (!id || !getSync()) return null
+  const real = getRealMe()
+  const all = readAllMembers()
+  const rm = real && all.find((m) => m.id === real.id)
+  if (!rm || rm.deleted || rm.paused || rm.status === 'pending' || !rolesOf(rm).includes('admin')) return null
+  const t = all.find((m) => m.id === id && !m.deleted)
+  return t ?? null
+}
+export function setViewAs(id: string | null): void {
+  try { if (id) sessionStorage.setItem(VIEWAS_KEY, id); else sessionStorage.removeItem(VIEWAS_KEY) } catch { /* ignore */ }
+  window.dispatchEvent(new Event(ROLE_EVENT)); window.dispatchEvent(new Event(STORE_EVENT))
+}
+
 /** ตัวตนของเครื่องนี้ · ยังไม่เชื่อมออนไลน์ = ผู้ใช้ทดลองคนเดียว */
 export function getMe(): { id: string; name: string } | null {
+  const v = viewAsMember()
+  if (v) return { id: v.id, name: v.name }
+  return getRealMe()
+}
+function getRealMe(): { id: string; name: string } | null {
   const cfg = getSync()
   let saved: { id: string } | null = null
   try { saved = JSON.parse(localStorage.getItem(ME_KEY) ?? 'null') } catch { /* ignore */ }
@@ -179,12 +202,14 @@ const financeViewOnly = (role: AccessRole): boolean => { const l = financeLevel(
 export const canEditDetail = (role: AccessRole): boolean => can(role, 'detail') && !financeViewOnly(role)
 /** เช็คสิทธิ์เขียน (เหมือน blocked แต่ detail = สิทธิ์แก้ ไม่รวมสิทธิ์ดูอย่างเดียวของห้องเหรัญญิก) */
 export function blockedEdit(p: Perm): boolean {
+  if (viewAsMember()) { window.dispatchEvent(new Event(READONLY_EVENT)); return true }
   if (p !== 'detail') return blocked(p)
   if (canEditDetail(myRole())) return false
   window.dispatchEvent(new Event(READONLY_EVENT))
   return true
 }
 export function blocked(p: Perm): boolean {
+  if (viewAsMember()) { window.dispatchEvent(new Event(READONLY_EVENT)); return true }
   if (can(myRole(), p)) return false
   window.dispatchEvent(new Event(READONLY_EVENT))
   return true

@@ -3,7 +3,7 @@ import { AppCredit } from './Credit'
 import { MEETING_TABS } from '../lib/workTabs'
 import { Navigate, NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { can, isSolo, isWorkStaffOnly, myFunds, myWorks, rolesOf, READONLY_EVENT, whoAmI } from '../lib/access'
+import { can, isSolo, isWorkStaffOnly, myFunds, myWorks, rolesOf, READONLY_EVENT, setViewAs, viewAsMember, whoAmI } from '../lib/access'
 import { useMembers, useMembership, useRole } from '../lib/members'
 import { useActivityLog, useExpenseCats, useExpenses, useIncomeTypes, useLoans, useSettings, useTripLogs, useVisitPlans, useVouchers } from '../lib/data'
 import { planPinSync } from '../lib/pinSync'
@@ -176,6 +176,7 @@ export default function AppShell() {
         {role === 'admin' && <div className="no-print" aria-label="เวอร์ชันของแอป" style={{ position: 'fixed', left: 6, bottom: 'calc(4.2rem + env(safe-area-inset-bottom, 0px))', zIndex: 30, fontSize: 9.5, lineHeight: 1.2, color: '#5b6577', background: 'rgba(255,255,255,.75)', borderRadius: 6, padding: '1px 5px', pointerEvents: 'none' }}>{__VER__ ? `เวอร์ชัน ${__VER__}` : 'เวอร์ชันทดสอบ'} · {Number(__BUILD__.slice(8, 10))}/{Number(__BUILD__.slice(5, 7))} {__BUILD__.slice(11)} น. <span style={{ opacity: 0.45 }}>({__SHA__})</span></div>}
         {role === 'admin' && <RepaySync />}
         {role === 'admin' && <PinSync />}
+        {viewAsMember() && <div className="role-bar role-bar--req no-print" role="status" style={{ position: 'sticky', top: 0, zIndex: 50 }}>👁 กำลังดูเสมือน <b>{viewAsMember()?.name}</b> (ดูอย่างเดียว บันทึกไม่ได้) <button type="button" className="btn btn--ghost" onClick={() => { setViewAs(null); window.location.hash = '#/settings' }}>ออกจากโหมดจำลอง</button></div>}
         {roToast && <p className="role-toast" role="alert">🔒 สิทธิ์ของท่านทำรายการนี้ไม่ได้</p>}
 
         {role === 'paused' ? (
