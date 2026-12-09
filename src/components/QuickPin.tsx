@@ -59,12 +59,14 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
   const [fresh, setFreshS] = useState(false)
   const [prevVeh, setPrevVeh] = useState('')
   /** เปิดโหมดเริ่มรอบใหม่: ล้างรถที่ติ๊กไว้ → เริ่มที่ “ไม่ใช้รถ” (ติ๊กรถใหม่ถ้าใช้) · ปิดโหมด: คืนรถเดิม */
-  const setFresh = (on: boolean) => { if (on === fresh) return; setFreshS(on); if (on) { setPrevVeh(vehicle); setVehicleS(NO_CAR) } else setVehicleS(prevVeh) }
+  const setFresh = (on: boolean) => { if (on === fresh) return; setKindSel(null); setFreshS(on); if (on) { setPrevVeh(vehicle); setVehicleS(NO_CAR) } else setVehicleS(prevVeh) }
+  const [kindSel, setKindSel] = useState<string | null>(null) // โหมดเริ่มรอบใหม่: แตะประเภท = เลือกเฉย ๆ ยังไม่บันทึก
+  const pickLabel = () => (fresh && kindSel ? (name.trim() ? `${kindSel} · ${name.trim()}` : kindSel) : name)
   const pin = (m?: 'continue' | 'new', given?: string) => {
     const mode = m ?? (fresh ? 'new' : 'continue')
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (vehicle === NO_CAR) {
-      if (!(given ?? name).trim()) return setMsg('ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
+      if (!(given ?? pickLabel()).trim()) return setMsg('ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
       if (!window.confirm('กิจกรรมนี้ไม่ได้ใช้รถใช่หรือไม่?\n\nตกลง = ไม่ใช้รถ (เช็คอินเลย)\nยกเลิก = กลับไปติ๊กเลือกรถ')) return
     }
     if (!navigator.geolocation) return setMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
@@ -72,7 +74,7 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
     navigator.geolocation.getCurrentPosition(async (p) => {
       const at = Date.now()
       const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
-      const label = (given ?? name).trim()
+      const label = (given ?? pickLabel()).trim()
       try {
         if (vehicle === NO_CAR) { // ไม่ใช้รถ: บันทึกเป็นกิจกรรมที่เช็คอิน (อยู่ในกลุ่ม “ไม่ใช้รถ” ไม่นับเส้นทาง/ค่าน้ำมัน)
           const slot = slotOfTime(at)
@@ -80,13 +82,13 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
           const cur = plans.items.find((x) => x.id === `plan-${today}` && !x.deleted)
           const lines = (cur?.slotNotes?.[slot] ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
           if (ok && !lines.includes(label)) plans.put([{ ...(cur ?? { id: `plan-${today}`, date: today, items: [], groups: 1, names: {}, v: 2 }), slotNotes: { ...(cur?.slotNotes ?? {}), [slot]: [...lines, label].join('\n') }, updated: 0 } as typeof plans.items[number]])
-          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setKindSel(null); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
           return
         }
         const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}) }, riders, by: me?.name ?? '', church })
         if (r.status === 'dup') setMsg(mode === 'new' ? '📍 เพิ่งเริ่มรอบใหม่ที่จุดนี้แล้ว — ไม่สร้างซ้ำ' : `📍 จุดนี้ปักไว้แล้ว (“${r.dup.name}”${r.dup.by ? ` โดย ${r.dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`)
         else if (!tl.put(r.puts)) setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setFresh(false) }
+        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setKindSel(null); setFresh(false) }
       } finally { setBusy(false) }
     }, () => { setBusy(false); setMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วกดอีกครั้ง') }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
@@ -124,7 +126,7 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
-          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin(undefined, name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
+          <button key={label} type="button" className="btn" title={label} aria-label={fresh ? `เลือกประเภท: ${label}` : `ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => (fresh ? setKindSel(kindSel === label ? null : label) : pin(undefined, name.trim() ? `${label} · ${name.trim()}` : label))} aria-pressed={fresh ? kindSel === label : undefined} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, ...(fresh && kindSel === label ? { outline: '3px solid #d4af37', outlineOffset: 1 } : {}), display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
             <span aria-hidden="true" style={{ fontSize: 20 }}>{ico}</span>
             <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{short}</span>
           </button>))}
@@ -144,7 +146,7 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
         <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin()} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : fresh ? '📍 เช็คอิน · เริ่มรอบใหม่ จุดที่ 1' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
         <button type="button" className="btn" disabled={busy} onClick={() => { setFresh(!fresh); setMsg('') }} style={{ flex: 1, fontSize: '1.05rem', padding: '14px 4px' }}>{fresh ? '✕ ยกเลิก' : '🚩 เริ่มรอบใหม่'}</button>
       </div>
-      {fresh && <p className="small" role="status" style={{ margin: '6px 0 0', color: '#8a5a00', fontWeight: 700 }}>🚩 โหมดเริ่มรอบใหม่ — เลือกรถ ใส่ชื่อ/แตะประเภทหรือชื่อนัด แล้วกด “เช็คอิน” จึงจะเกิดรอบใหม่ (ยังไม่สร้างอะไรจนกว่าจะกด)</p>}
+      {fresh && <p className="small" role="status" style={{ margin: '6px 0 0', color: '#8a5a00', fontWeight: 700 }}>🚩 โหมดเริ่มรอบใหม่ — เลือกรถ แตะเลือกประเภท ใส่ชื่อ แล้วกด “เช็คอิน” จึงจะเกิดรอบใหม่ (แตะประเภทแค่เลือก ยังไม่บันทึกอะไรจนกว่าจะกดเช็คอิน)</p>}
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
       <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
         <button type="button" className="mini" aria-label="วันก่อนหน้า" onClick={() => setDay(addDays(day, -1))}>‹</button>
