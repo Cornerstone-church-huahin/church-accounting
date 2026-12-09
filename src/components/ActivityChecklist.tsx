@@ -13,7 +13,7 @@ import VisitCamera, { type Shot } from './VisitCamera'
 import MemberAvatar from './MemberAvatar'
 import { activityId, activityLines } from '../lib/activityLines'
 import { getMe } from '../lib/access'
-import { useActivityLog, useChurchMembers } from '../lib/data'
+import { useActivityLog, useChurchMembers, useVisitPlans } from '../lib/data'
 import { mapsLink } from '../lib/geo'
 import { removeMemberPhotoFile } from '../lib/memberPhoto'
 import { uploadVisitPhoto } from '../lib/visitPhoto'
@@ -24,6 +24,7 @@ import { uploadVisitPhoto } from '../lib/visitPhoto'
  */
 export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, vehicles = false }: { date: string; slot: string; text: string | undefined; ns?: string; /** เพิ่มกิจกรรมนอกแผนหน้างาน: ใส่ลงแผนของช่วงนี้แล้วถ่ายรูปเช็คอินทันที */ onAdd?: (line: string) => void; /** หน้าที่ใช้รถ (แท็บใหม่/ทดลอง): แอดมินเลือกรถที่ใช้ได้ */ vehicles?: boolean }) {
   const acts = useActivityLog(ns)
+  const plans = useVisitPlans(ns)
   const me = getMe()
   const lines = activityLines(text)
   const [form, setForm] = useState<string | null>(null) // กิจกรรมที่กำลังบันทึก (ฟอร์มเรียงขั้น)
@@ -32,6 +33,15 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
   const isAdmin = useRole() === 'admin'
   const [fix, setFix] = useState<ActivityLog | null>(null) // แอดมินแก้รายการที่ทำแล้ว
   const [newLine, setNewLine] = useState('')
+  /** ลบบรรทัดกิจกรรมที่ยังไม่ได้ทำออกจากแผน (เช่น บรรทัดที่เกิดจากการแตะปักหมุดโดยไม่ตั้งใจ) — เฉพาะแอดมิน */
+  const removeLine = (l: string) => {
+    if (slot !== 'เช้า' && slot !== 'บ่าย' && slot !== 'ค่ำ') return
+    if (!window.confirm(`ลบ “${l}” ออกจากแผนของช่วงนี้?\n(ยังไม่ได้บันทึกทำแล้ว จึงไม่กระทบเส้นทางหรือค่าน้ำมัน)`)) return
+    const raw = plans.items.find((x) => x.id === `plan-${date}` && !x.deleted); if (!raw) return
+    const rest = activityLines(raw.slotNotes?.[slot]).filter((x) => x !== l)
+    const notes = { ...(raw.slotNotes ?? {}) }; if (rest.length) notes[slot] = rest.join('\n'); else delete notes[slot]
+    plans.put([{ ...raw, slotNotes: notes, pinLines: (raw.pinLines ?? []).filter((k) => k !== `${slot}|${l}`), updated: 0 }])
+  }
   const addNow = () => { const t = newLine.trim().replace(/\r?\n/g, ' '); if (!t || !onAdd) return; if (lines.includes(t)) { setErr('มีกิจกรรมนี้ในรายการแล้ว — ติ๊กที่รายการได้เลย'); return } setErr(''); onAdd(t); setNewLine(''); setForm(t) }
   const addBox = onAdd ? (
     <div className="row" style={{ gap: 6, marginTop: 8 }}>
@@ -66,7 +76,7 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
                   {rec.checkin && <a className="mini" href={mapsLink(rec.checkin)} target="_blank" rel="noreferrer">📍 เช็คอินแล้ว · เปิดแผนที่</a>}
                   {isAdmin && !rec.qp && <button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน)</button>}
                 </div>)}
-              {!rec && <div className="muted small" style={{ marginLeft: 34 }}>ติ๊กแล้วเปิดฟอร์มบันทึกกิจกรรม — ต้องเช็คอินตำแหน่งและถ่ายรูป</div>}
+              {!rec && <div className="muted small" style={{ marginLeft: 34 }}>ติ๊กแล้วเปิดฟอร์มบันทึกกิจกรรม — ต้องเช็คอินตำแหน่งและถ่ายรูป{isAdmin && (slot === 'เช้า' || slot === 'บ่าย' || slot === 'ค่ำ') && <> · <button type="button" className="mini" style={{ color: '#c0392b' }} onClick={() => removeLine(l)}>🗑 ลบรายการนี้</button></>}</div>}
             </li>)
         })}
       </ul>

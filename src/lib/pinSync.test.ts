@@ -30,4 +30,17 @@ describe('ปักหมุดด่วน ⇄ ตารางงาน', () =>
     const r = planPinSync({ trips: [trip({ destAt: at(9) })], acts: first.putActs, plans: first.planPuts as VisitPlan[], since })
     expect(r.putActs[0].slot).toBe('เช้า'); expect(r.removeIds).toContain(activityId('2026-12-08', 'บ่าย', 'ประชุม'))
   })
+  it('ลบจุดปักแล้วบรรทัดที่ระบบเติมในแผนหายตาม (ไม่ค้างในตารางโดยไม่มีเช็คอิน)', () => {
+    const first = planPinSync({ trips: [trip()], acts: [], plans: [], since })
+    const r = planPinSync({ trips: [], acts: first.putActs, plans: first.planPuts as VisitPlan[], since })
+    expect(r.planPuts[0].slotNotes).toEqual({})
+    expect(r.planPuts[0].pinLines).toEqual([])
+  })
+  it('บรรทัดที่ผู้ใช้วางแผนไว้เอง ไม่ถูกลบเมื่อจุดปักหาย', () => {
+    const own = { id: 'plan-2026-12-08', date: '2026-12-08', items: [], groups: 1, names: {}, v: 2, slotNotes: { บ่าย: 'ประชุม' }, updated: 1 } as unknown as VisitPlan
+    const first = planPinSync({ trips: [trip()], acts: [], plans: [own], since })
+    const plan = first.planPuts[0] as VisitPlan
+    const r = planPinSync({ trips: [], acts: first.putActs, plans: [plan], since })
+    expect(r.planPuts[0].slotNotes).toEqual({ บ่าย: 'ประชุม' })
+  })
 })
