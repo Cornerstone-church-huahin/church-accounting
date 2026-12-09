@@ -50,6 +50,16 @@ function CalToggle({ n, defaultOpen = false }: { n: number; defaultOpen?: boolea
  * หัวของทุกงาน: ชื่องาน + ปุ่ม ‹ หน้าแรก ตำแหน่งเดียวกันทุกงาน (กลับหน้าแรก = ห้องทำงาน)
  * แอดมิน → กลับหน้าเลือกงานทั้งหมด · ผู้รับผิดชอบงานเดียว (เลขา อนุชน ฯลฯ) → กลับหน้าหลักของงานตัวเอง (เริ่มใหม่ตั้งแต่ต้น)
  */
+/** ไฮไลท์ประจำงาน (โรงครัว/มีเดีย/เสริมสร้างผู้นำ): ข้อความสั้นใต้หัวข้อ */
+const HIGHLIGHTS: Record<number, string> = {
+  14: 'บริหารจัดการคิวถวายอาหารรายสัปดาห์อย่างเป็นระบบ — ติดตามรายการอาหาร จำนวนผู้รับใช้ และสรุปภาพรวมความเพียงพอในแต่ละอาทิตย์ เพื่อการวางแผนและประเมินผลประจำไตรมาสที่ 1 (ม.ค. – มี.ค.)',
+  13: 'ศูนย์กลางประสานงานทีมมีเดีย — ติดตามสถานะการผลิตสื่อ ภาพ เสียง และออนไลน์ในแต่ละสัปดาห์ พร้อมเก็บข้อมูลวัดผลการทำงานจริงตลอดไตรมาสที่ 1 (ม.ค. – มี.ค.)',
+  15: 'ยกระดับศักยภาพผู้รับใช้และผู้นำคริสตจักร — บันทึกเป้าหมายการเรียนรู้ การลงมือปฏิบัติ และประเมินผลความก้าวหน้าของผู้นำแต่ละด้านตลอดไตรมาสที่ 1 (ม.ค. – มี.ค.)',
+}
+function WorkHighlight({ n }: { n: number }) {
+  const t = HIGHLIGHTS[n]
+  return t ? <p className="no-print" role="note" style={{ margin: '0.3rem 0 0.6rem', padding: '0.5rem 0.7rem', background: '#fff8dc', border: '1px solid #e0c36a', borderRadius: 10, fontSize: '0.95rem', lineHeight: 1.5 }}>✨ <b>ไฮไลท์:</b> {t}</p> : null
+}
 function WorkHead({ n, name, back, extra }: { n: number; name: string; /** ปุ่มพิเศษของห้อง (วางใต้กล่องวาระ เหนือทางลัดวันเกิด/รายงาน) */ extra?: React.ReactNode; /** เปิดขั้นตอนอยู่ในงาน: ปุ่มกลับเป็น หน้าแรกของงาน (ปิดขั้นตอน) แทนหน้าแรกของแอป */ back?: () => void }) {
   const role = useRole() // สิทธิ์/งานที่รับผิดชอบเปลี่ยนเมื่อรายชื่อซิงก์ → วาดใหม่
   const to = workHomePath(myWorks())
@@ -61,6 +71,7 @@ function WorkHead({ n, name, back, extra }: { n: number; name: string; /** ป�
         <WorkBell n={n} />
         {back ? <button type="button" className="mini" onClick={back} aria-label="ไปหน้าแรกของงาน">‹ {name}</button> : myWorks().length === 1 ? null : <Link to={to} state={{ home: Date.now() }} className="mini">‹ หน้าแรก</Link>}
       </div>
+      <WorkHighlight n={n} />
       <WorkTeam n={n} name={name} />
       <p className="no-print devnote" role="note" aria-label="หมายเหตุ: อยู่ระหว่างการพัฒนา">
         🚧 <b>อยู่ระหว่างการพัฒนา</b> · {APP_CREDIT}
@@ -179,6 +190,7 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
         {n === 4 && k === 3 && <Link to="/meeting/4/stats" className="mini" aria-label="สถิติงานเยี่ยม">📈 สถิติ</Link>}
         <Link to={`/meeting/${n}`} className="mini">‹ {name}</Link>
       </div>
+      <WorkHighlight n={n} />
       {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} />}
       {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
