@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import VisitorPick from './VisitorPick'
-import { VisitGroupEdit } from './VisitEditSheet'
+import PointEditor, { type PtRef } from './PointEditor'
+import VehicleCards from './VehicleCards'
 import { useRole } from '../lib/members'
 import { LIGHT } from '../lib/lightBox'
 import { useLiveActs, useSettings, useTripLogs, useVisitPlans, useVisits } from '../lib/data'
@@ -10,7 +11,7 @@ import { getMe, isWorkStaffOnly } from '../lib/access'
 import { GAP_MS, lastAtOf, placePoint, rebuildTrip, roundBreaks, tripPoints, type Pt } from '../lib/pinOps'
 import { mapsLink, type Coord } from '../lib/geo'
 import { addDays, fmtDate, todayISO } from '../lib/money'
-import { NO_CAR, VEHICLES, actVehicle, inkOf, vehicleOf } from '../lib/vehicles'
+import { NO_CAR, actVehicle, inkOf, vehicleOf } from '../lib/vehicles'
 import type { TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
@@ -21,15 +22,15 @@ const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เ�
  * ปักหมุดด่วน (เฉพาะแอดมิน): เลือกรถ → ถึงจุดไหนกดปักหมุดทันที · ปักได้หลายจุดในรอบเดียว
  * กลับแล้วกด “จบรอบ” · ระยะ (คริสตจักร → จุด 1 → 2 … → กลับ) และค่าน้ำมันคำนวณจากข้อมูลชุดเดียวกับรายงานค่าน้ำมัน
  */
-export default function QuickPin() {
+export default function QuickPin({ initVehicle }: { /** เปิดจากหน้าอื่น: เลือกรถของรอบนั้นไว้ให้ */ initVehicle?: string } = {}) {
   const tl = useTripLogs('')
   const acts = useLiveActs('')
   const visits = useVisits(true, '')
   const admin = useRole() === 'admin' && !isWorkStaffOnly()
-  const [vEdit, setVEdit] = useState<string[] | null>(null)
+  const [pe, setPe] = useState<{ edit: PtRef } | null>(null)
   const st = useSettings()
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
-  const [vehicle, setVehicleS] = useState(() => { try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
+  const [vehicle, setVehicleS] = useState(() => { if (initVehicle) return initVehicle; try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
   const [name, setName] = useState('')
   const me = getMe()
@@ -78,13 +79,13 @@ export default function QuickPin() {
   // เลื่อนดูแต่ละวัน: แถบเล็กยาว 1 แถบต่อ 1 จุดที่ปัก (จุดที่ 1, 2, … ของแต่ละรอบ)
   const [day, setDay] = useState(today)
   // รายการของวัน: ใช้กฎเดียวกับรายงานเส้นทางรถ (ทุกจุดที่ใช้รถ แยกตามรถ → แยกรอบเมื่อห่าง > 3 ชม. → เลขจุดที่ 1, 2, 3 ตามเวลา) เลขจึงตรงกันทุกหน้า
-  type Ref = { pin?: { t: TripLog; i: number }; label: string; icon: string; at: number; c: Coord; vehicle: string; vids?: string[] }
+  type Ref = { pin?: { t: TripLog; i: number }; label: string; icon: string; at: number; c: Coord; vehicle: string; edit?: PtRef }
   const dayStops: { at: number; vehicle: string; ref: Ref }[] = []
-  for (const t of tl.list) if (t.date === day && t.dest) points(t).forEach((x, i) => dayStops.push({ at: x.at, vehicle: t.vehicle, ref: { pin: t.qp ? { t, i } : undefined, label: x.name, icon: t.qp ? '📍' : '🚗', at: x.at, c: x, vehicle: t.vehicle } }))
-  for (const a of acts.list) if (a.date === day && a.checkin && actVehicle(a) !== NO_CAR) dayStops.push({ at: a.at, vehicle: a.vehicle ?? '', ref: { label: `${a.text}${a.place ? ` · ${a.place}` : ''}`, icon: '📋', at: a.at, c: a.checkin, vehicle: a.vehicle ?? '' } })
+  for (const t of tl.list) if (t.date === day && t.dest) points(t).forEach((x, i) => dayStops.push({ at: x.at, vehicle: t.vehicle, ref: { pin: t.qp ? { t, i } : undefined, label: x.name, icon: t.qp ? '📍' : '🚗', at: x.at, c: x, vehicle: t.vehicle, edit: { k: 'trip', id: t.id, i } } }))
+  for (const a of acts.list) if (a.date === day && a.checkin && actVehicle(a) !== NO_CAR) dayStops.push({ at: a.at, vehicle: a.vehicle ?? '', ref: { label: `${a.text}${a.place ? ` · ${a.place}` : ''}`, icon: '📋', at: a.at, c: a.checkin, vehicle: a.vehicle ?? '', edit: { k: 'act', id: a.id } } })
   const visitAt = new Map<number, { names: string[]; ids: string[]; vehicle: string; c: Coord }>()
   for (const v of visits.list) if (v.date === day && v.checkin && v.vehicle !== NO_CAR) { const g = visitAt.get(v.checkin.at) ?? { names: [], ids: [], vehicle: v.vehicle ?? '', c: v.checkin }; g.ids.push(v.id); g.names.push(v.memberName.replace(/^place:/, '')); visitAt.set(v.checkin.at, g) }
-  for (const [at, g] of visitAt) dayStops.push({ at, vehicle: g.vehicle, ref: { label: g.names.join(', '), icon: '🏠', at, c: g.c, vehicle: g.vehicle, vids: g.ids } })
+  for (const [at, g] of visitAt) dayStops.push({ at, vehicle: g.vehicle, ref: { label: g.names.join(', '), icon: '🏠', at, c: g.c, vehicle: g.vehicle, edit: { k: 'visit', ids: g.ids } } })
   const rounds = numberRounds(dayStops, GAP_MS, roundBreaks(tl.list, day))
   const noCar = acts.list.filter((a) => a.date === day && a.checkin && actVehicle(a) === NO_CAR).sort((p, q) => p.at - q.at) // ไม่ใช้รถ: ไม่อยู่ในเส้นทาง ไม่มีเลขจุด
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
@@ -95,13 +96,7 @@ export default function QuickPin() {
       </div>
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }} role="radiogroup" aria-label="รถ">
-          {VEHICLES.map((c) => (
-            <button key={c.id} type="button" role="radio" aria-checked={vehicle === c.id} onClick={() => setVehicle(c.id)} style={{ ...LIGHT, background: '#fff', padding: 3, borderRadius: 10, border: `3px solid ${vehicle === c.id ? inkOf(c.color) : '#d6dbe8'}`, font: 'inherit', textAlign: 'center' }}>
-              <img src={c.img} alt={c.name} style={{ width: '100%', height: 44, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
-              <div style={{ fontSize: 10.5, fontWeight: 700 }}>{c.name.replace('รถ', '')}{vehicle === c.id ? ' ✓' : ''}</div>
-            </button>))}
-        </div></div>
+        <VehicleCards value={vehicle} onChange={setVehicle} /></div>
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
@@ -140,7 +135,7 @@ export default function QuickPin() {
               <b style={{ flex: 'none' }}>จุดที่ {no}</b>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.pin ? '' : `${x.icon} `}{x.label}</span>
               <a href={mapsLink(x.c)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(x.at)}</a>
-              {x.vids && admin && <button type="button" className="mini" aria-label={`แก้ ${x.label}`} onClick={() => setVEdit(x.vids!)}>✎</button>}
+              {x.edit && admin && <button type="button" className="mini" aria-label={`แก้ ${x.label}`} onClick={() => setPe({ edit: x.edit! })}>✎</button>}
               {x.pin && day === today && <button type="button" className="mini" aria-label={`ลบจุดที่ ${no}`} disabled={busy} onClick={() => void delPoint(x.pin!.t, x.pin!.i)}>✕</button>}
             </div>))}
         </div>))}
@@ -150,8 +145,9 @@ export default function QuickPin() {
           <b style={{ flex: 'none' }}>📋</b>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.text}</span>
           <a href={mapsLink(a.checkin!)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(a.at)}</a>
+          {admin && <button type="button" className="mini" aria-label={`แก้ ${a.text}`} onClick={() => setPe({ edit: { k: 'act', id: a.id } })}>✎</button>}
         </div>))}
-      {vEdit && admin && <VisitGroupEdit ids={vEdit} onClose={() => setVEdit(null)} />}
+      {pe && admin && <PointEditor edit={pe.edit} date={day} onClose={() => setPe(null)} />}
     </section>
   )
 }
