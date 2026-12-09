@@ -53,6 +53,15 @@ const financeLevel = (): WorkLevel | null => {
   return mine && !mine.deleted && !mine.paused && mine.status !== 'pending' ? workLevelOf(mine, FINANCE_WORK) : null
 }
 
+/** เห็น “เงินกิจกรรม” (แยกจากกองทุน) ได้เฉพาะแอดมิน + ผู้ดูแลการเงิน (ผู้บันทึกบัญชี / ผู้ดูแลหรือผู้ช่วยของงานเหรัญญิก) — ผู้ดูแลงานอื่นไม่เห็น เพื่อไม่ให้สับสน */
+export const canSeeActivityMoney = (role: AccessRole): boolean => {
+  if (role === 'pending' || role === 'paused') return false
+  if (role === 'admin' || role === 'bookkeeper') return true
+  if (MY_ROLES.includes('admin') || MY_ROLES.includes('bookkeeper')) return true
+  const fl = financeLevel()
+  return fl === 'owner' || fl === 'deputy' || fl === 'lead'
+}
+
 /** ลำดับความสูงของสิทธิ์ ใช้เลือกสิทธิ์หลักเมื่อมีหลายสิทธิ์ */
 const RANK: Role[] = ['admin', 'bookkeeper', 'auditor', 'worship', 'fundkeeper', 'viewer']
 export const rolesOf = (m: { role: Role; roles?: Role[] }): Role[] => {

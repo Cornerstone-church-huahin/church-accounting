@@ -10,7 +10,7 @@ import Record from './Record'
 import LoansPanel from '../components/LoansPanel'
 import AdvancePay from '../components/AdvancePay'
 import DebtBanner from '../components/DebtBanner'
-import { can } from '../lib/access'
+import { can, canSeeActivityMoney } from '../lib/access'
 import { useExpenses, useLoans } from '../lib/data'
 import { useFundPending } from '../lib/useFundPending'
 import { isFundType } from '../lib/funds'
@@ -42,6 +42,7 @@ export default function BalancePage() {
   const loans = useLoans()
   const expenses = useExpenses(year)
   const role = useRole()
+  const showAct = canSeeActivityMoney(role)
   const church = useSettings().settings.churchName.split(' ')[0]
   const totalPaper = useRef<HTMLDivElement | null>(null)
   const fundPaper = useRef<HTMLDivElement | null>(null)
@@ -120,18 +121,18 @@ export default function BalancePage() {
             <div style={{ margin: '0 0 10px' }}>
               <PdfTools compact mode="full" els={() => (fundPaper.current ? [fundPaper.current] : [])} file={`เงินกองทุน-${today}.pdf`} title="เงินกองทุน" label="รายงานเงินกองทุน" />
               <ScaledPage ref={fundPaper}>
-                <FundPaper church={church} asOf={today} since={opening?.date} total={fundSum} inAccount={fundSum - fsplit.wait - fsplit.unw} waiting={fsplit.wait} unwithdrawn={fsplit.unw} act={b.act} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, opening: f.opening, moneyIn: f.moneyIn, moneyOut: f.moneyOut, color: fc[f.id] }))} />
+                <FundPaper church={church} asOf={today} since={opening?.date} total={fundSum} inAccount={fundSum - fsplit.wait - fsplit.unw} waiting={fsplit.wait} unwithdrawn={fsplit.unw} act={showAct ? b.act : 0} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, opening: f.opening, moneyIn: f.moneyIn, moneyOut: f.moneyOut, color: fc[f.id] }))} />
               </ScaledPage>
             </div>
           )}
           <div className="cardhead cardhead--fund"><h2>💰 เงินกองทุน</h2><FundPendingPanel funds={fundAcc.rows} canWrite={can(role, 'statement')} /></div>
           <div className="fundsplit" role="status" aria-label="เงินกองทุนทั้งหมด แยกในบัญชี ถอนแล้ว และยังไม่ถอน">
-            <div className="fundsplit__i fundsplit__i--all"><span>{fsplit.act !== 0 ? "รวมกองทุน (ไม่รวมเงินกิจกรรม)" : "รวมทุกกองทุน"}</span><b className="num">{fmtBaht(b.fundTotal)}</b></div>
+            <div className="fundsplit__i fundsplit__i--all"><span>{showAct && fsplit.act !== 0 ? "รวมกองทุน (ไม่รวมเงินกิจกรรม)" : "รวมทุกกองทุน"}</span><b className="num">{fmtBaht(b.fundTotal)}</b></div>
             <div className="fundsplit__i fundsplit__i--acct"><span>ในบัญชีกองทุน</span><b className="num">{fmtBaht(b.fundTotal - fsplit.wait - fsplit.unw)}</b></div>
             <div className="fundsplit__i fundsplit__i--out"><span>ถอนแล้ว รอนำฝาก</span><b className="num">{fmtBaht(fsplit.wait)}</b></div>
             <div className="fundsplit__i fundsplit__i--no"><span>ยังไม่ถอน</span><b className="num">{fmtBaht(fsplit.unw)}</b></div>
           </div>
-          {fsplit.act !== 0 && <p className="fundact" role="status" aria-label="เงินกิจกรรม">🎪 เงินกิจกรรม (รับ-จ่ายผ่านระหว่างจัดงาน แยกไว้ ไม่นับเป็นกองทุน): <b className="num">{fmtBaht(fsplit.act)}</b> บาท · รวมเงินสดยังนับครบ</p>}
+          {showAct && fsplit.act !== 0 && <p className="fundact" role="status" aria-label="เงินกิจกรรม">🎪 เงินกิจกรรม (รับ-จ่ายผ่านระหว่างจัดงาน แยกไว้ ไม่นับเป็นกองทุน): <b className="num">{fmtBaht(fsplit.act)}</b> บาท · รวมเงินสดยังนับครบ</p>}
           <details className="fundchart"><summary>📊 กราฟเปรียบเทียบแต่ละกองทุน</summary><HBars rows={funds.map((f) => ({ label: f.name, value: Math.max(0, f.balance), color: fc[f.id] }))} tone="in" /></details>
           <ul className="fundbars" aria-label="ยอดแต่ละกองทุน">
             {funds.map((f) => (
@@ -152,7 +153,7 @@ export default function BalancePage() {
       {kind === 'total' && (
         <>
           <PdfTools compact mode="full" els={() => (totalPaper.current ? [totalPaper.current] : [])} file={`รวมเงินคริสตจักร-${today}.pdf`} title="รวมเงินคริสตจักร" label="รวมเงินคริสตจักร" />
-          <TotalPaper church={church} asOf={today} since={opening?.date} total={cashTotal} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={b.act} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
+          <TotalPaper church={church} asOf={today} since={opening?.date} total={cashTotal} own={b.own.balance} ownOpening={b.own.opening} ownColor={OWN_COLOR} funds={funds.map((f) => ({ id: f.id, name: f.name, balance: f.balance, color: fc[f.id], opening: f.opening }))} act={showAct ? b.act : 0} loans={loans.items} paperRef={(el) => { totalPaper.current = el }} />
         </>
       )}
       {kind === 'total' && (
@@ -167,7 +168,7 @@ export default function BalancePage() {
             </tbody>
             <tfoot><tr><td>รวมเงินสดที่มีอยู่ (ไม่รวมเงินกิจกรรม)</td><td className="num">{m(cashTotal)}</td></tr></tfoot>
           </table>
-          {b.act !== 0 && <p className="healthact" role="status" aria-label="เงินกิจกรรม"><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดข้างบน)</small></span><b>{fmtBaht(b.act)} บาท</b></p>}
+          {showAct && b.act !== 0 && <p className="healthact" role="status" aria-label="เงินกิจกรรม"><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดข้างบน)</small></span><b>{fmtBaht(b.act)} บาท</b></p>}
           <div className="stat-title">สัดส่วนเงินทั้งหมด (บาท · %)</div>
           <Donut rows={[{ label: 'เงินหมุนเวียน', value: Math.max(0, b.own.balance), color: OWN_COLOR }, ...funds.map((f) => ({ label: f.name, value: Math.max(0, f.balance), color: fc[f.id] }))].filter((r) => r.value > 0).sort((x, y) => y.value - x.value)} tone="in" />
           <p className="muted small">ยอดเหล่านี้คำนวณจากยอดตั้งต้น + รายการที่บันทึกในแอป ควรเทียบกับยอดในสมุดบัญชีธนาคารและเงินสดจริงที่ขั้น 3 ปรับ</p>

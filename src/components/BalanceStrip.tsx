@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { can } from '../lib/access'
+import { can, canSeeActivityMoney } from '../lib/access'
 import { useLoans } from '../lib/data'
 import { summarizeLoans } from '../lib/loans'
 import { useRole } from '../lib/members'
@@ -22,7 +22,7 @@ export default function BalanceStrip({ compact }: { compact?: boolean }) {
     <p className="moneystrip__cap" style={compact ? undefined : { margin: '0.2rem 0 0.35rem' }}>
       <span>💰 เงินคริสตจักร ณ วันนี้</span>
     </p>
-    <Link to={actTo} className="healthact healthact--strip no-print" aria-label={`เงินกิจกรรม ${fmtBaht(act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{fmtBaht(act)} บาท</b></Link>
+    {canSeeActivityMoney(role) && <Link to={actTo} className="healthact healthact--strip no-print" aria-label={`เงินกิจกรรม ${fmtBaht(act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{fmtBaht(act)} บาท</b></Link>}
     <nav className={`balance-tiles no-print${compact ? ' balance-tiles--strip' : ''}`} aria-label="เงินคริสตจักร: หมุนเวียน กองทุน รวม">
       <Link to="/balance/own" className="btile btile--own"><small>🏠 หมุนเวียน</small><b>{fmtBaht(b.own.balance, { dec: false })}</b></Link>
       <Link to="/balance/fund" className="btile btile--fund"><small>💰 กองทุน</small><b>{fmtBaht(b.fundTotal, { dec: false })}</b></Link>

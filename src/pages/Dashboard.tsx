@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { useRole } from '../lib/members'
+import { canSeeActivityMoney } from '../lib/access'
 import { useBalances } from '../lib/useBalances'
 import { computeLedger, rangeOf } from '../lib/weekLedger'
 import { computeSeries } from '../lib/seriesLedger'
@@ -12,6 +14,7 @@ const m = (x: number) => fmtBaht(x, { dec: false })
  * ใช้ตัวคำนวณเดียวกับหน้า “สรุป” และ “เงินคริสตจักร” จึงตัวเลขตรงกัน (อ่านอย่างเดียว)
  */
 export default function Dashboard({ year, onBack }: { year: number; onBack?: () => void }) {
+  const showAct = canSeeActivityMoney(useRole())
   const { balances: b, input } = useBalances(year)
   const today = todayISO()
   const rows = useMemo(() => {
@@ -37,7 +40,7 @@ export default function Dashboard({ year, onBack }: { year: number; onBack?: () 
         <div><span>💰 กองทุน</span><b>{m(b.total - b.own.balance)}</b></div>
         <div><span>รวมเงินสด</span><b>{m(b.total)}</b></div>
       </section>
-      <p className="healthact" role="status" aria-label={`เงินกิจกรรม ${m(b.act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{m(b.act)} บาท</b></p>
+      {showAct && <p className="healthact" role="status" aria-label={`เงินกิจกรรม ${m(b.act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{m(b.act)} บาท</b></p>}
       <section className="card" aria-label="รายรับ-รายจ่าย">
         <table className="tbl" style={{ width: '100%' }}>
           <thead><tr><th style={{ textAlign: 'left' }}>ช่วง</th><th className="num" style={{ color: '#1b8a4b' }}>รับ</th><th className="num" style={{ color: '#b3261e' }}>จ่าย</th><th className="num">สุทธิ</th></tr></thead>

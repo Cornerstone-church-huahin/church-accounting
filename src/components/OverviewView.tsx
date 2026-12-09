@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import NoticePaper from './NoticePaper'
-import { can, canSeeBalances } from '../lib/access'
+import { can, canSeeActivityMoney, canSeeBalances } from '../lib/access'
 import { useRole } from '../lib/members'
 import { useLoans, useSettings } from '../lib/data'
 import { fmtBaht, fmtDate, sheetSunday, sundaysOf, todayISO, weekRange, weekTitle } from '../lib/money'
@@ -51,7 +51,7 @@ export default function OverviewView({ year }: { year: number }) {
             <div className="row"><button type="button" className="btn btn--gold" onClick={() => { save({ leaderNote: editNote.trim() ? { text: editNote.trim(), at: Date.now() } : undefined }); setEditNote(null) }}>บันทึก</button><button type="button" className="btn btn--ghost" onClick={() => setEditNote(null)}>ยกเลิก</button></div></section>)}
       {showTiles && <section aria-label="โซน 1 เงินคริสตจักร ณ วันนี้">
         <p className="home-label moneystrip__cap"><span>💰 เงินคริสตจักร ณ วันนี้</span></p>
-        <div className="healthact healthact--strip" role="status" aria-label={`เงินกิจกรรม ${fmtBaht(b.act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{fmtBaht(b.act)} บาท</b></div>
+        {canSeeActivityMoney(role) && <div className="healthact healthact--strip" role="status" aria-label={`เงินกิจกรรม ${fmtBaht(b.act)} บาท`}><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดรวม)</small></span><b>{fmtBaht(b.act)} บาท</b></div>}
         <div className="balance-tiles" role="group" aria-label="เงินคริสตจักร: ดูอย่างเดียว">
           {tiles.map(([k, l, v, a]) => <div key={k} className={`btile btile--${k}`} aria-label={`${a} ${v}`}><small>{l}</small><b>{v}</b></div>)}
         </div>
