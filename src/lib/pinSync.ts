@@ -26,18 +26,34 @@ export function planPinSync(a: { trips: TripLog[]; acts: ActivityLog[]; plans: V
   const putActs = [...want.values()].filter((w) => { const h = have.get(w.id); return !h || (h.qp && !same(h, w)) }) // รายการที่ผู้ใช้ติ๊กเองในตาราง (ไม่มี qp) ไม่แตะ
   const removeIds = a.acts.filter((x) => !x.deleted && x.qp && x.date >= a.since && !want.has(x.id)).map((x) => x.id)
   const planPuts: VisitPlan[] = []
-  for (const date of new Set([...want.values()].map((w) => w.date))) {
+  const live = new Set(a.acts.filter((x) => !x.deleted && !x.qp).map((x) => x.id)) // ผู้ใช้ติ๊กเอง = เป็นของแผนจริงแล้ว ไม่ลบบรรทัด
+  const dates = new Set([...want.values()].map((w) => w.date))
+  for (const p of a.plans) if (!p.deleted && p.date >= a.since && p.pinLines?.length) dates.add(p.date)
+  for (const date of dates) {
     const cur = a.plans.find((p) => p.id === `plan-${date}` && !p.deleted)
     const notes: Partial<Record<Slot, string>> = { ...(cur?.slotNotes ?? {}) }
+    const tracked = new Set(cur?.pinLines ?? [])
     let changed = false
+    // 1) จุดที่ปักแล้ว → เติมบรรทัดในแผน (จำไว้ว่าบรรทัดไหนระบบเติม ไม่ใช่ผู้ใช้วางแผน)
     for (const w of want.values()) {
       if (w.date !== date) continue
       const s = w.slot as Slot
       if (activityLines(notes[s]).includes(w.text)) continue
       notes[s] = notes[s]?.trim() ? `${notes[s]!.trimEnd()}\n${w.text}` : w.text
+      tracked.add(`${s}|${w.text}`)
       changed = true
     }
-    if (changed) planPuts.push({ ...(cur ?? { id: `plan-${date}`, date, items: [], groups: 1, names: {}, v: 2 }), slotNotes: notes, updated: 0 } as VisitPlan)
+    // 2) จุดที่ลบแล้ว → เอาบรรทัดที่ระบบเติมไว้ออกจากแผน (ไม่เหลือในตารางโดยไม่มีเช็คอิน)
+    for (const key of [...tracked]) {
+      const [s, ...rest] = key.split('|'), text = rest.join('|'), id = activityId(date, s, text)
+      if (want.has(id)) continue
+      if (!live.has(id)) {
+        const ls = activityLines(notes[s as Slot])
+        if (ls.includes(text)) { const n = ls.filter((x) => x !== text).join('\n'); if (n) notes[s as Slot] = n; else delete notes[s as Slot] }
+      }
+      tracked.delete(key); changed = true
+    }
+    if (changed) planPuts.push({ ...(cur ?? { id: `plan-${date}`, date, items: [], groups: 1, names: {}, v: 2 }), slotNotes: notes, pinLines: [...tracked], updated: 0 } as VisitPlan)
   }
   return { putActs, removeIds, planPuts }
 }
