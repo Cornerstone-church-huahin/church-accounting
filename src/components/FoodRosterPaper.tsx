@@ -2,7 +2,7 @@ import { forwardRef } from 'react'
 import FoodIcon, { type FoodKind } from './FoodIcons'
 import { PaperHead } from './PaperSheets'
 import ScaledPage from './ScaledPage'
-import { be, monthName } from '../lib/money'
+import { be, fmtBaht, monthName } from '../lib/money'
 import { sundaysOfMonth, shortThaiDate, type YM } from '../lib/foodRoster'
 import type { FoodPay, FoodSlot } from '../lib/types'
 
@@ -28,6 +28,7 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
           {months.map((x) => {
             const sun = sundaysOfMonth(x.y, x.m)
+            const sum = (ds: string[]) => ds.reduce((t, d) => t + (slots.get(d)?.amount ?? 0), 0)
             return (
               <section key={`${x.y}-${x.m}`} aria-label={`เดือน${monthName(x.m)} ${be(x.y)}`} style={{ border: '2.5px solid #1a2b4c', borderRadius: 14, padding: '5px 9px 7px', background: '#eef5fb' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, margin: '0 0 4px' }}>
@@ -36,20 +37,22 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                   <FoodIcon kind={ICONS[months.indexOf(x) % 3][1]} size={44} />
                 </div>
                 <table className="sheetpaper sheetpaper--foodrow sheetpaper--food3" aria-label={`ตารางถวายอาหาร เดือน${monthName(x.m)} ${be(x.y)}`} style={{ background: '#fff' }}>
-                  <colgroup><col style={{ width: '17%' }} /><col style={{ width: '41%' }} /><col style={{ width: '42%' }} /></colgroup>
-                  <thead><tr><th>วันที่<br /><small>Date</small></th><th>ชื่อผู้ถวาย<br /><small>Donor</small></th><th>เนื่องในโอกาส<br /><small>Occasion</small></th></tr></thead>
+                  <colgroup><col style={{ width: '15%' }} /><col style={{ width: '31%' }} /><col style={{ width: '31%' }} /><col style={{ width: '23%' }} /></colgroup>
+                  <thead><tr><th>วันที่<br /><small>Date</small></th><th>ชื่อผู้ถวาย<br /><small>Donor</small></th><th>เนื่องในโอกาส<br /><small>Occasion</small></th><th>จำนวนเงิน<br /><small>Amount (฿)</small></th></tr></thead>
                   <tbody>
                     {Array.from({ length: ROWS }, (_, i) => {
                       const d = sun[i], s = d && !blank ? slots.get(d) : undefined
                       return (
                         <tr key={i} style={s?.donor ? { background: '#fff3c4' } : undefined} className={onRowClick && d ? 'sheetrow' : undefined} onClick={onRowClick && d ? (e) => { e.stopPropagation(); onRowClick(d) } : undefined}>
-                          <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 19, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
+                          <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 17, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#8a3b00', fontWeight: 800 } : undefined}>{s?.occasion ?? ''}</td>
+                          <td style={{ textAlign: 'right', ...(s?.donor ? { background: '#fff3c4', color: '#0b6b2e', fontWeight: 800 } : {}) }}>{s?.amount ? fmtBaht(s.amount, { dec: s.amount % 100 !== 0 }) : ''}</td>
                         </tr>
                       )
                     })}
                   </tbody>
+                  <tfoot><tr style={{ background: '#e4edf7' }}><td colSpan={3} style={{ textAlign: 'right', fontWeight: 800 }}>รวม / Total</td><td style={{ textAlign: 'right', fontWeight: 800, color: '#0b6b2e' }}>{!blank && sum(sun) ? fmtBaht(sum(sun), { dec: sum(sun) % 100 !== 0 }) : ''}</td></tr></tfoot>
                 </table>
               </section>
             )

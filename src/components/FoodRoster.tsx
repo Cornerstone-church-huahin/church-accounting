@@ -7,7 +7,7 @@ import { useFoodPay, useFoodSlots, useSettings } from '../lib/data'
 import { foodFile } from '../lib/blankFood'
 import { monthPages, shortThaiDate, type YM, MONTHS_PER_SHEET } from '../lib/foodRoster'
 import { useRole } from '../lib/members'
-import { todayISO } from '../lib/money'
+import { parseBaht, todayISO } from '../lib/money'
 
 const OCCASIONS = ['วันเกิด', 'ครบรอบแต่งงาน', 'ขอบพระคุณพระเจ้า', 'ขอพระพรให้ครอบครัว', 'ระลึกถึงผู้ล่วงลับ', 'คริสต์มาส', 'อีสเตอร์']
 
@@ -30,16 +30,19 @@ export default function FoodRoster() {
   const [edit, setEdit] = useState<string | null>(null)
   const [donor, setDonor] = useState('')
   const [occasion, setOccasion] = useState('')
+  const [amount, setAmount] = useState('')
   const [msg, setMsg] = useState('')
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const pages = monthPages(start, count)
 
-  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setEdit(date) }
+  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setEdit(date) }
   const save = () => {
     if (!edit) return
     const id = `food-${edit}`
-    if (!donor.trim() && !occasion.trim()) slots.put([{ id, updated: 0, date: edit, donor: '', occasion: '', deleted: true }])
-    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim() }])
+    const amt = amount.trim() ? parseBaht(amount) : 0
+    if (Number.isNaN(amt) || amt < 0) { setMsg('จำนวนเงินไม่ถูกต้อง — พิมพ์เป็นตัวเลข เช่น 1500'); return }
+    if (!donor.trim() && !occasion.trim() && !amt) slots.put([{ id, updated: 0, date: edit, donor: '', occasion: '', deleted: true }])
+    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}) }])
     setEdit(null); setMsg('บันทึกแล้ว')
   }
   const els = () => refs.current.filter((e): e is HTMLDivElement => !!e)
@@ -69,6 +72,7 @@ export default function FoodRoster() {
           <div className="field"><label htmlFor="fr-donor">ชื่อผู้ถวาย</label><input id="fr-donor" className="input" maxLength={40} value={donor} onChange={(e) => setDonor(e.target.value)} placeholder="เช่น ครอบครัวสมชาย" autoFocus /><span className="small muted">{donor.length}/40</span></div>
           <div className="field"><label htmlFor="fr-occ">เนื่องในโอกาส</label><input id="fr-occ" className="input" maxLength={30} list="fr-occs" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="พิมพ์เอง หรือเลือกจากรายการ" /><span className="small muted">{occasion.length}/30</span>
             <datalist id="fr-occs">{OCCASIONS.map((o) => <option key={o} value={o} />)}</datalist></div>
+          <div className="field"><label htmlFor="fr-amt">จำนวนเงิน (บาท)</label><input id="fr-amt" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="เช่น 1,500 (ไม่ใส่ก็ได้)" /></div>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn btn--gold" onClick={save}>บันทึก</button>
             {slots.byDate.get(edit) && <button type="button" className="btn btn--ghost" onClick={() => { slots.put([{ id: `food-${edit}`, updated: 0, date: edit, donor: '', occasion: '', deleted: true }]); setEdit(null); setMsg('ล้างชื่อแล้ว') }}>ล้างวันนี้</button>}
