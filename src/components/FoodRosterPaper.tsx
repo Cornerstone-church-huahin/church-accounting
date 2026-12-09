@@ -67,6 +67,7 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
               <div style={{ fontSize: 17, fontWeight: 800 }}>ถวายด้วยการโอนเงิน{pay.note.trim() ? ` · ${pay.note.trim()}` : ''} <span style={{ fontWeight: 700 }}>/ Give by bank transfer</span></div>
               <div style={{ fontSize: 17, fontWeight: 700 }}>{[pay.bank.trim(), pay.accName.trim() && `ชื่อบัญชี ${pay.accName.trim()}`].filter(Boolean).join(' · ')}</div>
               <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: 1.5, color: '#1a2b4c' }}>เลขที่บัญชี / Account No. {pay.accNo.trim()}</div>
+              <div style={{ fontSize: 14, fontWeight: 800, color: '#c4332a', marginTop: 2 }}>📩 เมื่อโอนแล้ว กรุณาส่งสลิปยืนยัน เพื่อลงอัปเดตข้อมูล <span style={{ fontWeight: 700 }}>/ Please send the slip.</span></div>
             </div>
           </aside>
         )}
