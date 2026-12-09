@@ -7,7 +7,20 @@ import { useFoodPay, useFoodSlots, useSettings } from '../lib/data'
 import { foodFile } from '../lib/blankFood'
 import { monthPages, shortThaiDate, type YM, MONTHS_PER_SHEET } from '../lib/foodRoster'
 import { useRole } from '../lib/members'
+import StoredImage from './StoredImage'
+import { compressImage } from '../lib/image'
+import { cacheImage } from '../lib/imageCache'
+import { getSync, putBinary } from '../lib/sync'
 import { parseBaht, todayISO } from '../lib/money'
+
+async function uploadSlip(file: File): Promise<string> {
+  const { data, ext } = await compressImage(file, 1200, 0.8)
+  const path = `attachments/food/food-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${ext}`
+  const cfg = getSync()
+  if (cfg) await putBinary(cfg, path, data, 'สลิปถวายอาหาร')
+  await cacheImage(path, data)
+  return path
+}
 
 const OCCASIONS = ['วันเกิด', 'ครบรอบแต่งงาน', 'ขอบพระคุณพระเจ้า', 'ขอพระพรให้ครอบครัว', 'ระลึกถึงผู้ล่วงลับ', 'คริสต์มาส', 'อีสเตอร์']
 
@@ -31,18 +44,22 @@ export default function FoodRoster() {
   const [donor, setDonor] = useState('')
   const [occasion, setOccasion] = useState('')
   const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
+  const [slip, setSlip] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<string | null>(null)
   const [msg, setMsg] = useState('')
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const pages = monthPages(start, count)
 
-  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setEdit(date) }
+  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setSlip(s?.slip ?? ''); setEdit(date) }
   const save = () => {
     if (!edit) return
     const id = `food-${edit}`
     const amt = amount.trim() ? parseBaht(amount) : 0
     if (Number.isNaN(amt) || amt < 0) { setMsg('จำนวนเงินไม่ถูกต้อง — พิมพ์เป็นตัวเลข เช่น 1500'); return }
-    if (!donor.trim() && !occasion.trim() && !amt) slots.put([{ id, updated: 0, date: edit, donor: '', occasion: '', deleted: true }])
-    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}) }])
+    if (!donor.trim() && !occasion.trim() && !amt && !note.trim() && !slip) slots.put([{ id, updated: 0, date: edit, donor: '', occasion: '', deleted: true }])
+    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(slip ? { slip } : {}) }])
     setEdit(null); setMsg('บันทึกแล้ว')
   }
   const els = () => refs.current.filter((e): e is HTMLDivElement => !!e)
@@ -50,19 +67,29 @@ export default function FoodRoster() {
 
   return (
     <div aria-label="ตารางถวายอาหาร">
-      {pages.map((mp, i) => <FoodRosterPaper key={`${start.y}-${start.m}-${i}`} ref={(el) => { refs.current[i] = el }} church={church} months={mp} slots={slots.byDate} onRowClick={canEdit ? open : undefined} pay={foodPay.pay} pageNo={pages.length > 1 ? `แผ่นที่ ${i + 1}/${pages.length}` : undefined} />)}
+      {pages.map((mp, i) => <FoodRosterPaper key={`${start.y}-${start.m}-${i}`} ref={(el) => { refs.current[i] = el }} church={church} months={mp} slots={slots.byDate} onRowClick={canEdit ? open : undefined} onInfo={canEdit ? setView : undefined} pay={foodPay.pay} pageNo={pages.length > 1 ? `แผ่นที่ ${i + 1}/${pages.length}` : undefined} />)}
       {edit && (
         <Sheet title={`ผู้ถวายอาหาร · ${shortThaiDate(edit)}`} onClose={() => setEdit(null)}>
           <div className="field"><label htmlFor="fr-donor">ชื่อผู้ถวาย</label><input id="fr-donor" className="input" maxLength={40} value={donor} onChange={(e) => setDonor(e.target.value)} placeholder="เช่น ครอบครัวสมชาย" autoFocus /><span className="small muted">{donor.length}/40</span></div>
           <div className="field"><label htmlFor="fr-occ">เนื่องในโอกาส</label><input id="fr-occ" className="input" maxLength={30} list="fr-occs" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="พิมพ์เอง หรือเลือกจากรายการ" /><span className="small muted">{occasion.length}/30</span>
             <datalist id="fr-occs">{OCCASIONS.map((o) => <option key={o} value={o} />)}</datalist></div>
           <div className="field"><label htmlFor="fr-amt">จำนวนเงิน (บาท)</label><input id="fr-amt" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="เช่น 1,500 (ไม่ใส่ก็ได้)" /></div>
+          <div className="field"><label htmlFor="fr-note">หมายเหตุเพิ่มเติม (ไม่บังคับ)</label><textarea id="fr-note" className="input" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนแล้ว / ขอเมนูไม่เผ็ด" /></div>
+          <div className="field"><label htmlFor="fr-slip">สลิปการโอน (ไม่บังคับ){slip ? ' — มีแล้ว เลือกใหม่เพื่อแทนที่' : ''}</label>
+            <input id="fr-slip" className="input" type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); uploadSlip(f).then((p) => { setSlip(p); setMsg('แนบสลิปแล้ว') }).catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false)) }} />
+            {busy && <span className="small muted">กำลังอัปโหลด…</span>}
+            {slip && !busy && <><StoredImage path={slip} alt="สลิปถวายอาหาร" /><button type="button" className="mini" onClick={() => setSlip('')}>เอาสลิปออก</button></>}</div>
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn btn--gold" onClick={save}>บันทึก</button>
+            <button type="button" className="btn btn--gold" disabled={busy} onClick={save}>บันทึก</button>
             {slots.byDate.get(edit) && <button type="button" className="btn btn--ghost" onClick={() => { slots.put([{ id: `food-${edit}`, updated: 0, date: edit, donor: '', occasion: '', deleted: true }]); setEdit(null); setMsg('ล้างชื่อแล้ว') }}>ล้างวันนี้</button>}
           </div>
         </Sheet>
       )}
+      {view && (() => { const s = slots.byDate.get(view); return (
+        <Sheet title={`${s?.donor || 'ผู้ถวาย'} · ${shortThaiDate(view)}`} onClose={() => setView(null)}>
+          {s?.note ? <p style={{ whiteSpace: 'pre-wrap' }}><b>📝 หมายเหตุ:</b> {s.note}</p> : <p className="muted small">ไม่มีหมายเหตุ</p>}
+          {s?.slip ? <StoredImage path={s.slip} alt="สลิปถวายอาหาร" /> : <p className="muted small">ไม่มีสลิปแนบ</p>}
+        </Sheet>) })()}
       {payOpen && (
         <Sheet title="⚙️ ตั้งค่าบัญชีรับถวาย" onClose={() => setPayOpen(false)}>
         <p className="small muted" style={{ margin: 0 }}>แสดงเป็นกรอบเลขที่บัญชีท้ายตาราง (ทั้งใบเปล่าและใบที่มีชื่อ)</p>
