@@ -5,38 +5,16 @@ import { useLiveActs, useSettings, useTripLogs, useVisitPlans, useVisits } from 
 import { numberRounds } from '../lib/dayStops'
 import { SLOTS } from '../lib/visitPlan'
 import { getMe } from '../lib/access'
-import { fetchRoad } from '../lib/road'
-import { distanceM, mapsLink, type Coord } from '../lib/geo'
+import { GAP_MS, lastAtOf, placePoint, rebuildTrip, roundBreaks, tripPoints, type Pt } from '../lib/pinOps'
+import { mapsLink, type Coord } from '../lib/geo'
 import { addDays, fmtDate, todayISO } from '../lib/money'
 import { NO_CAR, VEHICLES, actVehicle, inkOf, vehicleOf } from '../lib/vehicles'
 import type { TripLog } from '../lib/types'
 
 const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
-export type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
-/** จุดทั้งหมดของรอบ (จุด 1 = dest ตามด้วย stops) */
-export const tripPoints = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
-/** ปักซ้ำที่เดิม: ระยะที่ถือว่า “จุดเดิม” (เมตร) · ใครปักก็ตาม รอบเดียวกันใช้จุดเดิมได้ครั้งเดียว */
-export const SAME_SPOT_M = 50
-export const nearPoint = (pts: Pt[], c: Coord): Pt | undefined => pts.find((p) => distanceM({ lat: p.lat, lng: p.lng }, c) <= SAME_SPOT_M)
-/** สร้างรอบใหม่จากรายการจุด: จุดแรก = dest · ที่เหลือ = stops · คำนวณระยะ (คริสตจักร → จุด … → กลับ) ใหม่ */
-export async function rebuildTrip(t: TripLog, pts: Pt[], church: Coord | null): Promise<TripLog> {
-  const km = Math.round((await roundKm(church, pts.map((p) => ({ lat: p.lat, lng: p.lng })))) * 10) / 10 + (t.extraKm ?? 0)
-  const [first, ...rest] = pts
-  return { ...t, ...(first ? { dest: { lat: first.lat, lng: first.lng }, destAt: first.at, place: first.name, title: t.title } : {}), stops: rest, km: Math.round(km * 10) / 10, updated: 0 }
-}
 /** ไอคอนประเภทการไป — แตะแล้วปักหมุดทันที (ไม่ใช่ทุกครั้งที่ออกไปคือการเยี่ยม) */
 const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เยี่ยม'], ['🎈', 'กิจกรรม', 'กิจกรรม'], ['✝️', 'พันธกิจ', 'พันธกิจ'], ['🤝', 'ประชุม', 'ประชุม'], ['🛒', 'ธุระ/รับของ', 'ธุระ'], ['🚗', 'อื่น ๆ', 'อื่น ๆ']]
-const GAP_MS = 3 * 3600_000 // เงียบเกิน 3 ชม. = จบรอบอัตโนมัติ (เท่ากับที่รายงานเส้นทางแยกรอบ)
-
-/** ระยะรอบ (กม.) คริสตจักร → จุด 1 → จุด 2 … → กลับ ตามถนนจริง (เส้นตรงถ้าคำนวณไม่ได้) */
-export async function roundKm(church: Coord | null, pts: Coord[]): Promise<number> {
-  const c = church ? [church, ...pts, church] : pts
-  let m = 0
-  for (let i = 1; i < c.length; i++) { const r = await fetchRoad(c[i - 1], c[i]); m += r ? r.m : distanceM(c[i - 1], c[i]) }
-  return m / 1000
-}
-
 /**
  * ปักหมุดด่วน (เฉพาะแอดมิน): เลือกรถ → ถึงจุดไหนกดปักหมุดทันที · ปักได้หลายจุดในรอบเดียว
  * กลับแล้วกด “จบรอบ” · ระยะ (คริสตจักร → จุด 1 → 2 … → กลับ) และค่าน้ำมันคำนวณจากข้อมูลชุดเดียวกับรายงานค่าน้ำมัน
@@ -57,8 +35,7 @@ export default function QuickPin() {
   const [msg, setMsg] = useState('')
   const today = todayISO()
   const mine = tl.list.filter((x) => x.qp && x.date === today && x.vehicle === vehicle)
-  const lastAt = (t: TripLog) => Math.max(t.destAt ?? t.at, ...(t.stops ?? []).map((q) => q.at))
-  const stale = (t: TripLog) => Date.now() - lastAt(t) > GAP_MS // ไม่ปักเพิ่มเกิน 3 ชม. = จบรอบเอง
+    const stale = (t: TripLog) => Date.now() - lastAtOf(t) > GAP_MS // ไม่ปักเพิ่มเกิน 3 ชม. = จบรอบเอง
   const open = [...mine].reverse().find((x) => !x.closed && !stale(x))
   const plan = useVisitPlans('').of(today)
   const slotRank = (x: { slot?: string }) => SLOTS.findIndex((q) => q.k === x.slot)
@@ -68,7 +45,8 @@ export default function QuickPin() {
   const pinned = new Set(mine.flatMap((t) => points(t).map((x) => x.name)))
 
   const save = async (t: TripLog, pts: Pt[]) => tl.put([await rebuildTrip(t, pts, church)])
-  const pin = (given?: string) => {
+  /** mode: continue = ปักต่อเนื่อง (จุดถัดไปของรอบ) · new = เริ่มรอบใหม่ — ทั้งสองใช้ฟังก์ชันกลาง placePoint เดียวกับหน้าเส้นทางรถ */
+  const pin = (mode: 'continue' | 'new' = 'continue', given?: string) => {
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (!navigator.geolocation) return setMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
     setBusy(true); setMsg('')
@@ -77,18 +55,10 @@ export default function QuickPin() {
       const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
       const label = (given ?? name).trim()
       try {
-        if (!open) {
-          const t: TripLog = { id: `trip-qp-${at.toString(36)}-${Math.random().toString(36).slice(2, 5)}`, date: today, vehicle, title: label || 'ปักหมุดด่วน', km: 0, roundTrip: true, qp: true, ...(riders.length ? { riders } : {}), by: me?.name ?? '', at, updated: 0 }
-          const ok = await save(t, [{ ...c, name: label || 'จุดที่ 1', at, ...(me?.name ? { by: me.name } : {}) }])
-          setMsg(ok ? '✓ ปักหมุดจุดที่ 1 แล้ว' : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-        } else {
-          const pts = points(open)
-          const dup = nearPoint(pts, c)
-          if (dup) { setMsg(`📍 จุดนี้ปักไว้แล้ว (“${dup.name}”${dup.by ? ` โดย ${dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`); return }
-          const ok = await save(open, [...pts, { ...c, name: label || pts[0]?.name || `จุดที่ ${pts.length + 1}`, at, ...(me?.name ? { by: me.name } : {}) }])
-          setMsg(ok ? `✓ ปักหมุดจุดที่ ${pts.length + 1} แล้ว` : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-        }
-        setName('')
+        const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}) }, riders, by: me?.name ?? '', church })
+        if (r.status === 'dup') setMsg(mode === 'new' ? '📍 เพิ่งเริ่มรอบใหม่ที่จุดนี้แล้ว — ไม่สร้างซ้ำ' : `📍 จุดนี้ปักไว้แล้ว (“${r.dup.name}”${r.dup.by ? ` โดย ${r.dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`)
+        else if (!tl.put(r.puts)) setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName('') }
       } finally { setBusy(false) }
     }, () => { setBusy(false); setMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วกดอีกครั้ง') }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
@@ -111,7 +81,7 @@ export default function QuickPin() {
   const visitAt = new Map<number, { names: string[]; vehicle: string; c: Coord }>()
   for (const v of visits.list) if (v.date === day && v.checkin && v.vehicle !== NO_CAR) { const g = visitAt.get(v.checkin.at) ?? { names: [], vehicle: v.vehicle ?? '', c: v.checkin }; g.names.push(v.memberName.replace(/^place:/, '')); visitAt.set(v.checkin.at, g) }
   for (const [at, g] of visitAt) dayStops.push({ at, vehicle: g.vehicle, ref: { label: g.names.join(', '), icon: '🏠', at, c: g.c, vehicle: g.vehicle } })
-  const rounds = numberRounds(dayStops, GAP_MS)
+  const rounds = numberRounds(dayStops, GAP_MS, roundBreaks(tl.list, day))
   const noCar = acts.list.filter((a) => a.date === day && a.checkin && actVehicle(a) === NO_CAR).sort((p, q) => p.at - q.at) // ไม่ใช้รถ: ไม่อยู่ในเส้นทาง ไม่มีเลขจุด
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
   return (
@@ -131,7 +101,7 @@ export default function QuickPin() {
       {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
-          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin(name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
+          <button key={label} type="button" className="btn" title={label} aria-label={`ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => pin('continue', name.trim() ? `${label} · ${name.trim()}` : label)} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
             <span aria-hidden="true" style={{ fontSize: 20 }}>{ico}</span>
             <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{short}</span>
           </button>))}
@@ -139,15 +109,18 @@ export default function QuickPin() {
       {(planNames.length > 0 || planPlaces.length > 0) && (
         <div className="field"><label>📅 นัดของวันนี้ — แตะชื่อเพื่อปักหมุดทันที</label>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {planNames.map((n) => <button key={`n-${n}`} type="button" className="btn" disabled={busy || !vehicle} style={{ opacity: pinned.has(n) ? 0.55 : 1 }} onClick={() => pin(n)}>{pinned.has(n) ? '✓ ' : '📍 '}{n}</button>)}
-            {planPlaces.map((n) => <button key={`p-${n}`} type="button" className="btn" disabled={busy || !vehicle} style={{ opacity: pinned.has(n) ? 0.55 : 1 }} onClick={() => pin(n)}>{pinned.has(n) ? '✓ ' : '📌 '}{n}</button>)}
+            {planNames.map((n) => <button key={`n-${n}`} type="button" className="btn" disabled={busy || !vehicle} style={{ opacity: pinned.has(n) ? 0.55 : 1 }} onClick={() => pin('continue', n)}>{pinned.has(n) ? '✓ ' : '📍 '}{n}</button>)}
+            {planPlaces.map((n) => <button key={`p-${n}`} type="button" className="btn" disabled={busy || !vehicle} style={{ opacity: pinned.has(n) ? 0.55 : 1 }} onClick={() => pin('continue', n)}>{pinned.has(n) ? '✓ ' : '📌 '}{n}</button>)}
           </div>
           {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะชื่อได้เลย</span>}
         </div>)}
       <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
-      <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin()} style={{ fontSize: '1.15rem', padding: '14px 0' }}>{busy ? 'กำลังหาตำแหน่ง/คำนวณ…' : open ? `📍 ปักหมุดจุดที่ ${points(open).length + 1}` : '📍 ปักหมุดจุดที่ 1 (เริ่มรอบ)'}</button>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin('continue')} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => pin('new')} style={{ flex: 1, fontSize: '1.05rem', padding: '14px 4px' }}>🚩 เริ่มรอบใหม่</button>
+      </div>
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
       <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
         <button type="button" className="mini" aria-label="วันก่อนหน้า" onClick={() => setDay(addDays(day, -1))}>‹</button>

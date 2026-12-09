@@ -25,7 +25,7 @@ export const GAP_MS = 3 * 3600 * 1000
 export interface RawTrip { date: string; vehicle: string; pts: Coord[] }
 
 /** รอบเดินทาง = (วัน, รถ): จุดเช็คอินของการเยี่ยม + กิจกรรมที่ทำแล้วและเช็คอิน เรียงเวลา แยกรอบเมื่อห่าง > 3 ชม. */
-export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[], acts: Pick<ActivityLog, 'date' | 'vehicle' | 'checkin' | 'at'>[], from: string, to: string, /** รอบปักหมุดด่วน: ทุกจุดของรอบรวมเข้าเส้นทางของ (วัน, รถ) เดียวกัน */ tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'qp' | 'deleted' | 'dest' | 'destAt' | 'at' | 'stops'>[] = []): RawTrip[] {
+export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[], acts: Pick<ActivityLog, 'date' | 'vehicle' | 'checkin' | 'at'>[], from: string, to: string, /** รอบปักหมุดด่วน: ทุกจุดของรอบรวมเข้าเส้นทางของ (วัน, รถ) เดียวกัน */ tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'qp' | 'deleted' | 'dest' | 'destAt' | 'at' | 'stops' | 'fresh'>[] = []): RawTrip[] {
   const byKey = new Map<string, Map<number, Coord>>()
   const put = (date: string, vehicle: string, at: number, c: Coord) => { const key = `${date}|${vehicle}`; const m = byKey.get(key) ?? new Map<number, Coord>(); m.set(at, c); byKey.set(key, m) }
   for (const v of visits) {
@@ -46,7 +46,8 @@ export function buildTrips(visits: Pick<Visit, 'date' | 'vehicle' | 'checkin'>[]
     const [date, vehicle] = key.split('|')
     const stops = [...m.entries()].sort((a, b) => a[0] - b[0])
     let cur: [number, Coord][] = []
-    for (const s of stops) { if (cur.length && s[0] - cur[cur.length - 1][0] > GAP_MS) { out.push({ date, vehicle, pts: cur.map((x) => x[1]) }); cur = [] } cur.push(s) }
+    const brk = tripLogs.filter((x) => x.qp && x.fresh && !x.deleted && !!x.dest && x.date === date && x.vehicle === vehicle).map((x) => x.destAt ?? x.at)
+    for (const s of stops) { if (cur.length && (s[0] - cur[cur.length - 1][0] > GAP_MS || brk.some((b) => b > cur[cur.length - 1][0] && b <= s[0]))) { out.push({ date, vehicle, pts: cur.map((x) => x[1]) }); cur = [] } cur.push(s) }
     if (cur.length) out.push({ date, vehicle, pts: cur.map((x) => x[1]) })
   }
   return out
