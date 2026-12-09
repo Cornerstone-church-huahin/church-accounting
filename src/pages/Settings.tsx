@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import MoneyInput from '../components/MoneyInput'
 import { MEETING_TABS } from '../lib/workTabs'
-import { can, isWorkStaffOnly, normalizeRoles, ROLE_HELP, ROLE_LABEL, rolesLabel, rolesOf, type Role } from '../lib/access'
+import { can, isWorkStaffOnly, normalizeRoles, ROLE_HELP, ROLE_LABEL, rolesLabel, rolesOf, setViewAs, type Role } from '../lib/access'
 import { isFundType } from '../lib/funds'
 import { makeExpenseGroup, makeIncomeType } from '../lib/catalog'
 import { DEFAULT_EXPENSE_CATS } from '../lib/expenseCats'
@@ -234,6 +234,7 @@ function Members() {
                       </div>
                     )
                   })()}
+                  {x.status !== 'pending' && !x.paused && <button type="button" className="mini" title="จำลองดูตามสิทธิ์ของคนนี้" aria-label={`จำลองดูตามสิทธิ์ ${x.name}`} onClick={() => { setViewAs(x.id); window.location.hash = '#/' }}>👁</button>}
                   {!rolesOf(x).includes('admin') && <button type="button" className="mini" onClick={() => m.setPaused(x.id, !x.paused)} aria-label={`${x.paused ? 'เปิดสิทธิ์คืน' : 'พักสิทธิ์'} ${x.name}`}>{x.paused ? '▶ เปิดคืน' : '⏸ พัก'}</button>}
                   {delId === x.id ? (
                     <span className="row"><button type="button" className="btn btn--danger" onClick={() => { if (!m.removeMember(x.id)) flash('ลบแอดมินคนสุดท้ายไม่ได้'); setDelId(null) }}>ลบ {x.name}</button><button type="button" className="btn btn--ghost" onClick={() => setDelId(null)}>ไม่ลบ</button></span>
