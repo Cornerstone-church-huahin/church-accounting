@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nearPoint } from './QuickPin'
+import { nearPoint } from './pinOps'
 
 const pt = (lat: number, lng: number, by = 'ก') => ({ lat, lng, name: 'จุด', at: 1, by })
 describe('ปักหมุดซ้ำที่เดิม', () => {
