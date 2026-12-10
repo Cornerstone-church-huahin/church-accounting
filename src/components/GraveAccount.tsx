@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
+import { useRole } from '../lib/members'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
@@ -35,6 +36,8 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const [pform, setPform] = useState<{ person: string; pay: GravePay | null } | null>(null)
   const [eform, setEform] = useState<GravePerson | 'new' | null>(null)
   const [msg, setMsg] = useState('')
+  const [cfg, setCfg] = useState(false)
+  const admin = useRole() === 'admin'
   const rows = useMemo(() => {
     const f = live.filter((p) => !q.trim() || p.name.includes(q.trim()))
     return [...f].sort((a, c) => sort === 'left' ? (sums.get(c.id)!.left - sums.get(a.id)!.left) || a.name.localeCompare(c.name) : sort === 'name' ? a.name.localeCompare(c.name) : (a.no ?? 9999) - (c.no ?? 9999) || a.name.localeCompare(c.name))
@@ -58,21 +61,26 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const sel = open ? live.find((x) => x.id === open) : undefined
   return (
     <section aria-label="บัญชีค่าสุสาน">
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '0.3rem 0' }}>
-        <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">ผู้ซื้อ</small><br /><b style={{ fontSize: 22 }}>{live.length}</b> <small>คน</small><br /><small className="muted">ครบแล้ว {tot.done}/{tot.priced}</small></div>
-        <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">รับแล้วรวม</small><br /><b style={{ fontSize: 20, color: '#0b6b2e' }}>{b(tot.paid)}</b><br /><small className="muted">บาท · {pays.length} ครั้ง</small></div>
-        <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">ยังขาดรวม</small><br /><b style={{ fontSize: 20, color: tot.left ? '#a4262c' : '#0b6b2e' }}>{b(tot.left)}</b><br /><small className="muted">บาท</small></div>
+      <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.3fr 1.2fr', gap: 4, margin: '0.2rem 0' }}>
+        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">ผู้ซื้อ</small><br /><b style={{ fontSize: 18 }}>{live.length}</b><small className="muted"> คน · ครบ {tot.done}/{tot.priced}</small></div>
+        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">รับแล้ว ({pays.length} ครั้ง)</small><br /><b style={{ fontSize: 17, color: '#0b6b2e' }}>{b(tot.paid)}</b></div>
+        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">ยังขาดรวม</small><br /><b style={{ fontSize: 17, color: tot.left ? '#a4262c' : '#0b6b2e' }}>{b(tot.left)}</b></div>
       </div>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '0.3rem 0' }}>
-        <input className="input grow" aria-label="ค้นชื่อ" placeholder="🔎 ค้นชื่อ" value={q} onChange={(e) => setQ(e.target.value)} />
-        {([['no', 'ตามลำดับ'], ['left', 'ขาดมากสุด'], ['name', 'ชื่อ ก-ฮ']] as [Sort, string][]).map(([k, l]) => <button key={k} type="button" className={sort === k ? 'btn btn--gold' : 'btn'} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
+      <div className="row" style={{ gap: 6, alignItems: 'center', margin: '0.25rem 0' }}>
+        <input className="input grow" aria-label="ค้นชื่อ" placeholder="🔎 ค้นหาชื่อ" style={{ border: '2px solid #14264a', fontSize: 17, minWidth: 0 }} value={q} onChange={(e) => setQ(e.target.value)} />
+        {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ซื้อ" title="เพิ่มผู้ซื้อ" onClick={() => setEform('new')}>＋</button>}
+        {admin && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="ตั้งค่า" title="ตั้งค่า" onClick={() => setCfg(true)}>⚙️</button>}
       </div>
-      {canEdit && <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '0 0 0.4rem' }}>
-        <button type="button" className="btn btn--gold" onClick={() => setEform('new')}>＋ เพิ่มผู้ซื้อ</button>
-        <label className="btn" style={{ cursor: 'pointer' }}>📥 นำเข้าจากไฟล์ Excel เดิม<input type="file" accept=".xlsx" hidden onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = '' }} /></label>
-      </div>}
+      <div className="row" style={{ gap: 4, margin: '0 0 0.3rem' }}>
+        {([['no', 'ตามลำดับ'], ['left', 'ขาดมากสุด'], ['name', 'ก-ฮ']] as [Sort, string][]).map(([k, l]) => <button key={k} type="button" className="mini" style={sort === k ? { background: '#14264a', color: '#fff' } : undefined} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
+      </div>
+      {cfg && admin && (
+        <Sheet title="⚙️ ตั้งค่าบัญชีค่าสุสาน" onClose={() => setCfg(false)}>
+          <p className="muted small" style={{ margin: 0 }}>นำเข้าข้อมูลเดิมจากไฟล์ Excel (ชีตชื่อปี พ.ศ.) · รายการที่มีอยู่แล้วจะไม่ถูกทับ</p>
+          <label className="btn btn--gold btn--block" style={{ cursor: 'pointer', textAlign: 'center' }}>📥 นำเข้าจากไฟล์ Excel เดิม<input type="file" accept=".xlsx" hidden onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; setCfg(false) }} /></label>
+        </Sheet>)}
       {msg && <p className="small" role="status" style={{ margin: '0.2rem 0' }}>{msg}</p>}
-      {live.length === 0 && <p className="empty">ยังไม่มีข้อมูล{canEdit ? ' — กด “＋ เพิ่มผู้ซื้อ” หรือ “📥 นำเข้าจากไฟล์ Excel เดิม”' : ''}</p>}
+      {live.length === 0 && <p className="empty">ยังไม่มีข้อมูล{canEdit ? ' — กด ＋ เพิ่มผู้ซื้อ หรือ ⚙️ ตั้งค่า เพื่อนำเข้าจากไฟล์ Excel (แอดมิน)' : ''}</p>}
       {rows.map((p) => {
         const s = sums.get(p.id)!
         return (
