@@ -37,6 +37,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
   const vehicleSel = vehicle
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
   const [name, setName] = useState('')
+  const [where, setWhere] = useState('') // งานภายนอก: สถานที่ (ไม่บังคับ)
   const [pickMode, setPickMode] = useState<'continue' | 'new'>('continue') // งานภายนอก: เลือกต่อเนื่อง/เริ่มใหม่ก่อน แล้วกดเช็คอิน
   const me = getMe()
   const [riders, setRiders] = useState<string[]>(() => { try { const r = localStorage.getItem('acct.qp.riders'); return r ? JSON.parse(r) : me?.name ? [me.name] : [] } catch { return me?.name ? [me.name] : [] } })
@@ -77,21 +78,23 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
     navigator.geolocation.getCurrentPosition(async (p) => {
       const at = Date.now()
       const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6 }
-      const label = (given ?? pickLabel()).trim()
+      const base = (given ?? pickLabel()).trim()
+      const placeTxt = embedded && given === undefined ? where.trim() : ''
+      const label = placeTxt ? `${base} · ${placeTxt}` : base
       try {
         if (vehicle === NO_CAR) { // ไม่ใช้รถ: บันทึกเป็นกิจกรรมที่เช็คอิน (อยู่ในกลุ่ม “ไม่ใช้รถ” ไม่นับเส้นทาง/ค่าน้ำมัน)
           const slot = slotOfTime(at)
-          const ok = acts.put([{ id: activityId(today, slot, label), date: today, slot, text: label, by: me?.name ?? '', at, photos: [], vehicle: NO_CAR, doers: riders, checkin: c, updated: 0 }])
+          const ok = acts.put([{ id: activityId(today, slot, base), date: today, slot, text: base, by: me?.name ?? '', at, photos: [], ...(placeTxt ? { place: placeTxt } : {}), vehicle: NO_CAR, doers: riders, checkin: c, updated: 0 }])
           const cur = plans.items.find((x) => x.id === `plan-${today}` && !x.deleted)
           const lines = (cur?.slotNotes?.[slot] ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
-          if (ok && !lines.includes(label)) plans.put([{ ...(cur ?? { id: `plan-${today}`, date: today, items: [], groups: 1, names: {}, v: 2 }), slotNotes: { ...(cur?.slotNotes ?? {}), [slot]: [...lines, label].join('\n') }, updated: 0 } as typeof plans.items[number]])
-          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setKindSel(null); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+          if (ok && !lines.includes(base)) plans.put([{ ...(cur ?? { id: `plan-${today}`, date: today, items: [], groups: 1, names: {}, v: 2 }), slotNotes: { ...(cur?.slotNotes ?? {}), [slot]: [...lines, base].join('\n') }, updated: 0 } as typeof plans.items[number]])
+          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setWhere(''); setKindSel(null); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
           return
         }
         const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}) }, riders, by: me?.name ?? '', church })
         if (r.status === 'dup') setMsg(mode === 'new' ? '📍 เพิ่งเริ่มรอบใหม่ที่จุดนี้แล้ว — ไม่สร้างซ้ำ' : `📍 จุดนี้ปักไว้แล้ว (“${r.dup.name}”${r.dup.by ? ` โดย ${r.dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`)
         else if (!tl.put(r.puts)) setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setKindSel(null); setFresh(false) }
+        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setWhere(''); setKindSel(null); setFresh(false) }
       } finally { setBusy(false) }
     }, () => { setBusy(false); setMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วกดอีกครั้ง') }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
@@ -144,6 +147,8 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
         </div>)}
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
+      {embedded && <div className="field"><label htmlFor="qp-w">สถานที่</label>
+        <input id="qp-w" className="input" value={where} onChange={(e) => setWhere(e.target.value)} placeholder="เช่น เทศบาลนครหัวหิน" /></div>}
       <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       {embedded ? (
         <>
@@ -157,7 +162,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
                 </button>)
             })}
           </div>
-          <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin(pickMode)} style={{ fontSize: '1.2rem', padding: '16px 8px' }}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ เช็คอิน'}</button>
+          <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin(pickMode)} style={{ fontSize: '1.2rem', padding: '16px 8px' }}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ บันทึกการเช็คอิน'}</button>
         </>
       ) : (
       <div className="row" style={{ gap: 8 }}>
