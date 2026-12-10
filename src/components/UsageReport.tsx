@@ -52,17 +52,17 @@ export default function UsageReport() {
   return (
     <>
       <div className="page-head page-head--tight no-print"><h1>📈 รายงานผลการใช้งาน</h1><Link to="/" className="mini">‹ หน้าแรก</Link></div>
-      <div ref={paper} style={{ boxSizing: 'border-box', width: '100%', background: '#fff', color: '#14213d', padding: '0.7rem 0.8rem', border: '1px solid #d9d4c7', borderRadius: 10, display: 'flex', flexDirection: 'column' }}>
-        <p style={{ margin: '0 0 0.5rem', fontSize: '0.88rem', lineHeight: 1.45, fontWeight: 600, textAlign: 'center' }}>📈 ความคืบหน้า {USAGE_DAYS} วัน แสดงให้เห็นว่าระบบกำลังพัฒนา เพื่อให้ทุกงานวัดผลได้จริงจากการลงข้อมูล มาร่วมกันเริ่มใช้งานจริง เก็บข้อมูล และทดสอบระบบไปด้วยกัน 1 มกราคมนี้ครับ 🙌</p>
+      <div ref={paper} style={{ boxSizing: 'border-box', width: '100%', height: 'calc(100dvh - 17.5rem)', minHeight: 400, overflow: 'hidden', background: '#fff', color: '#14213d', padding: '0.45rem 0.7rem', border: '1px solid #d9d4c7', borderRadius: 10, display: 'flex', flexDirection: 'column' }}>
+        <p style={{ margin: '0 0 0.3rem', fontSize: '0.78rem', lineHeight: 1.35, fontWeight: 600, textAlign: 'center' }}>📈 ความคืบหน้า {USAGE_DAYS} วัน แสดงให้เห็นว่าระบบกำลังพัฒนา เพื่อให้ทุกงานวัดผลได้จริงจากการลงข้อมูล มาร่วมกันเริ่มใช้งานจริง เก็บข้อมูล และทดสอบระบบไปด้วยกัน 1 มกราคมนี้ครับ 🙌</p>
         {total === 0 && <p className="empty">ยังไม่มีการใช้งานในช่วงนี้</p>}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           {rows.map((r, i) => (
             <li key={r.n}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.76rem', lineHeight: 1.15 }}>
                 <span>{i + 1}. {r.name}</span>
                 <span>{r.pct}% <small style={{ fontWeight: 400, color: '#666' }}>({r.days} วัน)</small></span>
               </div>
-              <div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} ${r.pct}%`} style={{ height: 9, background: '#e8e4d8', borderRadius: 5, overflow: 'hidden' }}>
+              <div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} ${r.pct}%`} style={{ height: 7, background: '#e8e4d8', borderRadius: 5, overflow: 'hidden' }}>
                 <div style={{ width: `${r.pct}%`, height: '100%', background: r.pct >= 45 ? '#1f8a4c' : r.pct >= 20 ? '#d4a017' : '#c4332a', borderRadius: 5 }} />
               </div>
             </li>
