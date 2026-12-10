@@ -154,7 +154,9 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
         <button type="button" className="mini" aria-label="วันถัดไป" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>›</button>
       </div>
       {rounds.length === 0 && noCar.length === 0 ? <p className="muted small" style={{ textAlign: 'center' }}>ยังไม่มีจุดที่ปักในวันนี้</p> : null}
-      {rounds.map((r) => (
+      {/* เรียงตามเวลา: บล็อกที่เริ่มเร็วกว่าอยู่บน (รอบที่ใช้รถ / กลุ่มไม่ใช้รถ) */}
+      {[
+        ...rounds.map((r) => ({ at: Math.min(...r.stops.map((q) => q.ref.at)), el: (
         <div key={`${r.n}-${r.vehicle}`}>
           {rounds.length > 1 && <p className="small muted" style={{ margin: '8px 0 0' }}><b>รอบที่ {r.n}</b> · {vehicleOf(r.vehicle)?.name ?? 'ไม่ระบุรถ'}</p>}
           {r.stops.map(({ ref: x, no }) => (
@@ -165,7 +167,9 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
               {x.edit && admin && <button type="button" className="mini" aria-label={`แก้ ${x.label}`} onClick={() => setPe({ edit: x.edit! })}>✎</button>}
               {x.pin && day === today && <button type="button" className="mini" aria-label={`ลบจุดที่ ${no}`} disabled={busy} onClick={() => void delPoint(x.pin!.t, x.pin!.i)}>✕</button>}
             </div>))}
-        </div>))}
+        </div>) })),
+        ...(noCar.length > 0 ? [{ at: noCar[0].at, el: (
+        <div key="nocar">
       {noCar.length > 0 && <p className="small muted" style={{ margin: '8px 0 0' }}>ไม่ใช้รถ (ไม่นับในเส้นทาง)</p>}
       {noCar.map((a) => (
         <div key={a.id} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 10px', marginTop: 5, background: '#fff', ...LIGHT, borderRadius: 999, border: '1.5px dashed #b9c2d6', borderLeft: '8px solid #999' }}>
@@ -174,6 +178,8 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
           <a href={mapsLink(a.checkin!)} target="_blank" rel="noreferrer" className="small" style={{ flex: 'none' }}>{tm(a.at)}</a>
           {admin && <button type="button" className="mini" aria-label={`แก้ ${a.text}`} onClick={() => setPe({ edit: { k: 'act', id: a.id } })}>✎</button>}
         </div>))}
+        </div>) }] : []),
+      ].sort((a, b) => a.at - b.at).map((x) => x.el)}
       {pe && admin && <PointEditor edit={pe.edit} date={day} onClose={() => setPe(null)} />}
     </section>
   )
