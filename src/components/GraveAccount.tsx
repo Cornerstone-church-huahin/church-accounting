@@ -3,7 +3,7 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
-import { installments, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
+import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GravePay, GravePerson } from '../lib/types'
 
 const NAVY_ = '#14264a'
@@ -127,21 +127,30 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               <Row k="รวมชำระแล้ว" v={`${b(s.paid)} บาท`} color="#0b6b2e" />
               {sel.price ? <Row k={s.done ? 'สถานะ' : 'ยังขาด'} v={s.done ? `✓ ครบแล้ว${s.over ? ` (เกิน ${b(s.over)})` : ''}` : `${b(s.left)} บาท${behind ? ` (≈ ${behind} งวด)` : ''}`} color={s.done ? '#0b6b2e' : '#a4262c'} /> : null}
             </div>
-            <b className="small">ประวัติการชำระ — ใหม่สุดอยู่บน เก่าสุดอยู่ล่าง</b>
+            <b className="small">ประวัติการชำระรายเดือน — ใหม่สุดอยู่บน เก่าสุดอยู่ล่าง</b>
             {mine.length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>}
-            {[...mine].reverse().map(({ n, pay, cum, left }) => (
-              <div key={pay.id} style={{ border: '1.5px solid #d6dbe8', borderRadius: 10, padding: '6px 8px', background: '#fff' }}>
-                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <span style={{ background: NAVY_, color: '#fff', borderRadius: 999, padding: '1px 9px', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap' }}>ครั้งที่ {n}</span>
-                  <span style={{ flex: 1, fontWeight: 700 }}>{pay.day ? `${pay.day} ` : ''}{ymLabel(pay.ym)}</span>
-                  <b style={{ color: '#0b6b2e', fontSize: 17 }}>{b(pay.amount)}</b>
-                </div>
-                <div className="row row--between small" style={{ marginTop: 2 }}>
-                  <span className="muted">สะสม {b(cum)}{left !== undefined ? <> · คงเหลือ <b style={{ color: left ? '#a4262c' : '#0b6b2e' }}>{left ? b(left) : '✓ ครบ'}</b></> : null}</span>
-                  {canEdit && <span style={{ whiteSpace: 'nowrap' }}><button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={() => setPform({ person: sel.id, pay })}>✎ แก้/หมายเหตุ</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={() => { if (confirm(`ลบครั้งที่ ${n} (${ymLabel(pay.ym)} ${b(pay.amount)} บาท) ?`)) paysStore.remove(pay.id) }}>🗑</button></span>}
-                </div>
-                <div className="small" style={{ marginTop: 2, color: pay.note ? '#333' : '#9aa5bd' }}>📝 {pay.note || 'ไม่มีหมายเหตุ'}</div>
-              </div>))}
+            {mine.length > 0 && (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                  <thead><tr style={{ background: '#eef1f6' }}>{['เดือน', 'ชำระ', 'สะสม', sel.price ? 'คงเหลือ' : '', ''].map((h, i) => <th key={i} style={{ padding: '3px 4px', textAlign: i === 0 ? 'left' : 'right', fontWeight: 700 }}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {[...ledger(sel.price, byPerson.get(sel.id) ?? [], todayISO())].reverse().map((r, i, all) => {
+                      const y = r.ym.slice(0, 4), newYear = i === 0 || all[i - 1].ym.slice(0, 4) !== y
+                      const n = r.pay ? mine.find((m) => m.pay.id === r.pay!.id)?.n : undefined
+                      return [
+                        newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.pay.ym.startsWith(y)).reduce((t, x) => t + x.pay.amount, 0))} บาท</td></tr>,
+                        <tr key={r.pay?.id ?? `g${r.ym}`} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd' }}>
+                          <td style={{ padding: '4px' }}>{r.pay ? <small style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '0 6px', marginRight: 4 }}>ครั้งที่ {n}</small> : null}{r.pay?.day ? `${r.pay.day} ` : ''}{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}</td>
+                          <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
+                          <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
+                          {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
+                          <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{canEdit && r.pay && <><button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={() => setPform({ person: sel.id, pay: r.pay! })}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={() => { if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
+                        </tr>,
+                      ]
+                    })}
+                  </tbody>
+                </table>
+              </div>)}
             {mine.length > 0 && <div className="row row--between" style={{ background: '#eef1f6', borderRadius: 8, padding: '6px 10px' }}><b>รวมทั้งหมด {mine.length} ครั้ง</b><b style={{ color: '#0b6b2e' }}>{b(s.paid)} บาท</b></div>}
             {canEdit && <>
               <button type="button" className="btn btn--gold btn--block" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระครั้งที่ {mine.length + 1}</button>
