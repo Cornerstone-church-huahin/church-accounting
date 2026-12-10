@@ -62,3 +62,27 @@ export function parseGraveSheets(sheets: { name: string; rows: unknown[][] }[]):
   })
   return { people: out, pays }
 }
+
+export interface LedgerRow { ym: string; pay?: GravePay; /** ยอดสะสมหลังรายการนี้ */ cum: number; /** คงเหลือหลังรายการนี้ (ไม่มีราคา = undefined) */ left?: number }
+/**
+ * ตารางการชำระเรียงเก่า→ใหม่ ทุกเดือนตั้งแต่เดือนแรกที่ชำระ: เดือนที่ไม่ได้ชำระแสดงเป็นแถวว่าง (pay = undefined)
+ * จนถึงเดือนล่าสุดที่ชำระ (ถ้ายังไม่ครบ ต่อไปถึงเดือน now) · ครบแล้วไม่ต่อแถวว่าง · เดือนที่ชำระหลายครั้งแยกเป็นหลายแถว
+ */
+export function ledger(price: number | undefined, pays: GravePay[], now: string): LedgerRow[] {
+  const sorted = sortPays(pays)
+  if (!sorted.length) return []
+  const rows: LedgerRow[] = []
+  let cum = 0
+  const nowYm = now.slice(0, 7)
+  const endYm = price && sorted.reduce((n, x) => n + x.amount, 0) < price && nowYm > sorted[sorted.length - 1].ym ? nowYm : sorted[sorted.length - 1].ym
+  let [y, m] = sorted[0].ym.split('-').map(Number)
+  for (;;) {
+    const ym = `${y}-${String(m).padStart(2, '0')}`
+    const here = sorted.filter((x) => x.ym === ym)
+    if (here.length) for (const pay of here) { cum += pay.amount; rows.push({ ym, pay, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) }) }
+    else if (!(price && cum >= price)) rows.push({ ym, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) })
+    if (ym >= endYm) break
+    m++; if (m > 12) { m = 1; y++ }
+  }
+  return rows
+}

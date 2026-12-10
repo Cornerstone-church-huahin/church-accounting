@@ -3,7 +3,7 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
-import { makeYm, monthTotals, parseGraveSheets, sortPays, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
+import { ledger, makeYm, monthTotals, parseGraveSheets, sortPays, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GravePay, GravePerson } from '../lib/types'
 
 const b = (satang: number) => fmtBaht(satang, { dec: satang % 100 !== 0 })
@@ -92,8 +92,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
 
       {sel && !pform && !eform && (() => {
         const s = sums.get(sel.id)!, mine = sortPays(byPerson.get(sel.id) ?? [])
-        const years = [...new Set(mine.map((x) => x.ym.slice(0, 4)))]
-        return (
+                return (
           <Sheet title={`${sel.no ? `${sel.no}. ` : ''}${sel.name}`} onClose={() => setOpen(null)}>
             <div className="card" style={{ margin: 0 }}>
               <div className="row row--between"><span>ราคา/ยอดที่ต้องชำระ</span><b>{sel.price ? `${b(sel.price)} บาท` : 'ไม่ได้กำหนด'}</b></div>
@@ -101,27 +100,36 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               {sel.price ? <div className="row row--between"><span>{s.done ? 'สถานะ' : 'ยังขาด'}</span>{s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว{s.over ? ` (เกิน ${b(s.over)})` : ''}</b> : <b style={{ color: '#a4262c' }}>{b(s.left)} บาท</b>}</div> : null}
               {sel.note && <small className="muted">📝 {sel.note}</small>}
             </div>
-            <b className="small">ประวัติการชำระ</b>
+            <b className="small">ประวัติการชำระ — เรียงจากเก่าสุดไปใหม่สุด</b>
             {mine.length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>}
-            {years.map((y) => {
-              const ys = mine.filter((x) => x.ym.startsWith(y))
-              return (
-                <div key={y}>
-                  <div className="row row--between small" style={{ background: '#eef1f6', padding: '2px 6px', borderRadius: 6 }}><b>ปี {Number(y) + 543}</b><b>รวม {b(ys.reduce((n, x) => n + x.amount, 0))}</b></div>
-                  {ys.map((x) => (
-                    <div key={x.id} className="row" style={{ gap: 6, alignItems: 'center', padding: '4px 2px', borderBottom: '1px solid #eee' }}>
-                      <span style={{ flex: 1 }}>{ymLabel(x.ym)}{x.note ? <small className="muted"> · {x.note}</small> : null}</span>
-                      <b>{b(x.amount)}</b>
-                      {canEdit && <><button type="button" className="mini" aria-label="แก้การชำระ" onClick={() => setPform({ person: sel.id, pay: x })}>✎</button>
-                        <button type="button" className="mini" aria-label="ลบการชำระ" onClick={() => { if (confirm(`ลบการชำระ ${ymLabel(x.ym)} ${b(x.amount)} บาท ?`)) paysStore.remove(x.id) }}>🗑</button></>}
-                    </div>))}
-                </div>)
-            })}
-            {canEdit && <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn--gold grow" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระ</button>
-              <button type="button" className="btn" onClick={() => setEform(sel)}>✎ แก้ข้อมูลผู้ซื้อ</button>
-              <button type="button" className="btn" onClick={() => delPerson(sel)}>🗑 ลบผู้ซื้อ</button>
-            </div>}
+            {mine.length > 0 && (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                  <thead><tr style={{ background: '#eef1f6' }}>{['เดือน', 'ชำระ', 'สะสม', sel.price ? 'คงเหลือ' : '', ''].map((h, i) => <th key={i} style={{ padding: '3px 4px', textAlign: i === 0 ? 'left' : 'right', fontWeight: 700 }}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {ledger(sel.price, mine, todayISO()).map((r, i, all) => {
+                      const newYear = i === 0 || all[i - 1].ym.slice(0, 4) !== r.ym.slice(0, 4)
+                      const y = r.ym.slice(0, 4)
+                      return [
+                        newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.ym.startsWith(y)).reduce((n, x) => n + x.amount, 0))} บาท</td></tr>,
+                        <tr key={r.pay?.id ?? `g${r.ym}`} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd' }}>
+                          <td style={{ padding: '4px' }}>{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}</td>
+                          <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
+                          <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
+                          {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
+                          <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{canEdit && r.pay && <><button type="button" className="mini" aria-label="แก้การชำระ" onClick={() => setPform({ person: sel.id, pay: r.pay! })}>✎</button> <button type="button" className="mini" aria-label="ลบการชำระ" onClick={() => { if (confirm(`ลบการชำระ ${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
+                        </tr>,
+                      ]
+                    })}
+                  </tbody>
+                </table>
+              </div>)}
+            {canEdit && <>
+              <button type="button" className="btn btn--gold btn--block" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระ</button>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn grow" onClick={() => setEform(sel)}>✎ แก้ข้อมูลผู้ซื้อ</button>
+                <button type="button" className="btn grow" onClick={() => delPerson(sel)}>🗑 ลบผู้ซื้อ</button>
+              </div></>}
           </Sheet>)
       })()}
       {pform && <PayForm pay={pform.pay} onClose={() => setPform(null)} onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, amount: v.amount, ...(v.note ? { note: v.note } : { note: undefined }), updated: 0 }]); setPform(null) }} />}
