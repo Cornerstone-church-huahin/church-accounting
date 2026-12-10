@@ -34,6 +34,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
   const st = useSettings()
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
   const [vehicle, setVehicleS] = useState(() => { if (initVehicle) return initVehicle; try { return localStorage.getItem(KEY) ?? '' } catch { return '' } })
+  const vehicleSel = vehicle
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
   const [name, setName] = useState('')
   const me = getMe()
@@ -62,12 +63,13 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
   const setFresh = (on: boolean) => { if (on === fresh) return; setKindSel(null); setFreshS(on); if (on) { setPrevVeh(vehicle); setVehicleS(NO_CAR) } else setVehicleS(prevVeh) }
   const [kindSel, setKindSel] = useState<string | null>(null) // โหมดเริ่มรอบใหม่: แตะประเภท = เลือกเฉย ๆ ยังไม่บันทึก
   const pickLabel = () => (fresh && kindSel ? (name.trim() ? `${kindSel} · ${name.trim()}` : kindSel) : name)
-  const pin = (m?: 'continue' | 'new', given?: string) => {
+  const pin = (m?: 'continue' | 'new', given?: string, forceNoCar?: boolean) => {
     const mode = m ?? (fresh ? 'new' : 'continue')
+    const vehicle = forceNoCar ? NO_CAR : vehicleSel
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (vehicle === NO_CAR) {
-      if (!(given ?? pickLabel()).trim()) return setMsg('ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
-      if (!window.confirm('กิจกรรมนี้ไม่ได้ใช้รถใช่หรือไม่?\n\nตกลง = ไม่ใช้รถ (เช็คอินเลย)\nยกเลิก = กลับไปติ๊กเลือกรถ')) return
+      if (!(given ?? pickLabel()).trim()) return setMsg(embedded ? 'ใส่ชื่อกิจกรรมก่อน' : 'ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
+      if (!forceNoCar && !window.confirm('กิจกรรมนี้ไม่ได้ใช้รถใช่หรือไม่?\n\nตกลง = ไม่ใช้รถ (เช็คอินเลย)\nยกเลิก = กลับไปติ๊กเลือกรถ')) return
     }
     if (!navigator.geolocation) return setMsg('เครื่องนี้ไม่รองรับการหาตำแหน่ง')
     setBusy(true); setMsg('')
@@ -142,10 +144,19 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
+      {embedded ? (
+        <div role="group" aria-label="ปักหมุด" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+          {([['continue', '📍', 'ต่อเนื่อง', 'btn btn--gold'], ['new', '🚩', 'เริ่มใหม่', 'btn'], ['checkin', '✅', 'เช็คอิน', 'btn']] as const).map(([k, ico, name, cls]) => (
+            <button key={k} type="button" className={cls} disabled={busy} onClick={() => (k === 'checkin' ? pin('continue', undefined, true) : pin(k))} style={{ fontSize: '1.05rem', padding: '14px 4px', lineHeight: 1.25 }}>
+              <span aria-hidden="true" style={{ fontSize: 26, display: 'block' }}>{ico}</span>{busy ? 'รอสักครู่…' : name}
+            </button>))}
+        </div>
+      ) : (
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin()} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : fresh ? '📍 เช็คอิน · เริ่มรอบใหม่ จุดที่ 1' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
         <button type="button" className="btn" disabled={busy} onClick={() => { setFresh(!fresh); setMsg('') }} style={{ flex: 1, fontSize: '1.05rem', padding: '14px 4px' }}>{fresh ? '✕ ยกเลิก' : '🚩 เริ่มรอบใหม่'}</button>
       </div>
+      )}
       {fresh && <p className="small" role="status" style={{ margin: '6px 0 0', color: '#8a5a00', fontWeight: 700 }}>🚩 โหมดเริ่มรอบใหม่ — เลือกรถ แตะเลือกประเภท ใส่ชื่อ แล้วกด “เช็คอิน” จึงจะเกิดรอบใหม่ (แตะประเภทแค่เลือก ยังไม่บันทึกอะไรจนกว่าจะกดเช็คอิน)</p>}
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
       <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
