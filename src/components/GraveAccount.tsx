@@ -267,6 +267,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const [tab, setTab] = useState<'buy' | 'give'>('buy')
   return (
     <>
+      <p role="note" style={{ color: '#c4332a', fontWeight: 700, fontSize: 14, lineHeight: 1.35, margin: '0.3rem 0' }}>หมายเหตุ: ข้อมูลนี้ใช้ตรวจสอบสถานะการผ่อนชำระหลุมสุสานเบื้องต้นเท่านั้น (ยังไม่รวมยอดหักลบทางบัญชีสุสานทั้งหมด)</p>
       <div className="row" style={{ gap: 6, margin: '0.2rem 0' }}>
         <button type="button" className={tab === 'buy' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'buy'} onClick={() => setTab('buy')}>⚰️ ผู้ซื้อสุสาน</button>
         <button type="button" className={tab === 'give' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'give'} onClick={() => setTab('give')}>🙏 ผู้ถวาย</button>
