@@ -52,8 +52,8 @@ function GraveBuyers({ canEdit }: { canEdit: boolean }) {
       </div>
       <div className="row" style={{ gap: 6, alignItems: 'center', margin: '0.25rem 0' }}>
         <input className="input grow" aria-label="ค้นชื่อ" placeholder="🔎 ค้นหาชื่อ" style={{ border: '2px solid #14264a', fontSize: 17, minWidth: 0 }} value={q} onChange={(e) => setQ(e.target.value)} />
-        {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ซื้อ" title="เพิ่มผู้ซื้อ" onClick={() => setEform('new')}>＋</button>}
       </div>
+      {canEdit && <button type="button" className="btn btn--gold btn--block" style={{ fontSize: 18, padding: '0.7rem 1rem', margin: '0.2rem 0 0.4rem' }} onClick={() => setEform('new')}>＋ เพิ่มผู้ซื้อสุสาน</button>}
       <div className="row" style={{ gap: 4, margin: '0 0 0.3rem' }}>
         {([['no', 'ตามลำดับ'], ['left', 'ขาดมากสุด'], ['name', 'ก-ฮ']] as [Sort, string][]).map(([k, l]) => <button key={k} type="button" className="mini" style={sort === k ? { background: '#14264a', color: '#fff' } : undefined} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
       </div>
