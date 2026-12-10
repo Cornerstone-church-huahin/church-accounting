@@ -84,6 +84,9 @@ export default function Record({ year, onBack, readOnly, boardOnly, sheetsOnly }
     return sundays.includes(s) ? s : (sundays.filter((d) => d <= todayISO()).pop() ?? sundays[0])
   })
   const week = { sunday, set: setSunday }
+  const [view, setView] = useState<'detail' | 'board'>('detail') // ห้องงานทั่วไป (ดูอย่างเดียว): แท็บ ดูรายละเอียด / สำหรับประกาศ
+  const showSheets = !sheetsOnly || view === 'detail'
+  const showBoard = !sheetsOnly || view === 'board'
   const [picked, setPicked] = useState<string[]>([]) // แผ่นที่ติ๊กเลือกไว้ส่งออก (in · out · chk · brd)
   const box = useRef<HTMLDivElement>(null)
   const on = (k: string) => picked.includes(k)
@@ -92,12 +95,18 @@ export default function Record({ year, onBack, readOnly, boardOnly, sheetsOnly }
   return (
     <div className="record" ref={box}>
       {onBack && <button type="button" className="mini no-print record__back" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
+      {sheetsOnly && (
+        <div className="rtabs no-print" role="tablist" aria-label="เลือกแบบที่ดู">
+          <button type="button" role="tab" aria-selected={view === 'detail'} className={`rtab${view === 'detail' ? ' on' : ''}`} onClick={() => setView('detail')}>🔍 ดูรายละเอียด</button>
+          <button type="button" role="tab" aria-selected={view === 'board'} className={`rtab${view === 'board' ? ' on' : ''}`} onClick={() => setView('board')}>📌 สำหรับประกาศ</button>
+        </div>
+      )}
       <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />
-      {(!readOnly || !boardOnly) && <section className="record__sec record__sec--in" aria-label="บันทึกรายรับ" data-sheet="in" data-sel={sel('in')}>
+      {showSheets && (!readOnly || !boardOnly) && <section className="record__sec record__sec--in" aria-label="บันทึกรายรับ" data-sheet="in" data-sel={sel('in')}>
         <h2 className="record__h record__h--in">รายรับ <small>ใบบันทึกการถวาย</small>{!readOnly && <span id="rec-in-tools" className="rec-hdrtools no-print" />}{!readOnly && <SheetTick on={on('in')} onChange={(v) => tick('in', v)} label="รายรับ" />}</h2>
         <Receive key={`in-${year}`} year={year} weekCtl={week} hideWeekBar compact fourTools={!readOnly} view={readOnly} />
       </section>}
-      {(!readOnly || !boardOnly) && <section className="record__sec record__sec--out" aria-label="บันทึกรายจ่าย" data-sheet="out" data-sel={sel('out')}>
+      {showSheets && (!readOnly || !boardOnly) && <section className="record__sec record__sec--out" aria-label="บันทึกรายจ่าย" data-sheet="out" data-sel={sel('out')}>
         <h2 className="record__h record__h--out">รายจ่าย <small>ใบเบิก-จ่ายเงินสด</small>{!readOnly && <SheetTick on={on('out')} onChange={(v) => tick('out', v)} label="รายจ่าย" />}</h2>
         <Pay key={`out-${year}`} year={year} weekCtl={week} hideWeekBar compact fourTools={!readOnly} view={readOnly} />
       </section>}
@@ -105,7 +114,7 @@ export default function Record({ year, onBack, readOnly, boardOnly, sheetsOnly }
         <h2 className="record__h record__h--check">📋 ข้อมูลก่อนติดบอร์ด <small>รายละเอียดค่าใช้จ่าย ไว้ตรวจก่อนนำไปติดบอร์ด (ยังไม่ติดบอร์ดใบนี้)</small>{!readOnly && <SheetTick on={on('chk')} onChange={(v) => tick('chk', v)} label="ข้อมูลก่อนติดบอร์ด" />}</h2>
         <BoardNotice year={year} sunday={sunday} noTools={readOnly} />
       </section>}
-      {!sheetsOnly && <section className="record__sec record__sec--board" aria-label="สำหรับติดบอร์ดประกาศ" data-sheet="brd" data-sel={sel('brd')}>
+      {showBoard && <section className="record__sec record__sec--board" aria-label="สำหรับติดบอร์ดประกาศ" data-sheet="brd" data-sel={sel('brd')}>
         <h2 className="record__h record__h--board">📌 สำหรับติดบอร์ดประกาศ <small>รายจ่ายแสดงเป็นหมวด — พิมพ์ติดบอร์ดได้เลย</small>{!readOnly && <SheetTick on={on('brd')} onChange={(v) => tick('brd', v)} label="สำหรับติดบอร์ดประกาศ" />}</h2>
         <BoardNotice year={year} sunday={sunday} byCategory noTools={readOnly} />
       </section>}
