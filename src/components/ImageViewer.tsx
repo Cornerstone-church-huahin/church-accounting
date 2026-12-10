@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getBinary, getSync } from '../lib/sync'
 import ImageTools from './ImageTools'
 
@@ -19,6 +19,18 @@ export default function ImageViewer({ path, name, title, onClose, onReplace, onR
     getBinary(cfg, path).then((b) => { u = URL.createObjectURL(b); setBlob(b); setUrl(u) }).catch((e: Error) => setErr(e.message))
     return () => { if (u) URL.revokeObjectURL(u) }
   }, [path])
+  // ปุ่มย้อนกลับของเครื่อง = ปิดรูปอย่างเดียว (ไม่ถอยออกจากหน้าเดิม)
+  const pushed = useRef(false)
+  useEffect(() => {
+    try { window.history.pushState({ imgviewer: true }, ''); pushed.current = true } catch { /* ignore */ }
+    const onPop = () => { pushed.current = false; onClose() }
+    window.addEventListener('popstate', onPop)
+    return () => {
+      window.removeEventListener('popstate', onPop)
+      if (pushed.current) { pushed.current = false; try { window.history.back() } catch { /* ignore */ } }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', on)
@@ -34,7 +46,7 @@ export default function ImageViewer({ path, name, title, onClose, onReplace, onR
     <div className="imgviewer no-print" role="dialog" aria-modal="true" aria-label={`ดูรูปแนบ: ${title}`} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(8,12,24,.94)', display: 'flex', flexDirection: 'column' }}>
       <div className="row row--between" style={{ padding: '10px 12px', color: '#fff', gap: 8 }}>
         <b style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</b>
-        <button type="button" className="mini" onClick={onClose} aria-label="ปิดรูป">✕ ปิด</button>
+        <button type="button" onClick={onClose} aria-label="ปิดรูป กลับหน้าเดิม" style={{ flex: '0 0 auto', background: '#b91c1c', color: '#fff', border: '2px solid #fff', borderRadius: 999, padding: '0.5rem 1.1rem', fontSize: '1.1rem', fontWeight: 800 }}>✕ ปิด</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8, overflow: 'auto' }} onClick={(e) => e.target === e.currentTarget && onClose()}>
         {url ? <img src={url} alt={title} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} /> : <p style={{ color: '#fff', textAlign: 'center' }} role="status">{err || 'กำลังโหลดรูป…'}</p>}
