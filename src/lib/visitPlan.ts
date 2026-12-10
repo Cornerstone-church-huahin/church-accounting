@@ -1,12 +1,14 @@
 import type { VisitPlan } from './types'
 
 export type Slot = 'เช้า' | 'บ่าย' | 'ค่ำ'
+/** ช่องของวัน: 3 ภาค + คอลัมน์ “กิจกรรมช่วงเช้า” (day) */
+export type SlotKey = Slot | 'day'
 export const SLOTS: { k: Slot; icon: string; label: string; time: string }[] = [
   { k: 'เช้า', icon: '☀️', label: 'ภาคเช้า', time: '10.00-12.00 น.' },
   { k: 'บ่าย', icon: '🌤️', label: 'ภาคบ่าย', time: '13.00-18.00 น.' },
   { k: 'ค่ำ', icon: '🌙', label: 'ภาคค่ำ', time: '19.00-21.00 น. (กลุ่มเซล)' },
 ]
-export interface PlanItem { id: string; name: string; g: number; slot?: Slot }
+export interface PlanItem { id: string; name: string; g: number; slot?: SlotKey }
 export interface PlanDoc { items: PlanItem[]; groups: number; names: Record<string, string>; dropped?: VisitPlan['dropped']; slotNotes?: VisitPlan['slotNotes']; places?: VisitPlan['places']; dayText?: string }
 export interface PlanGroup { g: number; name: string; items: PlanItem[] }
 
@@ -50,12 +52,14 @@ export function moveToGroup(d: PlanDoc, id: string, g: number): PlanDoc {
 }
 export const addGroup = (d: PlanDoc): PlanDoc => ({ ...d, groups: d.groups + 1 })
 /** กำหนดภาค (เช้า/บ่าย/ค่ำ) ให้คนนี้ · slot ว่าง = ยกเลิก */
-export const setSlot = (d: PlanDoc, id: string, slot?: Slot): PlanDoc => ({ ...d, items: d.items.map((x) => { if (x.id !== id) return x; const { slot: _s, ...rest } = x; void _s; return slot ? { ...rest, slot } : rest }) })
+export const setSlot = (d: PlanDoc, id: string, slot?: SlotKey): PlanDoc => ({ ...d, items: d.items.map((x) => { if (x.id !== id) return x; const { slot: _s, ...rest } = x; void _s; return slot ? { ...rest, slot } : rest }) })
 /** ข้อความเพิ่มเติมของภาค (ว่าง = ลบ) */
-export const setSlotNote = (d: PlanDoc, slot: Slot, text: string): PlanDoc => { const n = { ...(d.slotNotes ?? {}) }; if (text.trim()) n[slot] = text.trim(); else delete n[slot]; return { ...d, slotNotes: n } }
+/** ข้อความกิจกรรมของช่อง (day = คอลัมน์กิจกรรมช่วงเช้า เก็บใน dayText) */
+export const noteOf = (d: PlanDoc, slot: SlotKey): string | undefined => (slot === 'day' ? d.dayText : d.slotNotes?.[slot])
+export const setSlotNote = (d: PlanDoc, slot: SlotKey, text: string): PlanDoc => { if (slot === 'day') return setDayText(d, text); const n = { ...(d.slotNotes ?? {}) }; if (text.trim()) n[slot] = text.trim(); else delete n[slot]; return { ...d, slotNotes: n } }
 /** เพิ่ม/ลบสถานที่หรือโครงการของภาค · ข้อความช่วงเช้าของวัน */
-export const addPlace = (d: PlanDoc, slot: Slot, text: string): PlanDoc => { const t = text.trim(); if (!t) return d; const cur = d.places?.[slot] ?? []; return cur.includes(t) ? d : { ...d, places: { ...(d.places ?? {}), [slot]: [...cur, t] } } }
-export const removePlace = (d: PlanDoc, slot: Slot, i: number): PlanDoc => ({ ...d, places: { ...(d.places ?? {}), [slot]: (d.places?.[slot] ?? []).filter((_, j) => j !== i) } })
+export const addPlace = (d: PlanDoc, slot: SlotKey, text: string): PlanDoc => { const t = text.trim(); if (!t) return d; const cur = d.places?.[slot] ?? []; return cur.includes(t) ? d : { ...d, places: { ...(d.places ?? {}), [slot]: [...cur, t] } } }
+export const removePlace = (d: PlanDoc, slot: SlotKey, i: number): PlanDoc => ({ ...d, places: { ...(d.places ?? {}), [slot]: (d.places?.[slot] ?? []).filter((_, j) => j !== i) } })
 export const setDayText = (d: PlanDoc, text: string): PlanDoc => { const { dayText: _t, ...rest } = d; void _t; return text.trim() ? { ...rest, dayText: text.trim() } : rest }
 /** ลบกลุ่มที่ว่าง (เลขกลุ่มถัดไปเลื่อนขึ้น) · มีคนอยู่ = ไม่ลบ · เหลือกลุ่มเดียว = ไม่ลบ */
 export function removeGroup(d: PlanDoc, g: number): PlanDoc {

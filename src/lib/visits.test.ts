@@ -95,3 +95,13 @@ describe('เปลี่ยนชื่อย้อนหลัง', () => {
     expect(renameDoersIn(['ก', 'ข'], 'ก', 'ข')).toEqual(['ข'])
   })
 })
+
+import { noteOf as _noteOf } from './visitPlan'
+describe('คอลัมน์กิจกรรมช่วงเช้า (day) ใช้ฟังก์ชันเดียวกับภาค', () => {
+  it('setSlotNote/noteOf day เก็บใน dayText · สถานที่ day ได้', () => {
+    let d = _pd({ items: [], v: 2 } as never)
+    d = setSlotNote(d, 'day', ' อธิษฐาน '); expect(d.dayText).toBe('อธิษฐาน'); expect(_noteOf(d, 'day')).toBe('อธิษฐาน')
+    d = addPlace(d, 'day', 'โครงการ'); expect(d.places?.day).toEqual(['โครงการ'])
+    d = setSlotNote(d, 'day', ''); expect(d.dayText).toBeUndefined()
+  })
+})

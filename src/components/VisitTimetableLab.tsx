@@ -22,7 +22,7 @@ import { visitStats } from '../lib/pastoral'
 import { toAttendance } from '../lib/registry'
 import { dayKind, DAY_NAMES, splitVisitors, sundayOf, weekDays } from '../lib/visits'
 import type { Visit } from '../lib/types'
-import { addItem, addPlace, removeItem, removePlace, setDayText, setSlot, setSlotNote, SLOTS, type PlanDoc, type Slot } from '../lib/visitPlan'
+import { addItem, addPlace, removeItem, removePlace, setSlot, setSlotNote, noteOf, SLOTS, type PlanDoc, type Slot, type SlotKey } from '../lib/visitPlan'
 
 /** หมุดสีเขียว = เช็คอินแล้ว (รายงาน) */
 const GreenPin = () => <svg viewBox="0 0 24 24" width="1em" height="1em" role="img" aria-label="เช็คอินแล้ว" style={{ marginLeft: 6, verticalAlign: '-0.12em' }}><path fill="#1e9e4a" stroke="#0b6b2c" strokeWidth="1" d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z" /><circle cx="12" cy="9" r="2.6" fill="#fff" /></svg>
@@ -39,10 +39,10 @@ const cell: React.CSSProperties = { border: '1.5px solid #5a6a8c', padding: '6px
 const keep: React.CSSProperties = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties
 
 /** ภาคของการเยี่ยมจริง: ตามภาคที่วางแผนไว้ ไม่มีแผน = ดูจากเวลาเช็คอิน (ก่อน 12 เช้า · ก่อน 18 บ่าย · หลังจากนั้นค่ำ) */
-export const slotOfVisit = (v: Visit, doc: PlanDoc): Slot => {
+export const slotOfVisit = (v: Visit, doc: PlanDoc): SlotKey => {
   const planned = doc.items.find((x) => x.id === v.memberId)?.slot
   if (planned) return planned
-  if (v.memberId.startsWith('place:')) for (const sl of SLOTS) if (doc.places?.[sl.k]?.includes(v.memberId.slice(6))) return sl.k
+  if (v.memberId.startsWith('place:')) for (const k of [...SLOTS.map((x) => x.k), 'day' as const]) if (doc.places?.[k]?.includes(v.memberId.slice(6))) return k
   const h = v.checkin ? new Date(v.checkin.at).getHours() : 13
   return h < 12 ? 'เช้า' : h < 18 ? 'บ่าย' : 'ค่ำ'
 }
@@ -55,7 +55,7 @@ const rangeTitle = (a: string, b: string) => {
 }
 
 /** หน้าต่างแก้ช่องหนึ่ง: เลือกคน (จากรายชื่อขาดนมัสการ กด ＋) · สถานที่/โครงการ (ไม่ผูกรายชื่อ) · หมายเหตุ */
-function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }: { date: string; slot: Slot; doc: PlanDoc; onChange: (d: PlanDoc) => void; onClose: () => void; /** หน้า “บันทึก”: เห็นรายชื่อที่วางแผนไว้และบันทึกเยี่ยมได้ แก้แผนไม่ได้ */ recordOnly?: boolean; /** หน้า “วางแผน”: เป็นแค่ข้อความ ไม่มีปุ่มบันทึกเยี่ยม/แผนที่ */ planOnly?: boolean }) {
+function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }: { date: string; slot: SlotKey; doc: PlanDoc; onChange: (d: PlanDoc) => void; onClose: () => void; /** หน้า “บันทึก”: เห็นรายชื่อที่วางแผนไว้และบันทึกเยี่ยมได้ แก้แผนไม่ได้ */ recordOnly?: boolean; /** หน้า “วางแผน”: เป็นแค่ข้อความ ไม่มีปุ่มบันทึกเยี่ยม/แผนที่ */ planOnly?: boolean }) {
   const adminHere = useRole() === 'admin'
   const ns = useVisitNs()
   const people = useChurchMembers()
@@ -113,14 +113,14 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
   const actStore = useActivityLog(ns)
   /** เอารายการกิจกรรมออกจากแผน: ถ้ามีการบันทึกทำแล้วไว้ ถามว่าจะลบการบันทึก (รูป เส้นทาง ค่าน้ำมัน) ด้วยไหม — ไม่ลบ = ไม่นับในรายงานอยู่ดี */
   const commitNote = (t: string) => {
-    const keep = activityLines(t), gone = activityLines(doc.slotNotes?.[slot]).filter((l) => !keep.includes(l))
+    const keep = activityLines(t), gone = activityLines(noteOf(doc, slot)).filter((l) => !keep.includes(l))
     const recs = actStore.list.filter((a) => a.date === date && a.slot === slot && gone.includes(a.text))
     if (recs.length && window.confirm(`กิจกรรมที่เอาออกจากแผน มีการบันทึกทำแล้ว ${recs.length} รายการ\n“${recs.map((r) => r.text).join('” “')}”\nลบการบันทึก (รูป เส้นทาง ค่าน้ำมัน) ด้วยหรือไม่?\n\nตกลง = ลบการบันทึกด้วย · ยกเลิก = เก็บไว้ (ไม่นับในรายงานจนกว่าจะใส่รายการกลับ)`)) recs.forEach((r) => { (r.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); actStore.remove(r.id) })
     onChange(setSlotNote(doc, slot, t))
   }
-  const finish = () => { if (noteRef.current !== null && noteRef.current !== (doc.slotNotes?.[slot] ?? '')) commitNote(noteRef.current); onClose() }
+  const finish = () => { if (noteRef.current !== null && noteRef.current !== (noteOf(doc, slot) ?? '')) commitNote(noteRef.current); onClose() }
   return (
-    <Sheet title={`${dayName(date)} ${dmy(date)} · ภาค${slot}`} onClose={finish}>
+    <Sheet title={`${dayName(date)} ${dmy(date)} · ${slot === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${slot}`}`} onClose={finish}>
       {kind === null && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }} role="group" aria-label="เลือกประเภทที่จะ{planOnly ? 'วางแผน' : 'บันทึก'}">
           <button type="button" onClick={() => setKind('act')} style={{ ...LIGHT, background: '#fff7e6', border: '3px solid #e0b100', borderRadius: 16, padding: '18px 8px', font: 'inherit', fontWeight: 800, fontSize: '1.1rem', color: '#1a2b4c' }}>
@@ -135,8 +135,8 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
       {kind === 'act' && (
         <>
       {planOnly
-        ? <ActivityPlanEditor key={`${date}-${slot}`} value={doc.slotNotes?.[slot]} onDraft={(t) => { noteRef.current = t }} onCommit={(t) => { noteRef.current = null; commitNote(t) }} />
-        : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={doc.slotNotes?.[slot]} onAdd={(t) => onChange(setSlotNote(doc, slot, [doc.slotNotes?.[slot], t].filter(Boolean).join('\n')))} /></div>}
+        ? <ActivityPlanEditor key={`${date}-${slot}`} value={noteOf(doc, slot)} onDraft={(t) => { noteRef.current = t }} onCommit={(t) => { noteRef.current = null; commitNote(t) }} />
+        : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={noteOf(doc, slot)} onAdd={(t) => onChange(setSlotNote(doc, slot, [noteOf(doc, slot), t].filter(Boolean).join('\n')))} /></div>}
         </>
       )}
       {kind === 'visit' && (
@@ -223,7 +223,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
   const canEdit = plans.canEdit()
   const monday = addDays(sunday, 1)
   const verse = plans.verseOf(monday) || DEFAULT_VERSE
-  const [edit, setEdit] = useState<{ d: string; slot: Slot | 'day' } | null>(null)
+  const [edit, setEdit] = useState<{ d: string; slot: SlotKey } | null>(null)
   const report = mode === 'report' // รายงานผลจริง · plan = วางแผน (แก้ได้) · record = มุมมองเดียวกัน แตะช่องเพื่อบันทึกเยี่ยม
   const visitedBy = useMemo(() => {
     const m = new Map<string, Set<string>>()
@@ -238,8 +238,8 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
   const doneAct = (d: string, slot: string, line: string) => acts.list.some((x) => x.id === activityId(d, slot, line))
   const saveVisitEdit = useSaveVisitEdit()
   const [fix, setFix] = useState<Visit | null>(null) // แอดมินแก้การบันทึกให้
-  const [del, setDel] = useState<{ d: string; slot: Slot } | null>(null) // รายงาน: แอดมินยกเลิกการบันทึกที่บันทึกผิด
-  const open = (d: string, slot: Slot | 'day') => { if (report) { if (isAdmin && slot !== 'day') setDel({ d, slot }); return } if (canEdit) setEdit({ d, slot }) }
+  const [del, setDel] = useState<{ d: string; slot: SlotKey } | null>(null) // รายงาน: แอดมินยกเลิกการบันทึกที่บันทึกผิด
+  const open = (d: string, slot: SlotKey) => { if (report) { if (isAdmin) setDel({ d, slot }); return } if (canEdit) setEdit({ d, slot }) }
   const doc = edit ? plans.of(edit.d) : null
   const save = (d: string, next: PlanDoc) => plans.save(d, next)
   // ธีมสีต่างกันตามหน้า: วางแผน = ขาวเรียบ · บันทึก/เช็คอิน = สีอ่อนนุ่ม · รายงาน = เต็มรูปแบบ (กรอบทอง ไล่เฉด) เพราะเป็นหน้าที่ใช้นำเสนอ/ติดประกาศ
@@ -285,17 +285,16 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
                     <td style={{ ...cl, ...keep, textAlign: 'center', verticalAlign: 'middle', background: P ? '#fff' : R ? 'linear-gradient(180deg, #fff5f5, #fbdcdc)' : i % 2 ? '#e1f4ee' : '#edf9f5', color: C ? '#0f5f56' : RED, fontWeight: 800 }}>
                       <div style={{ fontSize: 21 }}>{dayName(d)}</div><div style={{ fontSize: 14, fontWeight: 600 }}>{DAY_EN[new Date(d + 'T00:00:00Z').getUTCDay()]}</div><div style={{ fontSize: 18 }}>{dmy(d)}</div>
                     </td>
-                    <td style={{ ...cl, ...keep, background: P ? '#fff' : R ? 'linear-gradient(180deg, #f1faf7, #d6efe6)' : '#f6fcfa', cursor: canEdit ? 'pointer' : undefined, whiteSpace: 'pre-line', fontWeight: 700, textAlign: 'center', verticalAlign: 'middle', fontSize: 18 }} onClick={() => open(d, 'day')} aria-label={`${dayName(d)} กิจกรรมช่วงเช้า`}>{mode === 'plan' ? pd.dayText ?? '' : activityLines(pd.dayText).filter((l) => !report || doneAct(d, 'day', l)).map((l) => <div key={l}>{l}{doneAct(d, 'day', l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}</td>
-                    {SLOTS.map((sl) => {
-                      const ppl = pd.items.filter((x) => (x.slot ?? 'บ่าย') === sl.k), pls = pd.places?.[sl.k] ?? [], note = pd.slotNotes?.[sl.k]
+                    {[{ k: 'day' as SlotKey }, ...SLOTS].map((sl) => {
+                      const ppl = pd.items.filter((x) => (x.slot ?? 'บ่าย') === sl.k), pls = pd.places?.[sl.k] ?? [], note = noteOf(pd, sl.k)
                       let n = 0
                       const vsl = visits.list.filter((v) => v.date === d && slotOfVisit(v, pd) === sl.k)
                       return (
-                        <td key={sl.k} style={{ ...cl, ...keep, background: slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ภาค${sl.k}`}>
+                        <td key={sl.k} style={{ ...cl, ...keep, background: sl.k === 'day' ? (P ? '#fff' : R ? 'linear-gradient(180deg, #f1faf7, #d6efe6)' : '#f6fcfa') : slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ${sl.k === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${sl.k}`}`}>
                           {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>⛪ {l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
                           {report ? vsl.map((v) => <div key={v.id} style={{ color: v.absent ? '#a4262c' : undefined }}>{++n}. {v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ''}{v.checkin ? <GreenPin /> : null}</div>) : null}
                           {report ? null : ppl.map((x) => <div key={x.id}>{++n}. {x.name}{seen.has(x.id) ? ' ✓' : ''}</div>)}
-                          {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
+                          {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: sl.k === 'day' ? '#2e7d6b' : TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
                                                     {!report && canEdit && !ppl.length && !pls.length && !note && <span className="no-print" style={{ color: '#9aa5bd', fontSize: 22 }}>＋</span>}
                         </td>
                       )
@@ -312,15 +311,6 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
         </FitBox>
       </ScaledPage>
       <PdfTools compact mode="full" els={() => (ref.current ? [ref.current] : [])} file={`${TITLE[mode].file}-${monday}.pdf`} title={`${TITLE[mode].short} ${range}`} label={TITLE[mode].short} />
-      {edit && doc && edit.slot === 'day' && (
-        <Sheet title={`${dayName(edit.d)} ${dmy(edit.d)} · กิจกรรมช่วงเช้า`} onClose={() => setEdit(null)}>
-          {mode === 'plan'
-            ? <div className="field"><label htmlFor="vt-day">พิมพ์ว่าช่วงเช้าทำอะไร (บรรทัดละกิจกรรม เช่น กลุ่มอธิษฐาน · ศึกษาพระคัมภีร์ 09.00-10.00 น.)</label>
-              <textarea id="vt-day" className="input" rows={4} defaultValue={doc.dayText ?? ''} onBlur={(e) => { const keep = activityLines(e.target.value), gone = activityLines(doc.dayText).filter((l) => !keep.includes(l)); const recs = acts.list.filter((a) => a.date === edit.d && a.slot === 'day' && gone.includes(a.text)); if (recs.length && window.confirm(`กิจกรรมที่เอาออก มีการบันทึกทำแล้ว ${recs.length} รายการ\nลบการบันทึก (รูป เส้นทาง ค่าน้ำมัน) ด้วยหรือไม่?\n\nตกลง = ลบ · ยกเลิก = เก็บไว้ (ไม่นับในรายงาน)`)) recs.forEach((r) => { (r.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); acts.remove(r.id) }); save(edit.d, setDayText(doc, e.target.value)) }} /></div>
-            : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงเช้า — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={edit.d} slot="day" text={doc.dayText} onAdd={(t) => save(edit.d, setDayText(doc, [doc.dayText, t].filter(Boolean).join('\n')))} /></div>}
-          <button type="button" className="btn btn--gold" onClick={() => setEdit(null)}>เสร็จ</button>
-        </Sheet>
-      )}
       {del && (() => {
         const pd = plans.of(del.d)
         const vs = visits.list.filter((v) => v.date === del.d && slotOfVisit(v, pd) === del.slot)
@@ -330,7 +320,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
           ;(v.photos ?? []).filter((ph) => !visits.list.some((x) => x.id !== v.id && x.photos?.includes(ph))).forEach((ph) => void removeMemberPhotoFile(ph))
         }
         return (
-          <Sheet title={`${dayName(del.d)} ${dmy(del.d)} · ภาค${del.slot} · การบันทึกเยี่ยม`} onClose={() => setDel(null)}>
+          <Sheet title={`${dayName(del.d)} ${dmy(del.d)} · ${del.slot === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${del.slot}`} · การบันทึกเยี่ยม`} onClose={() => setDel(null)}>
             {vs.length === 0 && <p className="muted">ไม่มีรายการบันทึกในช่องนี้</p>}
             <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>{vs.map((v) => (
               <li key={v.id} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #eee' }}>
@@ -345,7 +335,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
         )
       })()}
       {fix && <AdminVisitEdit v={fix} onClose={() => setFix(null)} onSave={(nv, all) => { saveVisitEdit(fix, nv, all); setFix(null) }} />}
-      {edit && doc && edit.slot !== 'day' && <CellEditor date={edit.d} slot={edit.slot} doc={doc} onChange={(next) => save(edit.d, next)} onClose={() => setEdit(null)} planOnly={mode === 'plan'} />}
+      {edit && doc && <CellEditor date={edit.d} slot={edit.slot} doc={doc} onChange={(next) => save(edit.d, next)} onClose={() => setEdit(null)} planOnly={mode === 'plan'} />}
     </section>
   )
 }

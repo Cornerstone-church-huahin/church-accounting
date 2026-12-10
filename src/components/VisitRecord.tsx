@@ -46,7 +46,7 @@ export default function VisitRecord() {
   const vstop = (slot?: string) => 101 + Math.max(0, SLOTS.findIndex((x) => x.k === (slot ?? 'บ่าย')))
   const assigned = [
     ...planDoc.items.map((x) => ({ ...x, g: x.g > 0 ? x.g : vstop(x.slot) })),
-    ...SLOTS.flatMap((sl) => (planDoc.places?.[sl.k] ?? []).map((p) => ({ id: `place:${p}`, name: `📍 ${p}`, g: vstop(sl.k) }))),
+    ...[...SLOTS.map((x) => x.k), 'day' as const].flatMap((k) => (planDoc.places?.[k] ?? []).map((p) => ({ id: `place:${p}`, name: `📍 ${p}`, g: vstop(k) }))),
   ]
   const stopTitle = (g: number) => (g > 100 ? `${SLOTS[g - 101].icon} ภาค${SLOTS[g - 101].k}` : `จุดที่ ${g}`)
   const canPlan = canWrite

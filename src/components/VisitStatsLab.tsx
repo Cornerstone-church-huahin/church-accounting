@@ -137,7 +137,7 @@ export default function VisitStatsLab() {
     const visited = new Map<string, { name: string; v: number }>()
     for (const v of met) { const e = visited.get(v.memberId) ?? { name: v.memberName, v: 0 }; e.v++; visited.set(v.memberId, e) }
     const slotCount: Record<string, number> = { เช้า: 0, บ่าย: 0, ค่ำ: 0 }
-    for (const v of vs) slotCount[slotOfVisit(v, plans.of(v.date))]++
+    for (const v of vs) { const sk = slotOfVisit(v, plans.of(v.date)); slotCount[sk === 'day' ? 'เช้า' : sk]++ }
     const bars = mode === 'year'
       ? Array.from({ length: 12 }, (_, i) => ({ label: monthName(i + 1).slice(0, 3), v: vs.filter((v) => Number(v.date.slice(5, 7)) === i + 1).length }))
       : Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => ({ label: String(i + 1), v: vs.filter((v) => Number(v.date.slice(8, 10)) === i + 1).length }))
