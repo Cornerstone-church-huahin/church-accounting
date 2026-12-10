@@ -627,4 +627,4 @@ export interface YouthDay extends SharedItem { date: string; items: YouthItem[] 
 /** บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อ/ผู้จองที่ผ่อนชำระ · ราคาเป็นสตางค์ (ไม่กำหนด = ไม่คิดยอดค้าง) */
 export interface GravePerson extends SharedItem { no?: number; name: string; /** ยอดที่ตกลงไว้ (สตางค์) */ price?: number; note?: string; tel?: string; /** จำนวนงวดที่ตกลง */ terms?: number; /** งวดละ (สตางค์) */ each?: number; /** เดือนเริ่ม/สิ้นสุดที่ตกลง YYYY-MM (ค.ศ.) */ start?: string; end?: string }
 /** การชำระ 1 ครั้ง: เดือนที่ชำระ ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
-export interface GravePay extends SharedItem { personId: string; ym: string; /** วันที่ในเดือน (ไม่บังคับ) */ day?: number; amount: number; note?: string }
+export interface GravePay extends SharedItem { personId: string; ym: string; /** วันที่ในเดือน (ไม่บังคับ) */ day?: number; amount: number; note?: string; /** event = บันทึกเหตุการณ์ (เช่น เปลี่ยนสิทธิ์) ไม่มีจำนวนเงิน ไม่นับเป็นการชำระ */ kind?: 'event'; /** รูปใบเสร็จ (พาธในที่เก็บข้อมูล) */ receipt?: string }

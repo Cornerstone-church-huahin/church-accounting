@@ -52,4 +52,11 @@ describe('grave', () => {
     expect(a.map((p) => p.price)).toEqual([3_000_000, 3_500_000, 3_500_000, 100_000_000])
     expect(summarize({ price: a[1].price }, [{ ym: '2023-01', amount: 3_499_900 }]).left).toBe(100)
   })
+  it('ledger always/from: whole project span even when done', () => {
+    const P = (ym: string, amount: number) => ({ id: ym + amount, personId: 'p', ym, amount, updated: 0 })
+    const r = ledger(1000, [P('2024-03', 1000)], '2024-05-10', { from: '2024-01', always: true })
+    expect(r.map((x) => `${x.ym}:${x.pay ? 'P' : '-'}:${x.cum}:${x.left}`)).toEqual(['2024-01:-:0:1000', '2024-02:-:0:1000', '2024-03:P:1000:0', '2024-04:-:1000:0', '2024-05:-:1000:0'])
+    expect(ledger(1000, [], '2024-02-01', { from: '2024-01', always: true }).map((x) => x.ym)).toEqual(['2024-01', '2024-02'])
+    expect(ledger(1000, [P('2024-03', 1000)], '2024-02-01', { always: true, span: ['2024-05'] }).map((x) => x.ym)).toEqual(['2024-03', '2024-04', '2024-05'])
+  })
 })
