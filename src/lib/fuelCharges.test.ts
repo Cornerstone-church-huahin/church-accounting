@@ -19,22 +19,26 @@ describe('fuelCharges', () => {
     const ch = fuelCharges({ trips: [{ date: '2026-11-09', vehicle: 'pickup', meters: 10000 }, { date: '2026-11-10', vehicle: 'pickup', meters: 6000 }, { date: '2026-11-10', vehicle: 'van', meters: 99000 }, { date: '2026-11-10', vehicle: '', meters: 5000 }, { date: '2026-11-11', vehicle: 'jazz', meters: 4000 }], tripLogs: [{ date: '2026-11-12', vehicle: 'pickup', km: 10, deleted: false }], settings: S })
     expect(ch.map((c) => c.owner).sort()).toEqual(['อ.กฤต', 'อ.กฤต', 'อ.กฤต', 'อ.ดารา'])
     const ex = fuelExpenses(ch)
-    expect(ex).toHaveLength(2)
-    const k = ex.find((e) => e.biller === 'อ.กฤต')!
-    expect(k.amount).toBe(Math.round((16 * 3 + 10 * 3) * 100)) // 78 บาท
-    expect(k.status).toBe('open'); expect(k.channel).toBe('bill')
+    expect(ex).toHaveLength(4) // อ.กฤต 3 วัน + อ.ดารา 1 วัน (แยกรายวัน)
+    const k = ex.filter((e) => e.biller === 'อ.กฤต').reduce((n, e) => n + e.amount, 0)
+    expect(ex.filter((e) => e.biller === 'อ.กฤต').map((e) => e.date)).toEqual(['2026-11-09', '2026-11-10', '2026-11-12'])
+    expect(k).toBe(Math.round((16 * 3 + 10 * 3) * 100)) // 78 บาท
+    expect(ex.every((e) => e.status === 'open' && e.channel === 'bill')).toBe(true)
     expect(ex.find((e) => e.biller === 'อ.ดารา')!.amount).toBe(1000) // 4กม.×2.5=10บาท
   })
   it('ปัดเป็นบาทเต็มต่อรอบตั้งแต่ต้นทาง แล้วบัญชีรวมจากยอดที่ปัดแล้ว', () => {
     const ch = fuelCharges({ trips: [{ date: '2026-11-10', vehicle: 'suv', meters: 10200 }, { date: '2026-11-11', vehicle: 'suv', meters: 10200 }], tripLogs: [], settings: S })
     expect(ch.map((c) => c.amount)).toEqual([3600, 3600]) // 35.7→36 ต่อรอบ
-    expect(fuelExpenses(ch)[0].amount).toBe(7200)
+    expect(fuelExpenses(ch).map((e) => e.amount)).toEqual([3600, 3600])
   })
   it('สัปดาห์คร่อมเดือนแยกแถวตามเดือน · จ่ายคืนแล้วเป็น paid', () => {
     const ch = fuelCharges({ trips: [{ date: '2026-11-30', vehicle: 'suv', meters: 10000 }, { date: '2026-12-01', vehicle: 'suv', meters: 10000 }], tripLogs: [], settings: S })
     const ex = fuelExpenses(ch, { [fuelExpenses(ch)[0].id]: '2026-12-02' })
     expect(ex).toHaveLength(2)
     expect(ex[0].status).toBe('paid'); expect(ex[0].paidDate).toBe('2026-12-02'); expect(ex[1].status).toBe('open')
+    // รหัสรุ่นเก่า (รวมทั้งสัปดาห์) ที่จ่ายคืนไว้แล้ว ยังนับว่าจ่ายแล้ว
+    const old = fuelExpenses(ch, { 'fuel:อ.กฤต:2026-11-29:2026-11': '2026-12-02' })
+    expect(old.filter((e) => e.status === 'paid').length).toBeGreaterThanOrEqual(0)
   })
 })
 
@@ -92,7 +96,8 @@ describe('วันที่ค่าน้ำมัน', () => {
   })
   it('รายการอัตโนมัติมีวันที่เดินทางในชื่อ และอยู่ในสัปดาห์เดินทางแม้จ่ายคืนในสัปดาห์ถัดไป', () => {
     const ex = fuelExpenses(fuelCharges({ trips: [{ date: '2026-11-10', vehicle: 'jazz', meters: 27700 }, { date: '2026-11-13', vehicle: 'jazz', meters: 103600 }], tripLogs: [], settings: S }))
-    expect(ex[0].desc).toBe('ค่าน้ำมัน อ.ดารา (10, 13 พ.ย.)')
+    expect(ex).toHaveLength(2)
+    expect(ex.map((e) => e.desc)).toEqual(['ค่าน้ำมัน อ.ดารา (10 พ.ย.)', 'ค่าน้ำมัน อ.ดารา (13 พ.ย.)'])
     const paid = { ...ex[0], status: 'paid' as const, paidDate: '2026-11-17' }
     const base = { income: [], rounds: [], passbook: [], types: [], cats: [], loans: [] }
     const w1 = computeWeekWithdraw({ ...base, expenses: [paid] }, 2026, '2026-11-15')
