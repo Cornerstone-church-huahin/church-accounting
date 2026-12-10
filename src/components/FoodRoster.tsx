@@ -45,6 +45,7 @@ export default function FoodRoster() {
   const [occasion, setOccasion] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
+  const [status, setStatus] = useState<'booked' | 'paid'>('booked')
   const [slip, setSlip] = useState('')
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<string | null>(null)
@@ -52,14 +53,14 @@ export default function FoodRoster() {
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const pages = monthPages(start, count)
 
-  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setSlip(s?.slip ?? ''); setEdit(date) }
+  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setStatus(s?.status ?? 'booked'); setSlip(s?.slip ?? ''); setEdit(date) }
   const save = () => {
     if (!edit) return
     const id = `food-${edit}`
     const amt = amount.trim() ? parseBaht(amount) : 0
     if (Number.isNaN(amt) || amt < 0) { setMsg('จำนวนเงินไม่ถูกต้อง — พิมพ์เป็นตัวเลข เช่น 1500'); return }
     if (!donor.trim() && !occasion.trim() && !amt && !note.trim() && !slip) slots.put([{ id, updated: 0, date: edit, donor: '', occasion: '', deleted: true }])
-    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(slip ? { slip } : {}) }])
+    else slots.put([{ id, updated: 0, date: edit, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, ...(note.trim() ? { note: note.trim() } : {}), ...(slip ? { slip } : {}) }])
     setEdit(null); setMsg('บันทึกแล้ว')
   }
   const els = () => refs.current.filter((e): e is HTMLDivElement => !!e)
@@ -74,6 +75,11 @@ export default function FoodRoster() {
           <div className="field"><label htmlFor="fr-occ">เนื่องในโอกาส</label><input id="fr-occ" className="input" maxLength={30} list="fr-occs" value={occasion} onChange={(e) => setOccasion(e.target.value)} placeholder="พิมพ์เอง หรือเลือกจากรายการ" /><span className="small muted">{occasion.length}/30</span>
             <datalist id="fr-occs">{OCCASIONS.map((o) => <option key={o} value={o} />)}</datalist></div>
           <div className="field"><label htmlFor="fr-amt">จำนวนเงิน (บาท)</label><input id="fr-amt" className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="เช่น 1,500 (ไม่ใส่ก็ได้)" /></div>
+          <div className="field"><label htmlFor="fr-status">สถานะ</label>
+            <div className="row" style={{ gap: 8 }} role="radiogroup" aria-label="สถานะการถวาย">
+              <button type="button" id="fr-status" role="radio" aria-checked={status === 'booked'} className={`btn ${status === 'booked' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setStatus('booked')}>จอง</button>
+              <button type="button" role="radio" aria-checked={status === 'paid'} className={`btn ${status === 'paid' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setStatus('paid')}>✓ จ่ายแล้ว</button>
+            </div></div>
           <div className="field"><label htmlFor="fr-note">หมายเหตุเพิ่มเติม (ไม่บังคับ)</label><textarea id="fr-note" className="input" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนแล้ว / ขอเมนูไม่เผ็ด" /></div>
           <div className="field"><label htmlFor="fr-slip">สลิปการโอน (ไม่บังคับ){slip ? ' — มีแล้ว เลือกใหม่เพื่อแทนที่' : ''}</label>
             <input id="fr-slip" className="input" type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); uploadSlip(f).then((p) => { setSlip(p); setMsg('แนบสลิปแล้ว') }).catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false)) }} />

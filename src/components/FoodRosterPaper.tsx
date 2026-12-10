@@ -37,8 +37,8 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                   <FoodIcon kind={ICONS[months.indexOf(x) % 3][1]} size={44} />
                 </div>
                 <table className="sheetpaper sheetpaper--foodrow sheetpaper--food3" aria-label={`ตารางถวายอาหาร เดือน${monthName(x.m)} ${be(x.y)}`} style={{ background: '#fff' }}>
-                  <colgroup><col style={{ width: '15%' }} /><col style={{ width: '31%' }} /><col style={{ width: '31%' }} /><col style={{ width: '23%' }} /></colgroup>
-                  <thead><tr><th>วันที่<br /><small>Date</small></th><th>ชื่อผู้ถวาย<br /><small>Donor</small></th><th>เนื่องในโอกาส<br /><small>Occasion</small></th><th>จำนวนเงิน<br /><small>Amount (฿)</small></th></tr></thead>
+                  <colgroup><col style={{ width: '14%' }} /><col style={{ width: '28%' }} /><col style={{ width: '27%' }} /><col style={{ width: '12%' }} /><col style={{ width: '19%' }} /></colgroup>
+                  <thead><tr><th>วันที่<br /><small>Date</small></th><th>ชื่อผู้ถวาย<br /><small>Donor</small></th><th>เนื่องในโอกาส<br /><small>Occasion</small></th><th>สถานะ<br /><small>Status</small></th><th>จำนวนเงิน<br /><small>Amount (฿)</small></th></tr></thead>
                   <tbody>
                     {Array.from({ length: ROWS }, (_, i) => {
                       const d = sun[i], s = d && !blank ? slots.get(d) : undefined
@@ -47,12 +47,13 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                           <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 17, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}{onInfo && d && (s?.note || s?.slip) && <span className="no-print" style={{ marginLeft: 4 }}>{s.note && <button type="button" aria-label="ดูหมายเหตุ" title="ดูหมายเหตุ" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>📝</button>}{s.slip && <button type="button" aria-label="ดูสลิป" title="ดูสลิป" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>🧾</button>}</span>}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#8a3b00', fontWeight: 800 } : undefined}>{s?.occasion ?? ''}</td>
+                          <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 12, ...(s?.donor ? { background: '#fff3c4', color: s.status === 'paid' ? '#0b6b2e' : '#b45309' } : {}) }}>{s?.donor ? (s.status === 'paid' ? '✓ จ่ายแล้ว' : 'จอง') : ''}</td>
                           <td style={{ textAlign: 'right', ...(s?.donor ? { background: '#fff3c4', color: '#0b6b2e', fontWeight: 800 } : {}) }}>{s?.amount ? fmtBaht(s.amount, { dec: s.amount % 100 !== 0 }) : ''}</td>
                         </tr>
                       )
                     })}
                   </tbody>
-                  <tfoot><tr style={{ background: '#e4edf7' }}><td colSpan={3} style={{ textAlign: 'right', fontWeight: 800 }}>รวม / Total</td><td style={{ textAlign: 'right', fontWeight: 800, color: '#0b6b2e' }}>{!blank && sum(sun) ? fmtBaht(sum(sun), { dec: sum(sun) % 100 !== 0 }) : ''}</td></tr></tfoot>
+                  <tfoot><tr style={{ background: '#e4edf7' }}><td colSpan={4} style={{ textAlign: 'right', fontWeight: 800 }}>รวม / Total</td><td style={{ textAlign: 'right', fontWeight: 800, color: '#0b6b2e' }}>{!blank && sum(sun) ? fmtBaht(sum(sun), { dec: sum(sun) % 100 !== 0 }) : ''}</td></tr></tfoot>
                 </table>
               </section>
             )
