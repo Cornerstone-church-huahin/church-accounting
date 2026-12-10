@@ -80,14 +80,14 @@ export function fuelCharges(a: { trips: { date: string; vehicle: string; meters:
 }
 
 /**
- * รายจ่ายอัตโนมัติ: 1 แถวต่อ (เจ้าของรถ, สัปดาห์ใบวันอาทิตย์, เดือน) ปัดเป็นบาทเต็ม
+ * รายจ่ายอัตโนมัติ: 1 แถวต่อ (เจ้าของรถ, วัน) ปัดเป็นบาทเต็ม
  * ยังไม่จ่ายคืน = ค้างจ่าย/รอคืนเงิน (นับเป็นรายจ่ายและขึ้น “ต้องเบิก”) · จ่ายคืนแล้ว (paid มีวันที่) = จ่ายแล้ว
  */
 export function fuelExpenses(charges: FuelCharge[], paid: Record<string, string> = {}): ExpenseEntry[] {
   const g = new Map<string, { owner: string; sunday: string; ym: string; last: string; amount: number; days: string[] }>()
   for (const c of charges) {
     const sunday = sheetSunday(c.date), ym = c.date.slice(0, 7)
-    const id = `fuel:${c.owner}:${sunday}:${ym}`
+    const id = `fuel:${c.owner}:${c.date}` // 1 แถวต่อ (เจ้าของรถ, วัน)
     const x = g.get(id) ?? { owner: c.owner, sunday, ym, last: c.date, amount: 0, days: [] }
     x.days.push(c.date); x.amount += c.amount; if (c.date > x.last) x.last = c.date; g.set(id, x)
   }
@@ -95,7 +95,7 @@ export function fuelExpenses(charges: FuelCharge[], paid: Record<string, string>
   for (const [id, x] of g) {
     const amount = Math.round(x.amount / 100) * 100
     if (amount <= 0) continue
-    const pd = paid[id]
+    const pd = paid[id] ?? paid[`fuel:${x.owner}:${x.sunday}:${x.ym}`] // จ่ายคืนไว้แล้วตามรหัสรุ่นเก่า (รวมทั้งสัปดาห์) ยังนับว่าจ่ายแล้ว
     out.push({ id, updated: 1, channel: 'bill', date: x.last, amount, desc: fuelDesc(x.owner, daysText(x.days)), catId: FUEL_CAT, biller: x.owner, who: x.owner, derived: 'fuel' as const, status: pd ? 'paid' : 'open', ...(pd ? { paidDate: pd, method: 'cash' as const } : {}) })
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
