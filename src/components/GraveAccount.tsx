@@ -3,6 +3,7 @@ import MoneyInput from './MoneyInput'
 import GraveFiles from './GraveFiles'
 import Sheet from './Sheet'
 import GraveDonors from './GraveDonors'
+import GraveAdvances from './GraveAdvances'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
@@ -264,15 +265,16 @@ function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; o
 
 /** งานสุสาน: สลับระหว่าง “ผู้ซื้อ” (ค่าสุสาน) กับ “ผู้ถวาย” (เงินถวาย + เงื่อนไข + ไฟล์) */
 export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
-  const [tab, setTab] = useState<'buy' | 'give'>('buy')
+  const [tab, setTab] = useState<'buy' | 'give' | 'adv'>('buy')
   return (
     <>
       <p role="note" style={{ color: '#c4332a', fontWeight: 700, fontSize: 14, lineHeight: 1.35, margin: '0.3rem 0' }}>หมายเหตุ: ข้อมูลนี้ใช้ตรวจสอบสถานะการผ่อนชำระหลุมสุสานเบื้องต้นเท่านั้น (ยังไม่รวมยอดหักลบทางบัญชีสุสานทั้งหมด)</p>
-      <div className="row" style={{ gap: 6, margin: '0.2rem 0' }}>
-        <button type="button" className={tab === 'buy' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'buy'} onClick={() => setTab('buy')}>⚰️ ผู้ซื้อสุสาน</button>
+      <div className="row" style={{ gap: 6, margin: '0.2rem 0', flexWrap: 'nowrap' }}>
+        <button type="button" className={tab === 'buy' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'buy'} onClick={() => setTab('buy')}>⚰️ ผู้ซื้อ</button>
         <button type="button" className={tab === 'give' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'give'} onClick={() => setTab('give')}>🙏 ผู้ถวาย</button>
+        <button type="button" className={tab === 'adv' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'adv'} onClick={() => setTab('adv')}>🤝 ผู้สำรอง</button>
       </div>
-      {tab === 'buy' ? <GraveBuyers canEdit={canEdit} /> : <GraveDonors canEdit={canEdit} />}
+      {tab === 'buy' ? <GraveBuyers canEdit={canEdit} /> : tab === 'give' ? <GraveDonors canEdit={canEdit} /> : <GraveAdvances canEdit={canEdit} />}
     </>
   )
 }
