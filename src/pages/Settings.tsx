@@ -10,6 +10,7 @@ import { useMembers, useRole } from '../lib/members'
 import { fmtBaht, newId, parseBaht, todayISO } from '../lib/money'
 import { autoActivities } from '../lib/fundActs'
 import QuotaMeter from '../components/QuotaMeter'
+import TimeMachine from '../components/TimeMachine'
 import { DEFAULT_REPO, deleteFile, fileAt, fileHistory, getSync, listDir, saveSync, testSync } from '../lib/sync'
 import InstallApp from '../components/InstallApp'
 import { WORK_LEVELS, workLevelHelp, WORK_LEVEL_LABEL, workLevelOf, type Member, type WorkLevel } from '../lib/access'
@@ -45,6 +46,7 @@ export default function Settings() {
       {can(role, 'settings') && <Types />}
       {can(role, 'settings') && <ExpenseCatsCard />}
       {can(role, 'settings') && <DataClean />}
+      {role === 'admin' && !!cfg && <Fold id="h-tm" title={<>⏪ ย้อนข้อมูลกลับไปวันก่อนหน้า (7 วัน)</>}><TimeMachine /></Fold>}
       <Fold id="h-inst" title="📲 ติดตั้งเป็นแอป"><InstallApp /></Fold>
       {!staffOnly && <Connect />}
       {can(role, 'income') && !staffOnly && <Reader />}

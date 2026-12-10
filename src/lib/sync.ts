@@ -363,3 +363,28 @@ export async function fileAt<T>(cfg: SyncConfig, file: string, sha: string): Pro
   const d = JSON.parse(b64decode(j.content)) as { items?: T[] } | T[]
   return Array.isArray(d) ? d : d.items ?? []
 }
+
+// ---------- ย้อนข้อมูลทั้งระบบ (ตามประวัติ commit) ----------
+/** รุ่น (commit) ล่าสุดก่อนเวลาที่ระบุ · null = ไม่มีประวัติก่อนหน้านั้น */
+export async function commitBefore(cfg: SyncConfig, iso: string): Promise<string | null> {
+  const r = await api(cfg, `commits?until=${encodeURIComponent(iso)}&per_page=1`)
+  if (!r.ok) throw new Error(`อ่านประวัติไม่สำเร็จ (${r.status})`)
+  const j = (await r.json()) as { sha: string }[]
+  return j[0]?.sha ?? null
+}
+/** ไฟล์ .json ที่รากของ repo ณ รุ่นที่ระบุ: ชื่อไฟล์ → blob sha */
+export async function jsonTree(cfg: SyncConfig, ref: string): Promise<Map<string, string>> {
+  const r = await api(cfg, `git/trees/${ref}?recursive=1`)
+  if (!r.ok) throw new Error(`อ่านรายการไฟล์ไม่สำเร็จ (${r.status})`)
+  const j = (await r.json()) as { tree: { path: string; type: string; sha: string }[]; truncated?: boolean }
+  if (j.truncated) throw new Error('รายการไฟล์ใหญ่เกินไป อ่านไม่ครบ')
+  return new Map(j.tree.filter((x) => x.type === 'blob' && !x.path.includes('/') && x.path.endsWith('.json')).map((x) => [x.path, x.sha]))
+}
+/** รายการข้อมูลในไฟล์ (blob) */
+export async function blobItems<T extends SharedItem>(cfg: SyncConfig, sha: string): Promise<T[]> {
+  const r = await api(cfg, `git/blobs/${sha}`)
+  if (!r.ok) throw new Error(`อ่านไฟล์ไม่สำเร็จ (${r.status})`)
+  const j = (await r.json()) as { content: string }
+  const d = JSON.parse(b64decode(j.content)) as { items?: T[] } | T[]
+  return Array.isArray(d) ? d : d.items ?? []
+}
