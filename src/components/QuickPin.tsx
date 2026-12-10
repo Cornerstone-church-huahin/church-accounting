@@ -140,7 +140,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
           {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะชื่อได้เลย</span>}
         </div>)}
       <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
-        <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
+        <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin()} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : fresh ? '📍 เช็คอิน · เริ่มรอบใหม่ จุดที่ 1' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
