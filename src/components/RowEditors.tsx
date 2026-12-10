@@ -6,6 +6,7 @@ import Sheet from './Sheet'
 import StoredImage, { LocalImage } from './StoredImage'
 import CatalogManager, { type CatalogOps } from './CatalogManager'
 import { fmtDate, newId } from '../lib/money'
+import { expFiles, filesField } from '../lib/expFiles'
 import type { ExpenseCat, ExpenseEntry, FundActivity, FundSub, IncomeEntry, IncomeType } from '../lib/types'
 
 /**
@@ -132,10 +133,11 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
 }
 
 /** แตะแถวในใบเบิก-จ่ายเงินสดเพื่อแก้ไข (หรือแตะแถวว่างเพื่อเพิ่ม) */
-export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, onClose, onManage, onUpload, subs, defaultSub, subOps, subsOnly, acts }: {
+export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, onClose, onManage, onUpload, onDropFile, subs, defaultSub, subOps, subsOnly, acts }: {
   subsOnly?: boolean; /** โหมดกิจกรรม: เลือกกิจกรรม → หมวด */ acts?: FundActivity[]
   /** กองทุนที่มีหมวด: ตัวเลือกหมวด + หมวดเริ่มต้น + เพิ่ม/ลบหมวด */ subs?: FundSub[]; defaultSub?: string; subOps?: CatalogOps
-  /** แนบรูปบิล/สลิปเป็นหลักฐาน (อัปโหลดแล้วคืนที่เก็บรูป) */ onUpload?: (f: File) => Promise<{ path: string; name: string }>
+  /** แนบรูปบิล/สลิปเป็นหลักฐาน (อัปโหลดแล้วคืนที่เก็บรูป) · แนบได้หลายไฟล์ */ onUpload?: (f: File) => Promise<{ path: string; name: string }>
+  /** เอารูปที่เลือกออก/ลบรายการ: ลบไฟล์ออกจากที่เก็บ */ onDropFile?: (path: string) => void
   /** แอดมิน: เพิ่ม/แก้ชื่อ/ลบรายการจ่ายจากป๊อปอัพนี้ได้ (ข้อมูลชุดเดียวกับตั้งค่า) */ onManage?: CatalogOps
 
   entry: ExpenseEntry | null; cats: ExpenseCat[]; defaultDate: string; onSave: (e: ExpenseEntry) => string | null; onDelete?: (e: ExpenseEntry) => void; onClose: () => void
@@ -148,7 +150,8 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
   const [note, setNote] = useState(entry?.requester ?? entry?.note ?? '')
   const [payee, setPayee] = useState(entry?.who ?? '')
   const [biller, setBiller] = useState(entry?.biller ?? '')
-  const [pic, setPic] = useState<File | null>(null)
+  const [kept, setKept] = useState(() => expFiles(entry))
+  const [picks, setPicks] = useState<File[]>([])
   const [subId, setSubId] = useState(entry?.subId ?? defaultSub ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -159,14 +162,16 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
     if (acts?.length && !subId) errs.push('เลือกกิจกรรมและหมวดของกิจกรรม (ถ้ากิจกรรมยังไม่มีหมวด ให้เพิ่มหมวดก่อน)')
     if (!amount || amount <= 0) errs.push('ใส่จำนวนเงินมากกว่า 0')
     if (errs.length) return setErr(errs.join('\n'))
-    let file = entry?.file
-    if (pic && onUpload) { setBusy(true); try { file = await onUpload(pic) } catch (e) { setBusy(false); return setErr(e instanceof Error ? e.message : 'แนบรูปไม่สำเร็จ') } setBusy(false) }
-    const { requester: _r, who: _w, catId: _c, biller: _b, subId: _s, ...rest } = entry ?? ({} as ExpenseEntry)
-    void _r; void _w; void _c; void _b; void _s
+    const files = [...kept]
+    if (picks.length && onUpload) { setBusy(true); try { for (const f of picks) files.push(await onUpload(f)) } catch (e) { setBusy(false); return setErr(e instanceof Error ? e.message : 'แนบรูปไม่สำเร็จ') } setBusy(false) }
+    const { requester: _r, who: _w, catId: _c, biller: _b, subId: _s, file: _f, files: _fs, ...rest } = entry ?? ({} as ExpenseEntry)
+    void _r; void _w; void _c; void _b; void _s; void _f; void _fs
     const e = { ...rest, id: entry?.id ?? newId('ex'), updated: 0, channel: entry?.channel ?? 'manual', date, amount, desc: desc.trim(), status: entry?.status ?? 'paid', paidDate: entry?.paidDate ?? date, method: entry?.method ?? 'cash',
-      ...(catId ? { catId } : {}), ...(note.trim() ? { requester: note.trim() } : {}), ...(payee.trim() ? { who: payee.trim() } : {}), ...(biller ? { biller } : {}), ...(file ? { file } : {}), ...(subs?.length ? { subId } : {}) } as ExpenseEntry
+      ...(catId ? { catId } : {}), ...(note.trim() ? { requester: note.trim() } : {}), ...(payee.trim() ? { who: payee.trim() } : {}), ...(biller ? { biller } : {}), ...filesField(files), ...(subs?.length ? { subId } : {}) } as ExpenseEntry
     const r = onSave(e)
-    if (r) setErr(r); else onClose()
+    if (r) return setErr(r)
+    for (const p of expFiles(entry)) if (!kept.some((k) => k.path === p.path)) onDropFile?.(p.path)
+    onClose()
   }
   return (
     <Sheet title={entry ? 'แก้ไขรายการในใบเบิก-จ่ายเงินสด' : 'เพิ่มรายการในใบเบิก-จ่ายเงินสด'} onClose={onClose}>
@@ -180,7 +185,16 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
       <div className="field"><label htmlFor="ere-desc">รายการ (แก้ข้อความได้)</label><input id="ere-desc" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       <div className="field"><label>จำนวนเงิน (บาท)</label><MoneyInput value={amount} onChange={setAmount} /></div>
       <div className="field"><label htmlFor="ere-note">หมายเหตุ</label><input id="ere-note" className="input" value={note} placeholder="พิมพ์อะไรก็ได้ เช่น มน.เสาวคน สำรองจ่าย" onChange={(e) => setNote(e.target.value)} /></div>
-      {onUpload && <div className="field"><label htmlFor="ere-file">รูปบิล / สลิป / รูปสำรองจ่าย (แนบเป็นหลักฐาน){entry?.file && !pic ? ' — มีแล้ว เลือกใหม่เพื่อแทนที่' : ''}</label><input id="ere-file" className="input" type="file" accept="image/*" onChange={(e) => setPic(e.target.files?.[0] ?? null)} />{entry?.file && !pic && <StoredImage path={entry.file.path} alt="รูปที่แนบไว้" />}</div>}
+      {onUpload && (
+        <div className="field">
+          <label htmlFor="ere-file">รูปบิล / สลิป / รูปสำรองจ่าย (เลือกได้หลายรูป){kept.length + picks.length > 0 ? ` — ${kept.length + picks.length} รูป` : ''}</label>
+          <input id="ere-file" className="input" type="file" accept="image/*" multiple onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) setPicks((p) => [...p, ...fs]) }} />
+          <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
+            {kept.map((k) => <div key={k.path || k.name} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6 }}>{k.path ? <StoredImage path={k.path} alt={`รูปที่แนบไว้ ${k.name}`} /> : <span className="small muted">{k.name}</span>}<button type="button" className="mini" onClick={() => setKept((a) => a.filter((x) => x !== k))}>✕ เอารูปนี้ออก</button></div>)}
+            {picks.map((f, i) => <div key={`${f.name}${i}`} style={{ border: '1px dashed var(--line)', borderRadius: 8, padding: 6 }}><LocalImage file={f} alt={`รูปที่เลือก ${f.name}`} /><button type="button" className="mini" onClick={() => setPicks((a) => a.filter((_, j) => j !== i))}>✕ ไม่เอารูปนี้</button></div>)}
+          </div>
+        </div>
+      )}
       <PersonField id="ere-biller" value={biller} onChange={setBiller} />
       <PayeeField id="ere-pay" value={payee} onChange={setPayee} />
       {err && <p className="err" role="alert">{err}</p>}

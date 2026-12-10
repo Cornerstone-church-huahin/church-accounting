@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { expFiles } from '../lib/expFiles'
 import { useRole } from '../lib/members'
 import { canSeeActivityMoney } from '../lib/access'
 import { computeWeekWithdraw } from '../lib/useWeekWithdraw'
@@ -120,7 +121,7 @@ export default function WeekFile({ year, a, sunday, church }: { year: number; a:
   const nFundInc = incomeRows.filter((x) => types.find((t) => t.id === x.typeId)?.fund).length
   const nIncPg = Math.max(1, Math.ceil((incomeRows.length - nFundInc) / 20)) + (nFundInc > 0 ? Math.ceil(nFundInc / 20) : 0)
   const ordered = [...entries].sort((x, y) => x.date.localeCompare(y.date) || x.updated - y.updated)
-  const expPhotos = ordered.map((x, i) => ({ x, no: i + 1 })).filter((p) => p.x.file?.path)
+  const expPhotos = ordered.flatMap((x, i) => expFiles(x).filter((f) => f.path).map((f, k) => ({ x: { ...x, id: k ? `${x.id}#${k}` : x.id, file: f } as ExpenseEntry, no: i + 1 })))
   // รูปหลักฐานของรายรับ (แนบหลายรูปต่อรายการ) ต่อท้าย: ติดป้าย "รับ"
   const incPhotos = incomeRows.flatMap((x) => (x.photos ?? []).map((ph, k) => ({ x: { id: `${x.id}#${k}`, desc: `${types.find((t) => t.id === x.typeId)?.name ?? ''}${x.note ? ` ${x.note}` : ''}`, amount: x.amount, date: x.date, file: ph } as ExpenseEntry, no: 0, inc: true as const })))
   const photos = [...expPhotos.map((p) => ({ ...p, inc: false as boolean })), ...incPhotos]

@@ -25,7 +25,8 @@ import { addDays, fmtBaht, fmtDate, fmtDateLong, newId, sheetSunday, sundaysOf, 
 import { downloadPdf } from '../lib/pdf'
 import PersonField from '../components/PersonField'
 import PayeeField from '../components/PayeeField'
-import ImageViewer from '../components/ImageViewer'
+import AttachViewer from '../components/AttachViewer'
+import { expFiles, filesField } from '../lib/expFiles'
 import { cacheImage } from '../lib/imageCache'
 import { loanExpenseRows, loanFlows, type FundScope } from '../lib/fundScope'
 import { useBalances } from '../lib/useBalances'
@@ -103,7 +104,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
   const [form, setForm] = useState<{ entry: ExpenseEntry | null; channel: Channel } | null>(null)
   const [scanFiles, setScanFiles] = useState<File[] | null>(null) // สแกนใบเบิก-จ่ายเงินสดที่เขียนมือไว้
   const [rowEdit, setRowEdit] = useState<{ entry: ExpenseEntry | null } | null>(null)
-  const [viewer, setViewer] = useState<{ id: string; path: string; name: string; title: string } | null>(null)
+  const [viewer, setViewer] = useState<{ files: { path: string; name: string }[]; title: string } | null>(null)
   const [flow, setFlow] = useState<{ channel: Channel; file?: File } | null>(null)
   const [payFor, setPayFor] = useState<ExpenseEntry | null>(null)
   const [scope, setScope] = useState<'week' | 'year'>('year')
@@ -182,7 +183,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     void cacheImage(path, data)
     return { path, name: file.name }
   }
-  const del = (x: ExpenseEntry) => { if (confirm(`ลบรายการ ${x.desc || catName(x.catId)} ${fmtBaht(x.amount)} ?`) && exp.remove(x.id)) void dropFile(x.file?.path) }
+  const del = (x: ExpenseEntry) => { if (confirm(`ลบรายการ ${x.desc || catName(x.catId)} ${fmtBaht(x.amount)} ?`) && exp.remove(x.id)) for (const f of expFiles(x)) void dropFile(f.path) }
 
   const weekDefaultDate = (() => { const t = todayISO(); return sheetSunday(t) === sunday ? t : sunday })()
   const card = (x: ExpenseEntry) => (
@@ -190,7 +191,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
         <span className="grow">
           <b>{x.desc || catName(x.catId)}</b><br />
-          <span className="small muted">{CH[x.channel].dateLabel} {fmtDate(x.date)}{x.who ? ` · ${x.who}` : ''} · {catName(x.catId)}{x.file ? ' · 📎' : ''}</span><br />
+          <span className="small muted">{CH[x.channel].dateLabel} {fmtDate(x.date)}{x.who ? ` · ${x.who}` : ''} · {catName(x.catId)}{expFiles(x).length ? ` · 📎${expFiles(x).length > 1 ? expFiles(x).length : ''}` : ''}</span><br />
           {x.channel === 'manual'
             ? <span className="small muted">จ่ายด้วย{x.method === 'transfer' ? 'โอน' : 'เงินสด'}</span>
             : x.status === 'open'
@@ -250,8 +251,8 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     return (
       <>
         {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
-        <div className="no-print"><VoucherPaper hideFundSheet church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} entries={can(role, 'detail') ? [...weekAll.map(sheetOf)] : [...maskExpenses(weekAll.map(sheetOf))]} sunday={sunday} summary={can(role, 'detail') ? weekSummary : { ...weekSummary, pending: maskPending(weekSummary.pending) }} noDownload={!fourTools} fourTools={fourTools} noBalance={!canSeeBalances(role)} onFileClick={(x) => x.file && setViewer({ id: x.id, path: x.file.path, name: x.file.name, title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} /></div>
-        {viewer && <ImageViewer path={viewer.path} name={viewer.name} title={viewer.title} onClose={() => setViewer(null)} />}
+        <div className="no-print"><VoucherPaper hideFundSheet church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} entries={can(role, 'detail') ? [...weekAll.map(sheetOf)] : [...maskExpenses(weekAll.map(sheetOf))]} sunday={sunday} summary={can(role, 'detail') ? weekSummary : { ...weekSummary, pending: maskPending(weekSummary.pending) }} noDownload={!fourTools} fourTools={fourTools} noBalance={!canSeeBalances(role)} onFileClick={(x) => expFiles(x).length > 0 && setViewer({ files: expFiles(x), title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} /></div>
+        {viewer && <AttachViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
       </>
     )
   }
@@ -259,32 +260,14 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     <>
       {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
       <div className="no-print">
-        <VoucherPaper church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} entries={[...weekAll.map(sheetOf), ...(fund && (fcat === 'all' || fcat === '') ? loanExpenseRows(fund).filter((x) => sheetSunday(x.date) === sunday) : [])]} sunday={sunday} summary={weekSummary} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onFileClick={(x) => x.file && setViewer({ id: x.id, path: x.file.path, name: x.file.name, title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} onRowClick={canWrite ? (x) => { if (x && /^(fx:|l[nrbq]:)/.test(x.id)) return; const o = x && all.find((e) => e.id === x.id); if (o?.derived) { if (o.status === 'open') setPayFor(o); return } if (o && o.channel !== 'manual') setForm({ entry: o, channel: o.channel }); else setRowEdit({ entry: o ?? null }) } : undefined} />
+        <VoucherPaper church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} entries={[...weekAll.map(sheetOf), ...(fund && (fcat === 'all' || fcat === '') ? loanExpenseRows(fund).filter((x) => sheetSunday(x.date) === sunday) : [])]} sunday={sunday} summary={weekSummary} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onFileClick={(x) => expFiles(x).length > 0 && setViewer({ files: expFiles(x), title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} onRowClick={canWrite ? (x) => { if (x && /^(fx:|l[nrbq]:)/.test(x.id)) return; const o = x && all.find((e) => e.id === x.id); if (o?.derived) { if (o.status === 'open') setPayFor(o); return } if (o && o.channel !== 'manual') setForm({ entry: o, channel: o.channel }); else setRowEdit({ entry: o ?? null }) } : undefined} />
         {canWrite && !fid && !compact && <p className="muted small sheethint">แตะแถวในใบเพื่อแก้ไข หรือแตะแถวว่างเพื่อเพิ่มรายการ · เปลี่ยนสัปดาห์ด้วยลูกศรด้านบน ใบจะเปลี่ยนตาม</p>}
-        {!fid && !compact && <SheetEntryList title="รายการในใบนี้ (เรียงตามวันที่)" canWrite={canWrite} items={weekAll.map(sheetOf).map((x) => ({ id: x.id, date: x.date, updated: x.updated, title: x.desc || catName(x.catId), sub: [x.requester || x.note, x.biller ? `ผู้วางบิล ${x.biller}` : '', x.who ? `ผู้รับเงิน ${x.who}` : '', x.file ? '📎' : ''].filter(Boolean).join(' · '), amount: x.amount }))}
+        {!fid && !compact && <SheetEntryList title="รายการในใบนี้ (เรียงตามวันที่)" canWrite={canWrite} items={weekAll.map(sheetOf).map((x) => ({ id: x.id, date: x.date, updated: x.updated, title: x.desc || catName(x.catId), sub: [x.requester || x.note, x.biller ? `ผู้วางบิล ${x.biller}` : '', x.who ? `ผู้รับเงิน ${x.who}` : '', expFiles(x).length ? '📎' : ''].filter(Boolean).join(' · '), amount: x.amount }))}
           onEdit={(id) => { const x = all.find((e) => e.id === id); if (!x || x.derived) return; if (x.channel === 'manual') setRowEdit({ entry: x }); else setForm({ entry: x, channel: x.channel }) }} onDelete={(id) => { const x = all.find((e) => e.id === id); if (x && !x.derived) del(x) }} />}
       </div>
-      {viewer && <ImageViewer path={viewer.path} name={viewer.name} title={viewer.title} onClose={() => setViewer(null)}
-        {...(canWrite && all.some((e) => e.id === viewer.id) ? {
-          onReplace: async (f: File) => {
-            const cur = all.find((e) => e.id === viewer.id)
-            if (!cur) throw new Error('ไม่พบรายการนี้แล้ว')
-            const pic = await uploadPic(f)
-            if (!pic.path) throw new Error('ต้องเชื่อมต่อออนไลน์ก่อนจึงเปลี่ยนรูปได้')
-            if (!exp.put([{ ...cur, file: pic, updated: 0 }])) throw new Error('สิทธิ์ของท่านเปลี่ยนรูปไม่ได้')
-            void dropFile(cur.file?.path)
-            setViewer({ ...viewer, path: pic.path, name: pic.name })
-          },
-          onRemove: async () => {
-            const cur = all.find((e) => e.id === viewer.id)
-            if (!cur) throw new Error('ไม่พบรายการนี้แล้ว')
-            if (!exp.put([{ ...cur, file: undefined, updated: 0 }])) throw new Error('สิทธิ์ของท่านลบรูปไม่ได้')
-            void dropFile(cur.file?.path)
-            setViewer(null)
-          },
-        } : {})} />}
+      {viewer && <AttachViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
       {scanFiles && <VoucherScan files={scanFiles} from={addDays(sunday, -6)} to={sunday} sunday={sunday} year={year} cats={cats.list} existing={all} fundId={fid} onClose={() => setScanFiles(null)} onSave={(es) => { const ok = exp.put(es); if (ok) { const w = sheetSunday(es[0].date); if (sundays.includes(w)) setSunday(w) } return ok }} />}
-      {rowEdit && <ExpenseRowEditor subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onManage={expOps} onUpload={uploadPic} entry={rowEdit.entry} cats={cats.list} defaultDate={weekDefaultDate} onClose={() => setRowEdit(null)} onDelete={del}
+      {rowEdit && <ExpenseRowEditor subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onManage={expOps} onUpload={uploadPic} onDropFile={(p) => void dropFile(p)} entry={rowEdit.entry} cats={cats.list} defaultDate={weekDefaultDate} onClose={() => setRowEdit(null)} onDelete={del}
         onSave={(e) => { if (yearOf(e.date) !== year) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!exp.put([fid ? { ...e, fundId: fid } : e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; const w = sheetSunday(e.date); if (sundays.includes(w)) setSunday(w); return null }} />}
       {!fid && !compact && <div className="subtabs subtabs--out no-print" role="tablist" aria-label="ช่องบันทึกรายจ่าย">
         {tab('manual', 1, 'บันทึกด้วยมือ', of('manual').length)}
@@ -338,14 +321,14 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
       )}
 
       {flow && <ExpenseFlow year={year} fundId={fid} channel={flow.channel} initialFile={flow.file} exp={exp} onClose={() => setFlow(null)} />}
-      {form && <ExpenseForm year={year} fundId={fid} entry={form.entry} channel={form.channel} exp={exp} onClose={() => setForm(null)} />}
+      {form && <ExpenseForm year={year} fundId={fid} entry={form.entry} channel={form.channel} exp={exp} onClose={() => setForm(null)} onDropFile={(p) => void dropFile(p)} />}
       {payFor && <MarkPaid entry={payFor} exp={exp} onClose={() => setPayFor(null)} />}
     </>
   )
 }
 
 /** ฟอร์มรายจ่าย: ใช้ร่วมกัน 3 ช่องทาง (ต่างกันที่ป้ายชื่อ/ช่องวันครบกำหนด/สถานะ/รูปแนบ) */
-function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init }: { year: number; fundId?: string; entry: ExpenseEntry | null; channel: Channel; exp: ReturnType<typeof useExpenses>; onClose: () => void; init?: ExpInit }) {
+function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init, onDropFile }: { year: number; fundId?: string; entry: ExpenseEntry | null; channel: Channel; exp: ReturnType<typeof useExpenses>; onClose: () => void; init?: ExpInit; onDropFile?: (path: string) => void }) {
   const cats = useExpenseCats()
   const c = CH[channel]
   const today = yearOf(todayISO()) === year ? todayISO() : `${year}-01-01`
@@ -361,7 +344,8 @@ function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init }: { yea
   const [paidDate, setPaidDate] = useState(entry?.paidDate ?? today)
   const [note, setNote] = useState(entry?.note ?? init?.note ?? '')
   const [ref, setRef] = useState(entry?.ref ?? init?.ref ?? '')
-  const [file, setFile] = useState<File | null>(init?.file ?? null)
+  const [kept, setKept] = useState(() => expFiles(entry))
+  const [picks, setPicks] = useState<File[]>(() => (init?.file ? [init.file] : []))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const save = async () => {
@@ -370,27 +354,32 @@ function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init }: { yea
     const name = desc.trim() || (catId ? cats.byId(catId)?.name ?? '' : '')
     if (!name) return setErr('เลือกหมวดรายจ่ายหรือพิมพ์ชื่อรายการ')
     if (status === 'paid' && yearOf(paidDate) !== year && channel !== 'manual') return setErr(`วันที่จ่ายต้องอยู่ในปี ${year + 543}`)
-    let f = entry?.file
-    if (file) {
+    const files = [...kept]
+    if (picks.length) {
       const cfg = getSync()
       if (cfg) {
         setBusy(true)
         try {
-          const { data, ext } = await compressImage(file)
-          const path = `attachments/${year}/exp-${Date.now().toString(36)}.${ext}`
-          await putBinary(cfg, path, data, 'บิล/ใบเสร็จ')
-          void cacheImage(path, data)
-          f = { path, name: file.name }
+          for (const pf of picks) {
+            const { data, ext } = await compressImage(pf)
+            const path = `attachments/${year}/exp-${Date.now().toString(36)}${files.length}.${ext}`
+            await putBinary(cfg, path, data, 'บิล/ใบเสร็จ')
+            void cacheImage(path, data)
+            files.push({ path, name: pf.name })
+          }
         } catch (e) { setBusy(false); return setErr(e instanceof Error ? e.message : 'แนบรูปไม่สำเร็จ') }
         setBusy(false)
-      } else f = { path: '', name: file.name }
+      } else for (const pf of picks) files.push({ path: '', name: pf.name })
     }
     const rec: ExpenseEntry = {
       id: entry?.id ?? newId('ex'), channel, date, amount, desc: name, status, method, ...((fundId ?? entry?.fundId) ? { fundId: fundId ?? entry?.fundId } : {}),
       ...(catId ? { catId } : {}), ...(who.trim() ? { who: who.trim() } : {}), ...(biller ? { biller } : {}), ...(due && channel === 'bill' ? { due } : {}),
-      ...(status === 'paid' ? { paidDate: channel === 'manual' ? date : paidDate } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(ref.trim() ? { ref: ref.trim() } : {}), ...(f ? { file: f } : {}), ...(entry?.requester ? { requester: entry.requester } : {}), ...(entry?.reimbursed ? { reimbursed: entry.reimbursed } : {}), updated: 0,
+      ...(status === 'paid' ? { paidDate: channel === 'manual' ? date : paidDate } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(ref.trim() ? { ref: ref.trim() } : {}), ...filesField(files), ...(entry?.requester ? { requester: entry.requester } : {}), ...(entry?.reimbursed ? { reimbursed: entry.reimbursed } : {}), updated: 0,
     }
-    if (exp.put([rec])) onClose()
+    if (exp.put([rec])) {
+      for (const o of expFiles(entry)) if (o.path && !kept.some((k) => k.path === o.path)) void onDropFile?.(o.path)
+      onClose()
+    }
   }
   return (
     <Sheet title={init ? `ตรวจและยืนยัน${c.title}` : `${entry ? 'แก้ไข' : ''}${c.title}`} onClose={onClose}>
@@ -431,8 +420,13 @@ function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init }: { yea
       )}
       <PersonField id="e-biller" value={biller} onChange={setBiller} label={channel === 'advance' ? 'ผู้สำรองจ่าย (เลือกจากรายชื่อ)' : channel === 'bill' ? 'ผู้วางบิล (เลือกจากรายชื่อ)' : 'ผู้วางบิล / ผู้สำรองจ่าย (ถ้ามี)'} />
       <PayeeField id="e-who" label={c.whoLabel} value={who} onChange={setWho} />
-      {!init && <div className="field"><label htmlFor="e-file">รูป{channel === 'bill' ? 'บิล' : 'สลิป/ใบเสร็จ'} {entry?.file ? '(มีแล้ว — เลือกใหม่เพื่อแทนที่)' : '(ไม่บังคับ)'}</label><input id="e-file" className="input" type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>}
-      {entry?.file && !file && <StoredImage path={entry.file.path} alt="รูปที่แนบไว้" />}
+      <div className="field"><label htmlFor="e-file">รูป{channel === 'bill' ? 'บิล' : 'สลิป/ใบเสร็จ'} (เลือกได้หลายรูป · ไม่บังคับ){kept.length + picks.length > 0 ? ` — ${kept.length + picks.length} รูป` : ''}</label>
+        <input id="e-file" className="input" type="file" accept="image/*" multiple onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (fs.length) setPicks((p) => [...p, ...fs]) }} />
+        <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
+          {kept.map((k) => <div key={k.path || k.name} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6 }}>{k.path ? <StoredImage path={k.path} alt={`รูปที่แนบไว้ ${k.name}`} /> : <span className="small muted">{k.name}</span>}<button type="button" className="mini" onClick={() => setKept((a) => a.filter((x) => x !== k))}>✕ เอารูปนี้ออก</button></div>)}
+          {picks.map((f, i) => <div key={`${f.name}${i}`} style={{ border: '1px dashed var(--line)', borderRadius: 8, padding: 6 }}>{init && i === 0 && init.file === f ? <span className="small muted">{f.name} (รูปที่ตรวจอ่านด้านบน)</span> : <LocalImage file={f} alt={`รูปที่เลือก ${f.name}`} />}<button type="button" className="mini" onClick={() => setPicks((a) => a.filter((_, j) => j !== i))}>✕ ไม่เอารูปนี้</button></div>)}
+        </div>
+      </div>
       <div className="field"><label htmlFor="e-ref">เลขที่บิล/เลขอ้างอิง (ไม่บังคับ)</label><input id="e-ref" className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
       <div className="field"><label htmlFor="e-note">หมายเหตุ (ไม่บังคับ)</label><input id="e-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {err && <p className="err" role="alert">{err}</p>}
