@@ -28,6 +28,18 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
   const sel = donors.find((d) => d.id === open)
   const sorted = useMemo(() => [...donors].sort((a, c) => total(c.id) - total(a.id)), [donors, by]) // eslint-disable-line react-hooks/exhaustive-deps
   const all = gifts.reduce((n, g) => n + g.amount, 0)
+  const dupGroups = useMemo(() => { const m = new Map<string, GraveDonor[]>(); for (const d of donors) m.set(d.name.trim(), [...(m.get(d.name.trim()) ?? []), d]); return [...m.values()].filter((l) => l.length > 1) }, [donors])
+  const mergeDups = () => {
+    if (!confirm(`รวมผู้ถวายที่ชื่อซ้ำกัน ${dupGroups.length} ชื่อ เป็นการ์ดเดียว (รายการถวาย ไฟล์ และเงื่อนไขจะรวมกัน)?`)) return
+    for (const list of dupGroups) {
+      const [keep, ...rest] = [...list].sort((a, c) => (c.files?.length ?? 0) - (a.files?.length ?? 0))
+      const uniq = (xs: (string | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))]
+      const files = [...(keep.files ?? [])]
+      for (const r of rest) for (const f of r.files ?? []) if (!files.some((x) => x.path === f.path)) files.push(f)
+      dStore.put([{ ...keep, files, conditions: uniq(list.map((d) => d.conditions)).join('\n') || undefined, note: uniq(list.map((d) => d.note)).join('\n') || undefined, tel: keep.tel ?? rest.find((r) => r.tel)?.tel, updated: 0 }])
+      for (const r of rest) { const mv = (by.get(r.id) ?? []).map((g) => ({ ...g, donorId: keep.id, updated: 0 })); if (mv.length) gStore.put(mv); dStore.remove(r.id) }
+    }
+  }
   const delDonor = (d: GraveDonor) => { if (!confirm(`ลบผู้ถวาย “${d.name}” และรายการถวายทั้งหมด?`)) return; for (const g of by.get(d.id) ?? []) gStore.remove(g.id); dStore.remove(d.id); setOpen(null) }
   return (
     <section aria-label="ผู้ถวาย">
@@ -37,6 +49,7 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
         {canEdit && <button type="button" className="mini" style={{ fontSize: 16 }} aria-label="ย้ายจากรายชื่อผู้ซื้อ" title="ย้ายจากรายชื่อผู้ซื้อ" onClick={() => setMig(true)}>⇄</button>}
         {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ถวาย" title="เพิ่มผู้ถวาย" onClick={() => setDform('new')}>＋</button>}
       </div>
+      {canEdit && dupGroups.length > 0 && <button type="button" className="btn btn--block" style={{ margin: '0 0 0.3rem' }} onClick={mergeDups}>🔗 มีชื่อซ้ำ {dupGroups.length} ชื่อ — กดเพื่อรวมเป็นการ์ดเดียว</button>}
       <p className="muted small" style={{ margin: '0 0 0.3rem' }}>เงินถวายแยกจากค่าสุสาน (รายงานเท่านั้น ไม่รวมในยอดผู้ซื้อ)</p>
       {donors.length === 0 && <p className="empty">ยังไม่มีผู้ถวาย{canEdit ? ' — กด ＋ เพื่อเพิ่ม' : ''}</p>}
       <div style={{ display: 'grid', gap: 6 }}>
