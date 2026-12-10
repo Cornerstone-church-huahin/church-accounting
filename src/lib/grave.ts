@@ -67,22 +67,27 @@ export function parseGraveSheets(sheets: { name: string; rows: unknown[][] }[]):
 
 export interface LedgerRow { ym: string; pay?: GravePay; /** ยอดสะสมหลังรายการนี้ */ cum: number; /** คงเหลือหลังรายการนี้ (ไม่มีราคา = undefined) */ left?: number }
 /**
- * ตารางการชำระเรียงเก่า→ใหม่ ทุกเดือนตั้งแต่เดือนแรกที่ชำระ: เดือนที่ไม่ได้ชำระแสดงเป็นแถวว่าง (pay = undefined)
- * จนถึงเดือนล่าสุดที่ชำระ (ถ้ายังไม่ครบ ต่อไปถึงเดือน now) · ครบแล้วไม่ต่อแถวว่าง · เดือนที่ชำระหลายครั้งแยกเป็นหลายแถว
+ * ตารางการชำระเรียงเก่า→ใหม่ ทุกเดือน: เดือนที่ไม่ได้ชำระแสดงเป็นแถวว่าง (pay = undefined) · เดือนที่ชำระหลายครั้งแยกหลายแถว
+ * ปกติเริ่มที่เดือนแรกที่ชำระ จบที่เดือนล่าสุดที่ชำระ (ยังไม่ครบ = ต่อถึงเดือน now · ครบแล้วไม่ต่อแถวว่าง)
+ * opts.always = แสดงทุกเดือนถึงเดือน now แม้ครบแล้ว · opts.from = เริ่มที่เดือนนี้ (เช่น เดือนเริ่มโครงการ) · opts.span = เดือนอื่นที่ต้องรวมในช่วง (เช่น เดือนที่มีเหตุการณ์)
  */
-export function ledger(price: number | undefined, pays: GravePay[], now: string): LedgerRow[] {
+export function ledger(price: number | undefined, pays: GravePay[], now: string, opts: { from?: string; always?: boolean; span?: string[] } = {}): LedgerRow[] {
   const sorted = sortPays(pays)
-  if (!sorted.length) return []
+  const yms = [...sorted.map((x) => x.ym), ...(opts.span ?? []), ...(opts.from ? [opts.from] : [])].sort()
+  if (!yms.length) return []
   const rows: LedgerRow[] = []
   let cum = 0
   const nowYm = now.slice(0, 7)
-  const endYm = price && sorted.reduce((n, x) => n + x.amount, 0) < price && nowYm > sorted[sorted.length - 1].ym ? nowYm : sorted[sorted.length - 1].ym
-  let [y, m] = sorted[0].ym.split('-').map(Number)
+  const lastPay = sorted.length ? sorted[sorted.length - 1].ym : ''
+  const total = sorted.reduce((n, x) => n + x.amount, 0)
+  const extend = opts.always || (!!price && total < price)
+  const endYm = [yms[yms.length - 1], ...(extend && nowYm > lastPay ? [nowYm] : [])].sort().pop()!
+  let [y, m] = yms[0].split('-').map(Number)
   for (;;) {
     const ym = `${y}-${String(m).padStart(2, '0')}`
     const here = sorted.filter((x) => x.ym === ym)
     if (here.length) for (const pay of here) { cum += pay.amount; rows.push({ ym, pay, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) }) }
-    else if (!(price && cum >= price)) rows.push({ ym, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) })
+    else if (opts.always || !(price && cum >= price)) rows.push({ ym, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) })
     if (ym >= endYm) break
     m++; if (m > 12) { m = 1; y++ }
   }

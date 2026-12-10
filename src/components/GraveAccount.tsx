@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react'
 import MoneyInput from './MoneyInput'
+import ImageViewer from './ImageViewer'
 import Sheet from './Sheet'
+import StoredImage from './StoredImage'
 import { useRole } from '../lib/members'
 import { useGravePays, useGravePeople } from '../lib/data'
+import { compressImage } from '../lib/image'
+import { cacheImage } from '../lib/imageCache'
+import { getSync, putBinary } from '../lib/sync'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GravePay, GravePerson } from '../lib/types'
@@ -27,13 +32,17 @@ async function readGraveFile(file: File) {
 export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const people = useGravePeople(), paysStore = useGravePays()
   const live = useMemo(() => people.items.filter((x) => !x.deleted), [people.items])
-  const pays = useMemo(() => paysStore.items.filter((x) => !x.deleted), [paysStore.items])
+  const allRecs = useMemo(() => paysStore.items.filter((x) => !x.deleted), [paysStore.items])
+  const pays = useMemo(() => allRecs.filter((x) => x.kind !== 'event'), [allRecs])
+  const eventsOf = useMemo(() => { const m = new Map<string, GravePay[]>(); for (const e of allRecs) if (e.kind === 'event') m.set(e.personId, [...(m.get(e.personId) ?? []), e]); return m }, [allRecs])
+  const projStart = useMemo(() => pays.reduce((m, x) => (!m || x.ym < m ? x.ym : m), ''), [pays])
   const byPerson = useMemo(() => { const m = new Map<string, GravePay[]>(); for (const p of pays) m.set(p.personId, [...(m.get(p.personId) ?? []), p]); return m }, [pays])
   const sums = useMemo(() => new Map(live.map((p) => [p.id, summarize(p, byPerson.get(p.id) ?? [])])), [live, byPerson])
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<Sort>('no')
   const [open, setOpen] = useState<string | null>(null)
-  const [pform, setPform] = useState<{ person: string; pay: GravePay | null } | null>(null)
+  const [pform, setPform] = useState<{ person: string; pay: GravePay | null; ym?: string; kind?: 'event' } | null>(null)
+  const [viewImg, setViewImg] = useState<string | null>(null)
   const [eform, setEform] = useState<GravePerson | 'new' | null>(null)
   const [msg, setMsg] = useState('')
   const [cfg, setCfg] = useState(false)
@@ -56,7 +65,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
       setMsg(`✓ นำเข้าแล้ว ผู้ซื้อ ${newP.length} คน · การชำระ ${newY.length} รายการ — ตรวจ “ราคา” ของแต่ละคนอีกครั้ง`)
     } catch { setMsg('อ่านไฟล์ไม่ได้ — ใช้ไฟล์ .xlsx ที่มีชีตชื่อปี พ.ศ. (เช่น 2567)') }
   }
-  const delPerson = (p: GravePerson) => { if (!confirm(`ลบ “${p.name}” และรายการชำระทั้งหมดของคนนี้?`)) return; for (const y of byPerson.get(p.id) ?? []) paysStore.remove(y.id); people.remove(p.id); setOpen(null) }
+  const delPerson = (p: GravePerson) => { if (!confirm(`ลบ “${p.name}” และรายการชำระทั้งหมดของคนนี้?`)) return; for (const y of allRecs.filter((x) => x.personId === p.id)) paysStore.remove(y.id); people.remove(p.id); setOpen(null) }
 
   const sel = open ? live.find((x) => x.id === open) : undefined
   return (
@@ -134,66 +143,107 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               <Row k="รวมชำระแล้ว" v={`${b(s.paid)} บาท`} color="#0b6b2e" />
               {sel.price ? <Row k={s.done ? 'สถานะ' : 'ยังขาด'} v={s.done ? `✓ ครบแล้ว${s.over ? ` (เกิน ${b(s.over)})` : ''}` : `${b(s.left)} บาท${behind ? ` (≈ ${behind} งวด)` : ''}`} color={s.done ? '#0b6b2e' : '#a4262c'} /> : null}
             </div>
-            <b className="small">ประวัติการชำระรายเดือน — ใหม่สุดอยู่บน เก่าสุดอยู่ล่าง</b>
-            {mine.length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>}
-            {mine.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                  <thead><tr style={{ background: '#eef1f6' }}>{['เดือน', 'ชำระ', 'สะสม', sel.price ? 'คงเหลือ' : '', ''].map((h, i) => <th key={i} style={{ padding: '3px 4px', textAlign: i === 0 ? 'left' : 'right', fontWeight: 700 }}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {[...ledger(sel.price, byPerson.get(sel.id) ?? [], todayISO())].reverse().map((r, i, all) => {
-                      const y = r.ym.slice(0, 4), newYear = i === 0 || all[i - 1].ym.slice(0, 4) !== y
-                      const n = r.pay ? mine.find((m) => m.pay.id === r.pay!.id)?.n : undefined
-                      return [
-                        newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.pay.ym.startsWith(y)).reduce((t, x) => t + x.pay.amount, 0))} บาท</td></tr>,
-                        <tr key={r.pay?.id ?? `g${r.ym}`} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd' }}>
-                          <td style={{ padding: '4px' }}>{r.pay ? <small style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '0 6px', marginRight: 4 }}>ครั้งที่ {n}</small> : null}{r.pay?.day ? `${r.pay.day} ` : ''}{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}</td>
-                          <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
-                          <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
-                          {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
-                          <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{canEdit && r.pay && <><button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={() => setPform({ person: sel.id, pay: r.pay! })}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={() => { if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
-                        </tr>,
-                      ]
-                    })}
-                  </tbody>
-                </table>
-              </div>)}
+            <b className="small">ประวัติการชำระรายเดือน ตั้งแต่เริ่มโครงการ — ใหม่สุดอยู่บน</b>
+            <p className="muted small" style={{ margin: 0 }}>{canEdit ? 'แตะที่เดือนเพื่อแก้ไข/เพิ่มการชำระ ใส่วันที่จริง หมายเหตุ แนบใบเสร็จ หรือบันทึกเปลี่ยนสิทธิ์' : 'ดูอย่างเดียว'}</p>
+            {(() => {
+              const evs = eventsOf.get(sel.id) ?? []
+              const rowsL = [...ledger(sel.price, byPerson.get(sel.id) ?? [], todayISO(), { from: projStart || undefined, always: true, span: evs.map((e) => e.ym) })].reverse()
+              if (!rowsL.length) return <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>
+              const seen = new Set<string>()
+              return (
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                    <thead><tr style={{ background: '#eef1f6' }}>{['เดือน', 'ชำระ', 'สะสม', sel.price ? 'คงเหลือ' : '', ''].map((h, i) => <th key={i} style={{ padding: '3px 4px', textAlign: i === 0 ? 'left' : 'right', fontWeight: 700 }}>{h}</th>)}</tr></thead>
+                    <tbody>
+                      {rowsL.map((r, i, all) => {
+                        const y = r.ym.slice(0, 4), newYear = i === 0 || all[i - 1].ym.slice(0, 4) !== y
+                        const n = r.pay ? mine.find((m) => m.pay.id === r.pay!.id)?.n : undefined
+                        const showEv = !seen.has(r.ym); seen.add(r.ym)
+                        const go = () => { if (canEdit) setPform(r.pay ? { person: sel.id, pay: r.pay } : { person: sel.id, pay: null, ym: r.ym }) }
+                        return [
+                          newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.pay.ym.startsWith(y)).reduce((t, x) => t + x.pay.amount, 0))} บาท</td></tr>,
+                          <tr key={r.pay?.id ?? `g${r.ym}`} onClick={go} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd', cursor: canEdit ? 'pointer' : undefined }}>
+                            <td style={{ padding: '4px' }}>{r.pay ? <small style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '0 6px', marginRight: 4 }}>ครั้งที่ {n}</small> : null}{r.pay?.day ? `${r.pay.day} ` : ''}{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}
+                              {showEv && evs.filter((e) => e.ym === r.ym).map((e) => <div key={e.id}><small style={{ color: '#8a3b00', fontWeight: 700 }} onClick={(ev) => { ev.stopPropagation(); if (canEdit) setPform({ person: sel.id, pay: e, kind: 'event' }) }}>🔁 {e.day ? `${e.day} ` : ''}{e.note || 'เหตุการณ์'}</small></div>)}</td>
+                            <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
+                            <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
+                            {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
+                            <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{r.pay?.receipt && <button type="button" className="mini" aria-label="ดูใบเสร็จ" onClick={(ev) => { ev.stopPropagation(); setViewImg(r.pay!.receipt!) }}>🧾</button>}{canEdit && r.pay && <> <button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); setPform({ person: sel.id, pay: r.pay! }) }}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
+                          </tr>,
+                        ]
+                      })}
+                    </tbody>
+                  </table>
+                </div>)
+            })()}
             {mine.length > 0 && <div className="row row--between" style={{ background: '#eef1f6', borderRadius: 8, padding: '6px 10px' }}><b>รวมทั้งหมด {mine.length} ครั้ง</b><b style={{ color: '#0b6b2e' }}>{b(s.paid)} บาท</b></div>}
             {canEdit && <>
               <button type="button" className="btn btn--gold btn--block" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระครั้งที่ {mine.length + 1}</button>
+              <button type="button" className="btn btn--block" onClick={() => setPform({ person: sel.id, pay: null, kind: 'event' })}>🔁 บันทึกเปลี่ยนสิทธิ์ / เหตุการณ์</button>
               <div className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn grow" onClick={() => setEform(sel)}>✎ แก้ข้อตกลง/ข้อมูลผู้ซื้อ</button>
                 <button type="button" className="btn grow" onClick={() => delPerson(sel)}>🗑 ลบผู้ซื้อ</button>
               </div></>}
           </Sheet>)
       })()}
-      {pform && <PayForm pay={pform.pay} onClose={() => setPform(null)} onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, day: v.day, amount: v.amount, note: v.note || undefined, updated: 0 }]); setPform(null) }} />}
+      {pform && <PayForm pay={pform.pay} ymInit={pform.ym} event={pform.kind === 'event' || pform.pay?.kind === 'event'} onClose={() => setPform(null)}
+        onDelete={pform.pay ? () => { if (confirm('ลบรายการนี้?')) { paysStore.remove(pform.pay!.id); setPform(null) } } : undefined}
+        onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, day: v.day, amount: v.amount, note: v.note || undefined, kind: v.event ? 'event' : undefined, receipt: v.receipt || undefined, updated: 0 }]); setPform(null) }} />}
+      {viewImg && <ImageViewer path={viewImg} name="ใบเสร็จค่าสุสาน" title="ใบเสร็จค่าสุสาน" onClose={() => setViewImg(null)} />}
       {eform && <PersonForm person={eform === 'new' ? null : eform} onClose={() => setEform(null)} onSave={(v) => { const id = eform === 'new' ? newId('gp') : eform.id; people.put([{ ...(eform === 'new' ? {} : eform), id, ...v, updated: 0 }]); setEform(null); if (eform === 'new') setOpen(id) }} />}
     </section>
   )
 }
 
-/** ฟอร์มการชำระ: วันที่ (ไม่บังคับ) · เดือน · ปี (พ.ศ.) · จำนวน · หมายเหตุ */
-function PayForm({ pay, onClose, onSave }: { pay: GravePay | null; onClose: () => void; onSave: (v: { ym: string; day?: number; amount: number; note: string }) => void }) {
+async function uploadReceipt(file: File): Promise<string> {
+  const { data, ext } = await compressImage(file, 1400, 0.8)
+  const path = `attachments/grave/grave-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${ext}`
+  const cfg = getSync()
+  if (cfg) await putBinary(cfg, path, data, 'ใบเสร็จค่าสุสาน')
+  await cacheImage(path, data)
+  return path
+}
+
+/** ฟอร์มการชำระ/เหตุการณ์: วันที่ (ไม่บังคับ) · เดือน · ปี (พ.ศ.) · จำนวน · หมายเหตุ · แนบใบเสร็จ */
+function PayForm({ pay, ymInit, event, onClose, onSave, onDelete }: { pay: GravePay | null; ymInit?: string; event: boolean; onClose: () => void; onSave: (v: { ym: string; day?: number; amount: number; note: string; event: boolean; receipt?: string }) => void; onDelete?: () => void }) {
   const now = todayISO()
-  const [year, setYear] = useState(pay ? Number(pay.ym.slice(0, 4)) + 543 : Number(now.slice(0, 4)) + 543)
-  const [month, setMonth] = useState(pay ? Number(pay.ym.slice(5)) : Number(now.slice(5, 7)))
+  const base = pay?.ym ?? ymInit ?? now.slice(0, 7)
+  const [isEvent, setIsEvent] = useState(event)
+  const [year, setYear] = useState(Number(base.slice(0, 4)) + 543)
+  const [month, setMonth] = useState(Number(base.slice(5)))
   const [day, setDay] = useState(pay?.day ? String(pay.day) : '')
-  const [amount, setAmount] = useState<number | null>(pay?.amount ?? null)
+  const [amount, setAmount] = useState<number | null>(pay && pay.kind !== 'event' ? pay.amount : null)
   const [note, setNote] = useState(pay?.note ?? '')
+  const [receipt, setReceipt] = useState(pay?.receipt ?? '')
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const years = Array.from({ length: curBe() - 2560 + 2 }, (_, i) => 2560 + i).reverse()
   return (
-    <Sheet title={pay ? '✎ แก้การชำระ' : '＋ บันทึกการชำระ'} onClose={onClose}>
+    <Sheet title={`${pay ? '✎ แก้' : '＋ บันทึก'}${isEvent ? 'เหตุการณ์/เปลี่ยนสิทธิ์' : 'การชำระ'}`} onClose={onClose}>
+      {!pay && <div className="row" style={{ gap: 6 }}>
+        <button type="button" className={isEvent ? 'btn grow' : 'btn btn--gold grow'} aria-pressed={!isEvent} onClick={() => setIsEvent(false)}>💰 ชำระเงิน</button>
+        <button type="button" className={isEvent ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={isEvent} onClick={() => setIsEvent(true)}>🔁 เปลี่ยนสิทธิ์/เหตุการณ์</button>
+      </div>}
       <div className="row" style={{ gap: 8 }}>
         <div className="field" style={{ width: '5rem' }}><label htmlFor="gv-d">วันที่</label><input id="gv-d" className="input" inputMode="numeric" placeholder="ไม่ระบุ" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, '').slice(0, 2))} /></div>
         <div className="field grow"><label htmlFor="gv-m">เดือน</label><select id="gv-m" className="input" value={month} onChange={(e) => setMonth(Number(e.target.value))}>{TH_MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></div>
         <div className="field" style={{ width: '6rem' }}><label htmlFor="gv-y">ปี (พ.ศ.)</label><select id="gv-y" className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></div>
       </div>
-      <div className="field"><label htmlFor="gv-a">จำนวนเงิน (บาท)</label><MoneyInput id="gv-a" value={amount} onChange={setAmount} autoFocus /></div>
-      <div className="field"><label htmlFor="gv-n">หมายเหตุของครั้งนี้</label><textarea id="gv-n" className="input" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนเข้าบัญชี · เลขที่ใบเสร็จ · ใครรับเงิน" /></div>
+      {!isEvent && <div className="field"><label htmlFor="gv-a">จำนวนเงินที่ชำระจริง (บาท)</label><MoneyInput id="gv-a" value={amount} onChange={setAmount} autoFocus /></div>}
+      <div className="field"><label htmlFor="gv-n">{isEvent ? 'รายละเอียด (เช่น เปลี่ยนสิทธิ์เป็นชื่อใคร)' : 'หมายเหตุของครั้งนี้'}</label><textarea id="gv-n" className="input" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isEvent ? 'เช่น โอนสิทธิ์ให้ … · ยกเลิกสิทธิ์ · เปลี่ยนยอดตกลง' : 'เช่น โอนเข้าบัญชี · เลขที่ใบเสร็จ · ใครรับเงิน'} /></div>
+      {!isEvent && <div className="field"><label htmlFor="gv-r">🧾 ใบเสร็จรับเงิน (ไม่บังคับ){receipt ? ' — มีแล้ว เลือกใหม่เพื่อแทนที่' : ''}</label>
+        <input id="gv-r" className="input" type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); uploadReceipt(f).then(setReceipt).catch((x: Error) => setErr(x.message || 'แนบใบเสร็จไม่สำเร็จ')).finally(() => setBusy(false)) }} />
+        {busy && <span className="small muted">กำลังอัปโหลด…</span>}
+        {receipt && !busy && <><StoredImage path={receipt} alt="ใบเสร็จค่าสุสาน" /><button type="button" className="mini" onClick={() => setReceipt('')}>เอาใบเสร็จออก</button></>}</div>}
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
-      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!amount || amount <= 0) return setErr('ใส่จำนวนเงินที่ชำระ'); const d = Number(day); if (day && (d < 1 || d > 31)) return setErr('วันที่ต้องอยู่ระหว่าง 1–31'); onSave({ ym: makeYm(year, month), ...(day ? { day: d } : {}), amount, note: note.trim() }) }}>✓ บันทึก</button>
+      <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => {
+        const d = Number(day)
+        if (day && (d < 1 || d > 31)) return setErr('วันที่ต้องอยู่ระหว่าง 1–31')
+        if (isEvent && !note.trim()) return setErr('ใส่รายละเอียดเหตุการณ์')
+        if (!isEvent && (!amount || amount <= 0)) return setErr('ใส่จำนวนเงินที่ชำระ')
+        onSave({ ym: makeYm(year, month), ...(day ? { day: d } : {}), amount: isEvent ? 0 : amount!, note: note.trim(), event: isEvent, receipt: isEvent ? undefined : receipt })
+      }}>✓ บันทึก</button>
+      {onDelete && <button type="button" className="btn btn--block" onClick={onDelete}>🗑 ลบรายการนี้</button>}
     </Sheet>
   )
 }
