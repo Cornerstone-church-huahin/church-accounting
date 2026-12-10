@@ -37,6 +37,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
   const vehicleSel = vehicle
   const setVehicle = (v: string) => { setVehicleS(v); try { localStorage.setItem(KEY, v) } catch { /* ignore */ } }
   const [name, setName] = useState('')
+  const [pickMode, setPickMode] = useState<'continue' | 'new'>('continue') // งานภายนอก: เลือกต่อเนื่อง/เริ่มใหม่ก่อน แล้วกดเช็คอิน
   const me = getMe()
   const [riders, setRiders] = useState<string[]>(() => { try { const r = localStorage.getItem('acct.qp.riders'); return r ? JSON.parse(r) : me?.name ? [me.name] : [] } catch { return me?.name ? [me.name] : [] } })
   const setRidersS = (v: string[]) => { setRiders(v); try { localStorage.setItem('acct.qp.riders', JSON.stringify(v)) } catch { /* ignore */ } }
@@ -117,14 +118,14 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
   const noCar = acts.list.filter((a) => a.date === day && a.checkin && actVehicle(a) === NO_CAR).sort((p, q) => p.at - q.at) // ไม่ใช้รถ: ไม่อยู่ในเส้นทาง ไม่มีเลขจุด
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
   return (
-    <section aria-label="ปักหมุดด่วน">
+    <section aria-label="ปักหมุดด่วน" style={embedded ? { display: 'grid', gap: 14 } : undefined}>
       {!embedded && <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
         📌 ถึงจุดไหนก็เลือกรถแล้วกดปักหมุดได้ทันที · เห็นตามสิทธิ์ของแต่ละคน (ปักหมุดได้เฉพาะผู้มีสิทธิ์บันทึกงานอภิบาล)
       </div>}
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>
         <VehicleCards value={vehicle} onChange={(id) => (fresh ? setVehicleS(id) : setVehicle(id))} />
-        {fresh && <NoCarToggle value={vehicle} onChange={setVehicleS} />}</div>
+        {(fresh || embedded) && <NoCarToggle value={vehicle} onChange={embedded ? setVehicle : setVehicleS} />}</div>
       {!embedded && me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       {!embedded && <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
@@ -145,12 +146,19 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
       {embedded ? (
-        <div role="group" aria-label="ปักหมุด" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          {([['continue', '📍', 'ต่อเนื่อง', 'btn btn--gold'], ['new', '🚩', 'เริ่มใหม่', 'btn'], ['checkin', '✅', 'เช็คอิน', 'btn']] as const).map(([k, ico, name, cls]) => (
-            <button key={k} type="button" className={cls} disabled={busy} onClick={() => (k === 'checkin' ? pin('continue', undefined, true) : pin(k))} style={{ fontSize: '1.05rem', padding: '14px 4px', lineHeight: 1.25 }}>
-              <span aria-hidden="true" style={{ fontSize: 26, display: 'block' }}>{ico}</span>{busy ? 'รอสักครู่…' : name}
-            </button>))}
-        </div>
+        <>
+          <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {([['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${open ? points(open).length + 1 : 1} ของรอบเดิม`], ['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1']] as const).map(([k, ico, name, sub]) => {
+              const on = pickMode === k
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => { setPickMode(k); setMsg('') }}
+                  style={{ border: on ? '3px solid #c9a227' : '2px solid #c3cbdb', background: on ? '#fff3c4' : '#fff', color: '#1a2b4c', borderRadius: 14, padding: '12px 6px', font: 'inherit', fontWeight: 800, fontSize: '1.05rem', lineHeight: 1.3 }}>
+                  <span aria-hidden="true" style={{ fontSize: 24, display: 'block' }}>{ico}</span>{name}{on ? ' ✓' : ''}<span className="small" style={{ display: 'block', fontWeight: 600 }}>{sub}</span>
+                </button>)
+            })}
+          </div>
+          <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => pin(pickMode)} style={{ fontSize: '1.2rem', padding: '16px 8px' }}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ เช็คอิน'}</button>
+        </>
       ) : (
       <div className="row" style={{ gap: 8 }}>
         <button type="button" className="btn btn--gold" disabled={busy} onClick={() => pin()} style={{ flex: 2, fontSize: '1.05rem', padding: '14px 4px' }}>{busy ? 'กำลังหาตำแหน่ง…' : fresh ? '📍 เช็คอิน · เริ่มรอบใหม่ จุดที่ 1' : `📍 ปักต่อเนื่อง · จุดที่ ${open ? points(open).length + 1 : 1}`}</button>
