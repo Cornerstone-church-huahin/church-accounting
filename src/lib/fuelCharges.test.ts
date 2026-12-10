@@ -39,7 +39,7 @@ describe('fuelCharges', () => {
 })
 
 import { maskExpenses, maskNoticeOut, maskPending } from './maskPay'
-import { FUEL_LABEL, fuelDesc } from './fuelCharges'
+import { fuelDesc } from './fuelCharges'
 describe('ใบประกาศ: ค่าน้ำมันรวมเป็นบรรทัดเดียว ไม่มีชื่อ', () => {
   const out = [
     { key: 'e:fuel:a', date: '2026-11-10', desc: fuelDesc('อ.กฤต'), amount: 5000, by: 'อ.กฤต' },
@@ -48,19 +48,20 @@ describe('ใบประกาศ: ค่าน้ำมันรวมเป�
   ]
   it('maskNoticeOut', () => {
     const m = maskNoticeOut(out)
-    expect(m).toHaveLength(2)
-    const f = m.find((x) => x.desc === FUEL_LABEL)!
-    expect(f.amount).toBe(8000); expect(f.by).toBeUndefined()
+    expect(m).toHaveLength(3) // ค่าน้ำมันแยกรายเจ้าของรถ ไม่รวมแถว และยังมีชื่อผู้เบิก
+    expect(m.find((x) => x.desc === fuelDesc('อ.กฤต'))!.by).toBe('อ.กฤต')
+    expect(m.find((x) => x.desc === fuelDesc('อ.ดารา'))!.amount).toBe(3000)
   })
   it('maskPending', () => {
     const m = maskPending([{ desc: fuelDesc('อ.กฤต'), person: 'อ.กฤต', kind: 'bill', amount: 5000, fuel: true }, { desc: fuelDesc('อ.ดารา'), person: 'อ.ดารา', kind: 'bill', amount: 3000, fuel: true }, { desc: 'ค่าน้ำมัน อ.พิชิต', person: 'อ.พิชิต', kind: 'bill', amount: 700 }])
-    expect(m.find((x) => x.desc === FUEL_LABEL)!.amount).toBe(8000)
+    expect(m.find((x) => x.desc === fuelDesc('อ.กฤต'))!.amount).toBe(5000) // แยกรายคน
+    expect(m.find((x) => x.desc === fuelDesc('อ.ดารา'))!.person).toBe('อ.ดารา')
     expect(m.find((x) => x.desc === 'ค่าน้ำมัน อ.พิชิต')).toBeTruthy() // รายการกรอกมือไม่ถูกรวม
   })
   it('maskExpenses', () => {
     const e = (id: string, amount: number) => ({ id, updated: 1, channel: 'bill' as const, date: '2026-11-10', amount, desc: fuelDesc('อ.กฤต'), status: 'open' as const })
     const m = maskExpenses([e('fuel:a', 5000), e('fuel:b', 3000)])
-    expect(m).toHaveLength(1); expect(m[0].amount).toBe(8000); expect(m[0].desc).toBe(FUEL_LABEL)
+    expect(m).toHaveLength(2); expect(m.map((x) => x.amount)).toEqual([5000, 3000]) // ไม่รวมค่าน้ำมันเป็นแถวเดียว
   })
 })
 
