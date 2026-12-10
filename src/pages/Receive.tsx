@@ -195,6 +195,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
       <>
         {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
         <div className="no-print"><IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={weekSheet} types={scopeTypes} sunday={sunday} noDownload={!fourTools} fourTools={fourTools} /></div>
+        {viewAtt && <AttachViewer title={`${viewAtt.note || fmtDate(viewAtt.date)} · ${fmtBaht(viewAtt.amount)} บาท`} files={[...(viewAtt.slip ? [viewAtt.slip] : []), ...(viewAtt.photos ?? [])]} onClose={() => setViewAtt(null)} />}
       </>
     )
   }
