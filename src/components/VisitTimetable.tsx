@@ -166,7 +166,7 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
         </div></div>}
       {planOnly
         ? <ActivityPlanEditor key={`${date}-${slot}`} value={doc.slotNotes?.[slot]} onDraft={(t) => { noteRef.current = t }} onCommit={(t) => { noteRef.current = null; onChange(setSlotNote(doc, slot, t)) }} />
-        : activityLines(doc.slotNotes?.[slot]).length > 0 && <div className="field"><b className="small">📋 กิจกรรมช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist date={date} slot={slot} text={doc.slotNotes?.[slot]} /></div>}
+        : activityLines(doc.slotNotes?.[slot]).length > 0 && <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist date={date} slot={slot} text={doc.slotNotes?.[slot]} /></div>}
       {!planOnly && (() => {
         // สรุปสาย: จัดกลุ่มรายการที่บันทึกแล้วในช่องนี้ตามชุดผู้ออกเยี่ยม (ชุดเดียวกัน = สายเดียวกัน) เรียงตามเวลา
         const ids = new Set([...mine.map((x) => x.id), ...places.map((p) => `place:${p}`)])
@@ -330,7 +330,7 @@ export default function VisitTimetable({ mode = 'plan' }: { mode?: 'plan' | 'rec
           {mode === 'plan'
             ? <div className="field"><label htmlFor="vt-day">พิมพ์ว่าช่วงเช้าทำอะไร (บรรทัดละกิจกรรม เช่น กลุ่มอธิษฐาน · ศึกษาพระคัมภีร์ 09.00-10.00 น.)</label>
               <textarea id="vt-day" className="input" rows={4} defaultValue={doc.dayText ?? ''} onBlur={(e) => save(edit.d, setDayText(doc, e.target.value))} /></div>
-            : <div className="field"><b className="small">📋 กิจกรรมช่วงเช้า — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist date={edit.d} slot="day" text={doc.dayText} /></div>}
+            : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงเช้า — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist date={edit.d} slot="day" text={doc.dayText} /></div>}
           <button type="button" className="btn btn--gold" onClick={() => setEdit(null)}>เสร็จ</button>
         </Sheet>
       )}
