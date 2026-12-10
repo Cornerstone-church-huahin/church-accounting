@@ -13,6 +13,7 @@ import YearPlan from '../components/YearPlan'
 import { AdminZone, MemberHomesMap, VisitHub, VisitLab } from '../components/AdminVisitTools'
 import SchoolTimetable from '../components/SchoolTimetable'
 import YouthTimetable from '../components/YouthTimetable'
+import GraveAccount from '../components/GraveAccount'
 import { useVisitPlans, useVisits } from '../lib/data'
 import { todayISO } from '../lib/money'
 import AnnualPlan from '../components/AnnualPlan'
@@ -91,12 +92,13 @@ const isPlaceholderTab = (l: string) => /^แท็บ \d+$/.test(l)
 const DEFAULT_LABELS = ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6']
 const TAB_ICONS = ['📋', '📝', '📂', '🗂️', '📌', '📎']
 /** ไอคอนของแท็บที่ตั้งชื่อแล้ว */
-const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'ตารางงานอนุชน': '🗓️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
+const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'ตารางงานอนุชน': '🗓️', 'บัญชีค่าสุสาน': '⚰️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
 /** ชื่อแท็บของแต่ละงาน (ที่ยังไม่มีข้อมูล) — งานเลขา: การประชุม · งานอภิบาล: สมาชิก / ตารางเยี่ยม */
 const WORK_LABELS: Record<number, string[]> = {
   1: ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'สร้างเอกสาร', 'คลังเอกสาร', 'แผนประจำปี'],
   4: ['รวมสมาชิก', 'บ้านสมาชิก', 'งาน/การเยี่ยม', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   8: ['รวมสมาชิก', 'ตารางงานรวี', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
+  5: ['รวมสมาชิก', 'บัญชีค่าสุสาน', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   9: ['รวมสมาชิก', 'ตารางงานอนุชน', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   14: ['รวมสมาชิก', 'ถวายมื้อพิเศษ'], // งานโรงครัว: ไม่แสดงแท็บเปล่า 4–6
 }
@@ -163,6 +165,11 @@ function YouthGate() {
   if (!(canRole(role, 'detail') || canWork(9, 'view'))) return <p className="empty">ไม่มีสิทธิ์ดูตารางงานอนุชน</p>
   return <YouthTimetable canEdit={canRole(role, 'settings') || canWork(9, 'calendar')} />
 }
+function GraveGate() {
+  const role = useRole()
+  if (!(canRole(role, 'detail') || canWork(5, 'view'))) return <p className="empty">ไม่มีสิทธิ์ดูบัญชีค่าสุสาน</p>
+  return <GraveAccount canEdit={canRole(role, 'settings') || canWork(5, 'calendar')} />
+}
 function HomesGate() {
   const role = useRole()
   return canRole(role, 'detail') || canWork(4, 'view') ? <MemberHomesMap embedded /> : <p className="empty">ไม่มีสิทธิ์ดูแผนที่บ้านสมาชิก</p>
@@ -199,7 +206,7 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
       </div>
       <WorkHighlight n={n} />
       {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} />}
-      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 9 && label === 'ตารางงานอนุชน' ? <YouthGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
+      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 9 && label === 'ตารางงานอนุชน' ? <YouthGate /> : n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
   )
 }

@@ -623,3 +623,8 @@ export type YouthKind = 'worship' | 'band' | 'play' | 'bible' | 'care' | 'camp' 
 export type YouthSlot = 'เช้า' | 'บ่าย' | 'ค่ำ'
 export interface YouthItem { id: string; slot: YouthSlot; kind: YouthKind; /** ชื่อกิจกรรม */ title: string; /** เวลา (ไม่บังคับ) เช่น 18.30 */ time?: string; place?: string; /** ผู้รับผิดชอบ/พี่เลี้ยง (หลายคนได้) */ leaders: string[]; note?: string; done?: { at: number; by: string }; /** จำนวนเยาวชนที่มา */ attend?: number }
 export interface YouthDay extends SharedItem { date: string; items: YouthItem[] }
+
+/** บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อ/ผู้จองที่ผ่อนชำระ · ราคาเป็นสตางค์ (ไม่กำหนด = ไม่คิดยอดค้าง) */
+export interface GravePerson extends SharedItem { no?: number; name: string; price?: number; note?: string }
+/** การชำระ 1 ครั้ง: เดือนที่ชำระ ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
+export interface GravePay extends SharedItem { personId: string; ym: string; amount: number; note?: string }

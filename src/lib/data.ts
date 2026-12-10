@@ -20,7 +20,7 @@ import { normCfg } from './schoolTimetable'
 import { planDoc, type PlanDoc } from './visitPlan'
 import { LETTER_KINDS, type LetterKindId } from './letterKinds'
 import { DEFAULT_EXPENSE_CATS, isLegacyCatId } from './expenseCats'
-import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
+import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, GravePerson, GravePay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
 
 const k = (n: string) => `acct.${n}.v1`
 
@@ -311,3 +311,9 @@ export function useYouthDays() {
   const s = useSharedStore<YouthDay>({ localKey: k('youth-days'), file: 'youth-days.json', label: 'ตารางงานอนุชน', writeCheck: writeWork9, pollMs: 15_000 })
   return { ...s, of: (date: string): YouthDay => s.items.find((x) => x.id === `yth-${date}` && !x.deleted) ?? { id: `yth-${date}`, date, items: [], updated: 0 } }
 }
+
+// งานสุสาน (งานที่ 5): ผู้ดูแล/ผู้ช่วยของงานนี้ + แอดมินบันทึกได้
+const writeWork5 = () => canWork(5, 'calendar') || !blockedEdit('detail')
+/** บัญชีค่าสุสาน: ผู้ซื้อ/ผู้จอง และรายการชำระ */
+export const useGravePeople = () => useSharedStore<GravePerson>({ localKey: k('grave-people'), file: 'grave-people.json', label: 'ผู้ซื้อสุสาน', writeCheck: writeWork5 })
+export const useGravePays = () => useSharedStore<GravePay>({ localKey: k('grave-pays'), file: 'grave-pays.json', label: 'การชำระค่าสุสาน', writeCheck: writeWork5 })
