@@ -491,7 +491,7 @@ export interface FoodPay extends SharedItem { bank: string; accName: string; acc
 
 // ---------- ข่าวจากแอดมินถึงแต่ละงาน (กระดิ่ง) ----------
 /** ข่าวที่แอดมินส่งถึงงาน: works = เลขงานที่รับ (0 = ทุกงาน) · at = เวลาที่ส่ง */
-export interface Announcement extends SharedItem { text: string; works: number[]; at: number }
+export interface Announcement extends SharedItem { text: string; works: number[]; at: number; /** เด้งเป็นหน้าต่างทุกครั้งที่เปิดแอป (ถึงทุกงาน) จนกว่าจะลบข่าว */ popup?: boolean }
 
 // ---------- ศูนย์จัดการประชุม (งานเลขา) ----------
 export type MtKind = 'กรรมการ' | 'ผู้มีสิทธิ์ลงคะแนน' | 'ผู้เข้าร่วมอื่น'

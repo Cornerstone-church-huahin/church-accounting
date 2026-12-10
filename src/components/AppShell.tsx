@@ -17,6 +17,7 @@ import ConnectGate from './ConnectGate'
 import AutoRegroup from './AutoRegroup'
 import { initialYear, saveYear, YearContext } from '../lib/year'
 import OpenInChrome from './OpenInChrome'
+import StartupNotice from './StartupNotice'
 import SyncButton from './SyncButton'
 import { IconBack, IconCalendar, IconChart, IconCoins, IconHome, IconMore, IconPeople, IconReceipt, IconWallet, Logo } from './Icons'
 
@@ -133,6 +134,7 @@ export default function AppShell() {
     <YearContext.Provider value={{ year, setYear }}>
       <div className="app">
         <AutoRegroup />
+        {getSync() && role !== 'pending' && role !== 'paused' && <StartupNotice />}
         <MigrateWorship />
         <header className="topbar">
           {/* โลโก้คริสตจักรซ้ายบน: หน้าหลัก ห้องงานทุกห้อง และหน้าที่ไม่มีที่ให้ย้อนกลับ (กดแล้วไปหน้าแรก) · หน้าอื่นเป็นปุ่มย้อนกลับ */}

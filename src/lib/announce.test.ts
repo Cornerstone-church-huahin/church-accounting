@@ -19,3 +19,12 @@ describe('ข่าวจากแอดมิน (กระดิ่ง)', () =
     expect(unreadOf(xs, readIds(5))).toEqual([])
   })
 })
+
+describe('popupNotices', () => {
+  it('เฉพาะข่าวถึงทุกงานที่ติ๊กเด้ง ไม่รวมที่ลบแล้ว ใหม่สุดอยู่บน', async () => {
+    const { popupNotices, ALL_WORKS } = await import('./announce')
+    const a = (id: string, at: number, o: object = {}) => ({ id, at, text: id, works: [ALL_WORKS], updated: 0, ...o })
+    const out = popupNotices([a('1', 1, { popup: true }), a('2', 2, { popup: true }), a('3', 3), a('4', 4, { popup: true, deleted: true }), a('5', 5, { popup: true, works: [3] })])
+    expect(out.map((x) => x.id)).toEqual(['2', '1'])
+  })
+})

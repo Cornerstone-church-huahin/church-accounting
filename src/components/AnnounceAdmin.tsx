@@ -19,13 +19,14 @@ export default function AnnounceAdmin() {
   const [text, setText] = useState('')
   const [to, setTo] = useState<number[]>([])
   const [err, setErr] = useState('')
+  const [popup, setPopup] = useState(false)
   const all = to.includes(ALL_WORKS)
   const toggle = (n: number) => setTo((t) => (t.includes(n) ? t.filter((x) => x !== n) : [...t.filter((x) => x !== ALL_WORKS), n]))
   const send = () => {
     if (!text.trim()) { setErr('พิมพ์ข้อความก่อนส่ง'); return }
     if (to.length === 0) { setErr('เลือกงานที่จะส่งถึง (หรือ “ทุกงาน”)'); return }
-    if (!ann.put([{ id: newId('ann'), text: text.trim(), works: to, at: Date.now(), updated: 0 }])) { setErr('ส่งไม่ได้ — สิทธิ์ของท่านไม่พอ'); return }
-    setText(''); setTo([]); setErr('')
+    if (!ann.put([{ id: newId('ann'), text: text.trim(), works: to, at: Date.now(), ...(popup && to.includes(ALL_WORKS) ? { popup: true } : {}), updated: 0 }])) { setErr('ส่งไม่ได้ — สิทธิ์ของท่านไม่พอ'); return }
+    setText(''); setTo([]); setErr(''); setPopup(false)
   }
   const rooms = roomSummaries(chat.list, (n) => getSeen('admin', n))
   const unreadAll = rooms.reduce((a, r) => a + r.unread, 0)
@@ -58,6 +59,7 @@ export default function AnnounceAdmin() {
             <label className="row"><input type="checkbox" checked={all} onChange={() => setTo(all ? [] : [ALL_WORKS])} /> <b>ทุกงาน</b></label>
             {MEETING_TABS.map((t) => <label key={t.n} className="row"><input type="checkbox" disabled={all} checked={all || to.includes(t.n)} onChange={() => toggle(t.n)} /> {t.name}</label>)}
           </fieldset>
+          {all && <label className="row"><input type="checkbox" checked={popup} onChange={(e) => setPopup(e.target.checked)} /> <b>เด้งเป็นหน้าต่างทุกครั้งที่เปิดแอป</b></label>}
           {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
           <button type="button" className="btn btn--gold" onClick={send}>ส่งข่าว</button>
           <b className="small">ที่ส่งแล้ว</b>
@@ -65,7 +67,7 @@ export default function AnnounceAdmin() {
             <ul className="bellpanel__list">
               {ann.list.map((x) => (
                 <li key={x.id}>
-                  <span className="small muted">{when(x.at)} → {x.works.includes(ALL_WORKS) ? 'ทุกงาน' : x.works.map(name).join(', ')}</span>
+                  <span className="small muted">{when(x.at)} → {x.popup ? '🔔 เด้งตอนเปิดแอป · ' : ''}{x.works.includes(ALL_WORKS) ? 'ทุกงาน' : x.works.map(name).join(', ')}</span>
                   <span style={{ whiteSpace: 'pre-wrap' }}>{x.text}</span>
                   <button type="button" className="mini" aria-label={`ลบข่าว ${x.text.slice(0, 20)}`} onClick={() => { if (confirm('ลบข่าวนี้ออกจากทุกงาน?')) ann.remove(x.id) }}>ลบ</button>
                 </li>
