@@ -45,10 +45,11 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
     <section aria-label="ผู้ถวาย">
       <div className="row" style={{ gap: 6, alignItems: 'center', margin: '0.25rem 0' }}>
         <span style={{ border: '1.5px solid #1e8e3e', borderRadius: 999, padding: '3px 10px', background: '#f1faf4', color: '#0b6b2e', fontSize: 13 }}>🙏 <b>{donors.length}</b> ท่าน · ถวายรวม <b>{b(all)}</b></span>
-        <span className="grow" />
-        {canEdit && <button type="button" className="mini" style={{ fontSize: 16 }} aria-label="ย้ายจากรายชื่อผู้ซื้อ" title="ย้ายจากรายชื่อผู้ซื้อ" onClick={() => setMig(true)}>⇄</button>}
-        {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ถวาย" title="เพิ่มผู้ถวาย" onClick={() => setDform('new')}>＋</button>}
       </div>
+      {canEdit && <div style={{ display: 'grid', gap: 6, margin: '0.2rem 0 0.4rem' }}>
+        <button type="button" className="btn btn--gold btn--block" style={{ fontSize: 18, padding: '0.7rem 1rem' }} onClick={() => setDform('new')}>＋ เพิ่มผู้ถวาย</button>
+        <button type="button" className="btn btn--ghost btn--block" onClick={() => setMig(true)}>⇄ ย้ายจากรายชื่อผู้ซื้อมาเป็นผู้ถวาย</button>
+      </div>}
       {canEdit && dupGroups.length > 0 && <button type="button" className="btn btn--block" style={{ margin: '0 0 0.3rem' }} onClick={mergeDups}>🔗 มีชื่อซ้ำ {dupGroups.length} ชื่อ — กดเพื่อรวมเป็นการ์ดเดียว</button>}
       <p className="muted small" style={{ margin: '0 0 0.3rem' }}>เงินถวายแยกจากค่าสุสาน (รายงานเท่านั้น ไม่รวมในยอดผู้ซื้อ)</p>
       {donors.length === 0 && <p className="empty">ยังไม่มีผู้ถวาย{canEdit ? ' — กด ＋ เพื่อเพิ่ม' : ''}</p>}
