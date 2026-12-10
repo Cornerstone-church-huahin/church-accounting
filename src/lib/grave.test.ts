@@ -46,4 +46,10 @@ describe('grave', () => {
     expect(r.map((x) => [x.n, x.pay.ym, x.pay.day ?? 0, x.cum, x.left])).toEqual([[1, '2024-01', 5, 100, 900], [2, '2024-01', 20, 300, 700], [3, '2024-02', 0, 600, 400]])
     expect(installments(undefined, [P('2024-01', 5)])[0].left).toBeUndefined()
   })
+  it('price guess: 30,000 exact stays, 34,999 → 35,000 (short 1 baht)', () => {
+    const mk = (n: string, v: number) => [null, 1, n, v, null, null]
+    const a = parseGraveSheets([sheet('2566', [mk('ก', 30000), mk('ข', 34999), mk('ค', 35000), mk('ง', 1000000)])]).people
+    expect(a.map((p) => p.price)).toEqual([3_000_000, 3_500_000, 3_500_000, 100_000_000])
+    expect(summarize({ price: a[1].price }, [{ ym: '2023-01', amount: 3_499_900 }]).left).toBe(100)
+  })
 })

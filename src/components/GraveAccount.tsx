@@ -77,11 +77,17 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
       {rows.map((p) => {
         const s = sums.get(p.id)!
         return (
-          <button key={p.id} type="button" className="card" style={{ display: 'block', width: '100%', textAlign: 'left', margin: '0 0 6px' }} onClick={() => setOpen(p.id)}>
-            <div className="row row--between"><b>{p.no ? `${p.no}. ` : ''}{p.name}</b>
-              {p.price ? (s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว</b> : <b style={{ color: '#a4262c' }}>ขาด {b(s.left)}</b>) : <small className="muted">ไม่ได้กำหนดราคา</small>}</div>
-            <small className="muted">{p.price ? <>ตกลง <b>{b(p.price)}</b> · </> : null}ชำระแล้ว <b style={{ color: '#0b6b2e' }}>{b(s.paid)}</b> บาท · {s.count} ครั้ง{s.last ? ` · ล่าสุด ${ymLabel(s.last)}` : ''}</small>
-            {p.price ? <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: '#e5e8ef', marginTop: 4 }}><div style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.round((s.paid / p.price) * 100))}%`, background: s.done ? '#1e8e3e' : '#d4a017' }} /></div> : null}
+          <button key={p.id} type="button" className="card" style={{ display: 'block', width: '100%', textAlign: 'left', margin: '0 0 6px', border: `2px solid ${!p.price ? '#d6dbe8' : s.done ? '#1e8e3e' : '#c4332a'}`, background: !p.price ? undefined : s.done ? '#f1faf4' : '#fff5f4' }} onClick={() => setOpen(p.id)}>
+            <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <b style={{ flex: 1, minWidth: 0 }}>{p.no ? `${p.no}. ` : ''}{p.name}</b>
+              {p.price ? <span style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '2px 10px', fontWeight: 800, whiteSpace: 'nowrap' }}>ตกลง {b(p.price)}</span> : <small className="muted">ยังไม่กำหนดยอดที่ตกลง</small>}
+            </div>
+            <div className="row row--between" style={{ marginTop: 4, alignItems: 'baseline' }}>
+              <span className="small">ชำระแล้ว <b style={{ color: '#0b6b2e' }}>{b(s.paid)}</b> บาท · {s.count} ครั้ง</span>
+              {p.price ? (s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว{s.over ? ` (เกิน ${b(s.over)})` : ''}</b> : <b style={{ color: '#a4262c', fontSize: 17 }}>ยังขาด {b(s.left)} บาท</b>) : null}
+            </div>
+            {s.last && <small className="muted">ชำระล่าสุด {ymLabel(s.last)}</small>}
+            {p.price ? <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: '#e5e8ef', marginTop: 4 }}><div style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.round((s.paid / p.price) * 100))}%`, background: s.done ? '#1e8e3e' : '#c4332a' }} /></div> : null}
           </button>)
       })}
       {months.size > 0 && (

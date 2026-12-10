@@ -33,7 +33,7 @@ const norm = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
 /**
  * อ่านไฟล์บัญชีสุสานเดิม (ชีตชื่อปี พ.ศ. เช่น “2567”: หัวตาราง No. / ชื่อ / ม.ค … ธ.ค) → ผู้ซื้อ + รายการชำระ
- * รหัสคงที่จากชื่อ/เดือน (นำเข้าซ้ำไม่ซ้ำซ้อน) · ราคาเดาจากยอดที่ชำระ (≥30,000 บาท = ราคาเท่ายอดนั้น · น้อยกว่า = 35,000) ให้แก้ภายหลังได้
+ * รหัสคงที่จากชื่อ/เดือน (นำเข้าซ้ำไม่ซ้ำซ้อน) · ราคาเดาจากยอดที่ชำระ (ชำระ 30,000 พอดี = 30,000 · ตั้งแต่ 35,000 ขึ้นไป = เท่ายอดที่ชำระ · นอกนั้น = 35,000 เช่น 34,999 ยังขาด 1 บาท) ให้แก้ภายหลังได้
  */
 export function parseGraveSheets(sheets: { name: string; rows: unknown[][] }[]): { people: GravePerson[]; pays: GravePay[] } {
   const people = new Map<string, GravePerson>(), pays: GravePay[] = []
@@ -60,7 +60,7 @@ export function parseGraveSheets(sheets: { name: string; rows: unknown[][] }[]):
   const out = [...people.values()].map((p) => {
     const paid = paidOf(p.id)
     if (!paid || p.no === undefined) return p // ไม่เคยชำระ/แถวที่ไม่มีลำดับ (เช่น แถว “ถวาย”) = ไม่คิดยอดค้าง
-    return { ...p, price: paid >= 3_000_000 ? paid : 3_500_000 }
+    return { ...p, price: paid === 3_000_000 || paid >= 3_500_000 ? paid : 3_500_000 }
   })
   return { people: out, pays }
 }
