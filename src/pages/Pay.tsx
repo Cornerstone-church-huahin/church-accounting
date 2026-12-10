@@ -250,7 +250,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     return (
       <>
         {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
-        <div className="no-print"><VoucherPaper church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} entries={can(role, 'detail') ? [...weekAll.map(sheetOf)] : [...maskExpenses(weekAll.map(sheetOf))]} sunday={sunday} summary={can(role, 'detail') ? weekSummary : { ...weekSummary, pending: maskPending(weekSummary.pending) }} noDownload={!fourTools} fourTools={fourTools} noBalance={!canSeeBalances(role)} onFileClick={(x) => x.file && setViewer({ id: x.id, path: x.file.path, name: x.file.name, title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} /></div>
+        <div className="no-print"><VoucherPaper hideFundSheet church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} entries={can(role, 'detail') ? [...weekAll.map(sheetOf)] : [...maskExpenses(weekAll.map(sheetOf))]} sunday={sunday} summary={can(role, 'detail') ? weekSummary : { ...weekSummary, pending: maskPending(weekSummary.pending) }} noDownload={!fourTools} fourTools={fourTools} noBalance={!canSeeBalances(role)} onFileClick={(x) => x.file && setViewer({ id: x.id, path: x.file.path, name: x.file.name, title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} /></div>
         {viewer && <ImageViewer path={viewer.path} name={viewer.name} title={viewer.title} onClose={() => setViewer(null)} />}
       </>
     )

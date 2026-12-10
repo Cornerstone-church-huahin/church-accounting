@@ -97,7 +97,7 @@ export default function Record({ year, onBack, readOnly, boardOnly, sheetsOnly }
       {onBack && <button type="button" className="mini no-print record__back" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
       {sheetsOnly && (
         <div className="rtabs no-print" role="tablist" aria-label="เลือกแบบที่ดู">
-          <button type="button" role="tab" aria-selected={view === 'detail'} className={`rtab${view === 'detail' ? ' on' : ''}`} onClick={() => setView('detail')}>🔍 ดูรายละเอียด</button>
+          <button type="button" role="tab" aria-selected={view === 'detail'} className={`rtab${view === 'detail' ? ' on' : ''}`} onClick={() => setView('detail')}>🔍 ดูแบบรายละเอียด</button>
           <button type="button" role="tab" aria-selected={view === 'board'} className={`rtab${view === 'board' ? ' on' : ''}`} onClick={() => setView('board')}>📌 สำหรับประกาศ</button>
         </div>
       )}
