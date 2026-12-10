@@ -9,7 +9,7 @@ import ScaledPage from './ScaledPage'
 import { useRole } from '../lib/members'
 import { removeMemberPhotoFile } from '../lib/memberPhoto'
 import { distanceM, homeFromCheckin } from '../lib/geo'
-import { activityId, activityLines } from '../lib/activityLines'
+import { activityId, activityLines, isOutLine, joinActs, splitActs } from '../lib/activityLines'
 import { shareVisit, visitShareText } from '../lib/visitShare'
 import Sheet from './Sheet'
 import { AdminVisitEdit, useSaveVisitEdit } from './VisitEditSheet'
@@ -65,7 +65,7 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
   const att = useMemo(() => toAttendance([a3, a2, a1, a0].flatMap((st) => st.items)), [a0.items, a1.items, a2.items, a3.items]) // eslint-disable-line react-hooks/exhaustive-deps
   const stats = useMemo(() => visitStats(att, today), [att, today])
     const [place, setPlace] = useState('')
-  const [kind, setKind] = useState<'act' | 'visit' | null>(null) // เลือกก่อนว่าจะทำกิจกรรมหรือการเยี่ยม
+  const [kind, setKind] = useState<'act' | 'out' | 'visit' | null>(null) // เลือกก่อนว่าจะทำกิจกรรมหรือการเยี่ยม
   const [ticked, setTicked] = useState<string[]>([]) // ติ๊กไว้เพื่อบันทึก “เยี่ยมแล้ว” ทีเดียวพร้อมกัน
   const tick = (id: string, on: boolean) => setTicked((xs) => on ? (xs.includes(id) ? xs : [...xs, id]) : xs.filter((x) => x !== id))
   const visits = useVisits(true, ns)
@@ -122,23 +122,23 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
   return (
     <Sheet title={`${dayName(date)} ${dmy(date)} · ${slot === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${slot}`}`} onClose={finish}>
       {kind === null && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }} role="group" aria-label="เลือกประเภทที่จะ{planOnly ? 'วางแผน' : 'บันทึก'}">
-          <button type="button" onClick={() => setKind('act')} style={{ ...LIGHT, background: '#fff7e6', border: '3px solid #e0b100', borderRadius: 16, padding: '18px 8px', font: 'inherit', fontWeight: 800, fontSize: '1.1rem', color: '#1a2b4c' }}>
-            <div style={{ fontSize: 44 }} aria-hidden="true">⛪</div>กิจกรรมในสถานที่<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'ไม่ใช้รถ · วางแผนกิจกรรม' : 'ไม่ใช้รถ · ติ๊กทำแล้ว · ถ่ายรูป'}</div>
-          </button>
-          <button type="button" onClick={() => setKind('visit')} style={{ ...LIGHT, background: '#eef9f2', border: '3px solid #1e8e3e', borderRadius: 16, padding: '18px 8px', font: 'inherit', fontWeight: 800, fontSize: '1.1rem', color: '#1a2b4c' }}>
-            <div style={{ fontSize: 44 }} aria-hidden="true">🚗</div>กิจกรรมนอกสถานที่<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'ใช้รถ · การเยี่ยม เลือกคนที่จะไปเยี่ยม' : `ใช้รถ · การเยี่ยม บันทึกและเช็คอิน${mine.length ? ` · ${mine.length} คนในแผน` : ''}`}</div>
-          </button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }} role="group" aria-label={`เลือกประเภทที่จะ${planOnly ? 'วางแผน' : 'บันทึก'}`}>
+          {([['act', '⛪', 'งานภายใน', planOnly ? 'ไม่ใช้รถ' : 'ไม่ใช้รถ · ติ๊กทำแล้ว', '#fff7e6', '#e0b100'], ['out', '🚗', 'งานภายนอก', planOnly ? 'ใช้รถ ออกนอกสถานที่' : 'ใช้รถ · ติ๊กทำแล้ว', '#eef4ff', '#2f6fd0'], ['visit', '🏠', 'งานเยี่ยมเยียน', planOnly ? 'เลือกคนที่จะไปเยี่ยม' : `บันทึกและเช็คอิน${mine.length ? ` · ${mine.length} คนในแผน` : ''}`, '#eef9f2', '#1e8e3e']] as const).map(([k, ico, name, sub, bg, bd]) => (
+            <button key={k} type="button" onClick={() => setKind(k)} style={{ ...LIGHT, background: bg, border: `3px solid ${bd}`, borderRadius: 16, padding: '14px 4px', font: 'inherit', fontWeight: 800, fontSize: '1rem', color: '#1a2b4c', lineHeight: 1.25 }}>
+              <div style={{ fontSize: 38 }} aria-hidden="true">{ico}</div>{name}<div className="small" style={{ fontWeight: 600 }}>{sub}</div>
+            </button>))}
         </div>
       )}
-      {kind !== null && <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setKind(null)}>‹ เปลี่ยนประเภท ({kind === 'act' ? '⛪ กิจกรรมในสถานที่' : '🚗 กิจกรรมนอกสถานที่'})</button>}
-      {kind === 'act' && (
-        <>
-      {planOnly
-        ? <ActivityPlanEditor key={`${date}-${slot}`} value={noteOf(doc, slot)} onDraft={(t) => { noteRef.current = t }} onCommit={(t) => { noteRef.current = null; commitNote(t) }} />
-        : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={noteOf(doc, slot)} onAdd={(t) => onChange(setSlotNote(doc, slot, [noteOf(doc, slot), t].filter(Boolean).join('\n')))} /></div>}
-        </>
-      )}
+      {kind !== null && <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setKind(null)}>‹ เปลี่ยนประเภท ({kind === 'act' ? '⛪ งานภายใน' : kind === 'out' ? '🚗 งานภายนอก' : '🏠 งานเยี่ยมเยียน'})</button>}
+      {(kind === 'act' || kind === 'out') && (() => {
+        const { inn, out } = splitActs(noteOf(doc, slot))
+        const mineL = kind === 'out' ? out : inn
+        const merge = (t: string) => { const m = activityLines(t); return kind === 'out' ? joinActs(inn, m) : joinActs(m, out) }
+        const strip = (l: string) => l.replace(/^🚗\s*/, '')
+        return planOnly
+          ? <ActivityPlanEditor key={`${date}-${slot}-${kind}`} value={mineL.map(strip).join('\n')} label={kind === 'out' ? '🚗 งานภายนอก (ใช้รถ ออกนอกสถานที่) ของช่วงนี้' : '⛪ งานภายใน (ในสถานที่ ไม่ใช้รถ) ของช่วงนี้'} placeholder={kind === 'out' ? 'เช่น ไปซื้อของ · ไปประสานงาน' : 'เช่น อธิษฐานเช้า · ตกแต่งสถานที่'} onDraft={(t) => { noteRef.current = merge(t) }} onCommit={(t) => { noteRef.current = null; commitNote(merge(t)) }} />
+          : <div className="field"><b className="small">{kind === 'out' ? '🚗 งานภายนอกช่วงนี้' : '⛪ งานภายในช่วงนี้'} — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={mineL.join('\n')} onAdd={(t) => onChange(setSlotNote(doc, slot, joinActs(kind === 'out' ? inn : [...inn, t], kind === 'out' ? [...out, t] : out)))} /></div>
+      })()}
       {kind === 'visit' && (
         <>
       {!planOnly && pend.length > 0 && <div style={{ position: 'sticky', top: 0, zIndex: 3, display: 'flex', justifyContent: 'flex-end', paddingBottom: 6, pointerEvents: 'none' }}>
@@ -291,7 +291,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
                       const vsl = visits.list.filter((v) => v.date === d && slotOfVisit(v, pd) === sl.k)
                       return (
                         <td key={sl.k} style={{ ...cl, ...keep, background: sl.k === 'day' ? (P ? '#fff' : R ? 'linear-gradient(180deg, #f1faf7, #d6efe6)' : '#f6fcfa') : slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ${sl.k === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${sl.k}`}`}>
-                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>⛪ {l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
+                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>{isOutLine(l) ? '' : '⛪ '}{l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
                           {report ? vsl.map((v) => <div key={v.id} style={{ color: v.absent ? '#a4262c' : undefined }}>{++n}. {v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ''}{v.checkin ? <GreenPin /> : null}</div>) : null}
                           {report ? null : ppl.map((x) => <div key={x.id}>{++n}. {x.name}{seen.has(x.id) ? ' ✓' : ''}</div>)}
                           {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: sl.k === 'day' ? '#2e7d6b' : TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
