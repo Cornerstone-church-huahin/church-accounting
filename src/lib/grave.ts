@@ -5,6 +5,8 @@ const SHORT = ['ม.ค', 'ก.พ', 'มี.ค', 'เม.ย', 'พ.ค', 'ม
 /** “2026-03” → “มีนาคม 2569” */
 export const ymLabel = (ym: string): string => { const [y, m] = ym.split('-').map(Number); return `${TH_MONTHS[m - 1]} ${y + 543}` }
 export const ymShort = (ym: string): string => { const [y, m] = ym.split('-').map(Number); return `${SHORT[m - 1]} ${String(y + 543).slice(2)}` }
+/** “5 ก.ค 66” หรือไม่มีวัน “ก.ค 66” */
+export const payDate = (x: Pick<GravePay, 'ym' | 'day'>): string => (x.day ? `${x.day} ${ymShort(x.ym)}` : ymShort(x.ym))
 export const makeYm = (beYear: number, month: number): string => `${beYear - 543}-${String(month).padStart(2, '0')}`
 
 export interface GraveSummary { paid: number; count: number; left: number; over: number; last: string; done: boolean }
@@ -17,7 +19,7 @@ export function summarize(p: Pick<GravePerson, 'price'>, pays: Pick<GravePay, 'a
 }
 
 /** รายการชำระเรียงเก่า→ใหม่ */
-export const sortPays = <T extends Pick<GravePay, 'ym'>>(xs: T[]): T[] => [...xs].sort((a, b) => a.ym.localeCompare(b.ym))
+export const sortPays = <T extends Pick<GravePay, 'ym'> & { day?: number }>(xs: T[]): T[] => [...xs].sort((a, b) => a.ym.localeCompare(b.ym) || (a.day ?? 0) - (b.day ?? 0))
 
 /** ยอดรับรายเดือนของทุกคน: Map ปี ค.ศ. → ยอดแต่ละเดือน (12 ช่อง) */
 export function monthTotals(pays: Pick<GravePay, 'ym' | 'amount'>[]): Map<number, number[]> {
@@ -85,4 +87,10 @@ export function ledger(price: number | undefined, pays: GravePay[], now: string)
     m++; if (m > 12) { m = 1; y++ }
   }
   return rows
+}
+
+/** รายการชำระที่ต้องมีลำดับ “ครั้งที่ N” + ยอดสะสม/คงเหลือหลังครั้งนั้น (เรียงเก่า→ใหม่) */
+export function installments<T extends Pick<GravePay, 'ym' | 'amount'> & { day?: number }>(price: number | undefined, pays: T[]): { n: number; pay: T; cum: number; left?: number }[] {
+  let cum = 0
+  return sortPays(pays).map((pay, i) => { cum += pay.amount; return { n: i + 1, pay, cum, ...(price ? { left: Math.max(0, price - cum) } : {}) } })
 }
