@@ -1,17 +1,15 @@
 import { useMemo, useState } from 'react'
 import MoneyInput from './MoneyInput'
-import ImageViewer from './ImageViewer'
+import GraveFiles from './GraveFiles'
 import Sheet from './Sheet'
-import StoredImage from './StoredImage'
 import { useRole } from '../lib/members'
 import { useGravePays, useGravePeople } from '../lib/data'
-import { compressImage } from '../lib/image'
-import { cacheImage } from '../lib/imageCache'
-import { getSync, putBinary } from '../lib/sync'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
-import type { GravePay, GravePerson } from '../lib/types'
+import type { GraveFile, GravePay, GravePerson } from '../lib/types'
 
+/** ไฟล์แนบของการชำระ (รวมใบเสร็จรุ่นเก่า 1 ไฟล์) */
+const payFiles = (p: GravePay): GraveFile[] => p.files ?? (p.receipt ? [{ path: p.receipt, name: 'ใบเสร็จ', type: 'image/jpeg', size: 0 }] : [])
 const b = (satang: number) => fmtBaht(satang, { dec: satang % 100 !== 0 })
 const curBe = () => Number(todayISO().slice(0, 4)) + 543
 type Sort = 'no' | 'left' | 'name'
@@ -42,7 +40,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const [sort, setSort] = useState<Sort>('no')
   const [open, setOpen] = useState<string | null>(null)
   const [pform, setPform] = useState<{ person: string; pay: GravePay | null; ym?: string; kind?: 'event' } | null>(null)
-  const [viewImg, setViewImg] = useState<string | null>(null)
+  const [viewFiles, setViewFiles] = useState<{ title: string; files: GraveFile[] } | null>(null)
   const [eform, setEform] = useState<GravePerson | 'new' | null>(null)
   const [msg, setMsg] = useState('')
   const [cfg, setCfg] = useState(false)
@@ -143,6 +141,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               <Row k="รวมชำระแล้ว" v={`${b(s.paid)} บาท`} color="#0b6b2e" />
               {sel.price ? <Row k={s.done ? 'สถานะ' : 'ยังขาด'} v={s.done ? `✓ ครบแล้ว${s.over ? ` (เกิน ${b(s.over)})` : ''}` : `${b(s.left)} บาท${behind ? ` (≈ ${behind} งวด)` : ''}`} color={s.done ? '#0b6b2e' : '#a4262c'} /> : null}
             </div>
+            <GraveFiles files={sel.files ?? []} canEdit={canEdit} label="หลักฐาน (สัญญาผ่อน · สัญญาโอน · เอกสารอื่น)" onChange={(files) => people.put([{ ...sel, files, updated: 0 }])} />
             <b className="small">ประวัติการชำระรายเดือน ตั้งแต่เริ่มโครงการ — ใหม่สุดอยู่บน</b>
             <p className="muted small" style={{ margin: 0 }}>{canEdit ? 'แตะที่เดือนเพื่อแก้ไข/เพิ่มการชำระ ใส่วันที่จริง หมายเหตุ แนบใบเสร็จ หรือบันทึกเปลี่ยนสิทธิ์' : 'ดูอย่างเดียว'}</p>
             {(() => {
@@ -168,7 +167,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
                             <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
                             <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
                             {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
-                            <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{r.pay?.receipt && <button type="button" className="mini" aria-label="ดูใบเสร็จ" onClick={(ev) => { ev.stopPropagation(); setViewImg(r.pay!.receipt!) }}>🧾</button>}{canEdit && r.pay && <> <button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); setPform({ person: sel.id, pay: r.pay! }) }}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
+                            <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{r.pay && payFiles(r.pay).length > 0 && <button type="button" className="mini" aria-label="ดูไฟล์แนบ" onClick={(ev) => { ev.stopPropagation(); setViewFiles({ title: `${ymLabel(r.ym)} · ${b(r.pay!.amount)} บาท`, files: payFiles(r.pay!) }) }}>🧾{payFiles(r.pay).length}</button>}{canEdit && r.pay && <> <button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); setPform({ person: sel.id, pay: r.pay! }) }}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
                           </tr>,
                         ]
                       })}
@@ -188,24 +187,15 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
       })()}
       {pform && <PayForm pay={pform.pay} ymInit={pform.ym} event={pform.kind === 'event' || pform.pay?.kind === 'event'} onClose={() => setPform(null)}
         onDelete={pform.pay ? () => { if (confirm('ลบรายการนี้?')) { paysStore.remove(pform.pay!.id); setPform(null) } } : undefined}
-        onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, day: v.day, amount: v.amount, note: v.note || undefined, kind: v.event ? 'event' : undefined, receipt: v.receipt || undefined, updated: 0 }]); setPform(null) }} />}
-      {viewImg && <ImageViewer path={viewImg} name="ใบเสร็จค่าสุสาน" title="ใบเสร็จค่าสุสาน" onClose={() => setViewImg(null)} />}
+        onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, day: v.day, amount: v.amount, note: v.note || undefined, kind: v.event ? 'event' : undefined, files: v.files.length ? v.files : undefined, receipt: undefined, updated: 0 }]); setPform(null) }} />}
+      {viewFiles && <Sheet title={`ไฟล์แนบ · ${viewFiles.title}`} onClose={() => setViewFiles(null)}><GraveFiles files={viewFiles.files} onChange={() => {}} canEdit={false} label="ไฟล์แนบ" /></Sheet>}
       {eform && <PersonForm person={eform === 'new' ? null : eform} onClose={() => setEform(null)} onSave={(v) => { const id = eform === 'new' ? newId('gp') : eform.id; people.put([{ ...(eform === 'new' ? {} : eform), id, ...v, updated: 0 }]); setEform(null); if (eform === 'new') setOpen(id) }} />}
     </section>
   )
 }
 
-async function uploadReceipt(file: File): Promise<string> {
-  const { data, ext } = await compressImage(file, 1400, 0.8)
-  const path = `attachments/grave/grave-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${ext}`
-  const cfg = getSync()
-  if (cfg) await putBinary(cfg, path, data, 'ใบเสร็จค่าสุสาน')
-  await cacheImage(path, data)
-  return path
-}
-
 /** ฟอร์มการชำระ/เหตุการณ์: วันที่ (ไม่บังคับ) · เดือน · ปี (พ.ศ.) · จำนวน · หมายเหตุ · แนบใบเสร็จ */
-function PayForm({ pay, ymInit, event, onClose, onSave, onDelete }: { pay: GravePay | null; ymInit?: string; event: boolean; onClose: () => void; onSave: (v: { ym: string; day?: number; amount: number; note: string; event: boolean; receipt?: string }) => void; onDelete?: () => void }) {
+function PayForm({ pay, ymInit, event, onClose, onSave, onDelete }: { pay: GravePay | null; ymInit?: string; event: boolean; onClose: () => void; onSave: (v: { ym: string; day?: number; amount: number; note: string; event: boolean; files: GraveFile[] }) => void; onDelete?: () => void }) {
   const now = todayISO()
   const base = pay?.ym ?? ymInit ?? now.slice(0, 7)
   const [isEvent, setIsEvent] = useState(event)
@@ -214,8 +204,7 @@ function PayForm({ pay, ymInit, event, onClose, onSave, onDelete }: { pay: Grave
   const [day, setDay] = useState(pay?.day ? String(pay.day) : '')
   const [amount, setAmount] = useState<number | null>(pay && pay.kind !== 'event' ? pay.amount : null)
   const [note, setNote] = useState(pay?.note ?? '')
-  const [receipt, setReceipt] = useState(pay?.receipt ?? '')
-  const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<GraveFile[]>(pay ? payFiles(pay) : [])
   const [err, setErr] = useState('')
   const years = Array.from({ length: curBe() - 2560 + 2 }, (_, i) => 2560 + i).reverse()
   return (
@@ -231,17 +220,14 @@ function PayForm({ pay, ymInit, event, onClose, onSave, onDelete }: { pay: Grave
       </div>
       {!isEvent && <div className="field"><label htmlFor="gv-a">จำนวนเงินที่ชำระจริง (บาท)</label><MoneyInput id="gv-a" value={amount} onChange={setAmount} autoFocus /></div>}
       <div className="field"><label htmlFor="gv-n">{isEvent ? 'รายละเอียด (เช่น เปลี่ยนสิทธิ์เป็นชื่อใคร)' : 'หมายเหตุของครั้งนี้'}</label><textarea id="gv-n" className="input" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isEvent ? 'เช่น โอนสิทธิ์ให้ … · ยกเลิกสิทธิ์ · เปลี่ยนยอดตกลง' : 'เช่น โอนเข้าบัญชี · เลขที่ใบเสร็จ · ใครรับเงิน'} /></div>
-      {!isEvent && <div className="field"><label htmlFor="gv-r">🧾 ใบเสร็จรับเงิน (ไม่บังคับ){receipt ? ' — มีแล้ว เลือกใหม่เพื่อแทนที่' : ''}</label>
-        <input id="gv-r" className="input" type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setBusy(true); uploadReceipt(f).then(setReceipt).catch((x: Error) => setErr(x.message || 'แนบใบเสร็จไม่สำเร็จ')).finally(() => setBusy(false)) }} />
-        {busy && <span className="small muted">กำลังอัปโหลด…</span>}
-        {receipt && !busy && <><StoredImage path={receipt} alt="ใบเสร็จค่าสุสาน" /><button type="button" className="mini" onClick={() => setReceipt('')}>เอาใบเสร็จออก</button></>}</div>}
+      <GraveFiles files={files} onChange={setFiles} canEdit label={isEvent ? 'ไฟล์แนบ (เช่น สัญญาโอนสิทธิ์)' : 'ใบเสร็จ/สลิป/หลักฐานของครั้งนี้'} />
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
-      <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => {
+      <button type="button" className="btn btn--gold btn--block" onClick={() => {
         const d = Number(day)
         if (day && (d < 1 || d > 31)) return setErr('วันที่ต้องอยู่ระหว่าง 1–31')
         if (isEvent && !note.trim()) return setErr('ใส่รายละเอียดเหตุการณ์')
         if (!isEvent && (!amount || amount <= 0)) return setErr('ใส่จำนวนเงินที่ชำระ')
-        onSave({ ym: makeYm(year, month), ...(day ? { day: d } : {}), amount: isEvent ? 0 : amount!, note: note.trim(), event: isEvent, receipt: isEvent ? undefined : receipt })
+        onSave({ ym: makeYm(year, month), ...(day ? { day: d } : {}), amount: isEvent ? 0 : amount!, note: note.trim(), event: isEvent, files })
       }}>✓ บันทึก</button>
       {onDelete && <button type="button" className="btn btn--block" onClick={onDelete}>🗑 ลบรายการนี้</button>}
     </Sheet>
@@ -263,7 +249,8 @@ function MonthPick({ id, label, value, onChange }: { id: string; label: string; 
 }
 
 /** ฟอร์มผู้ซื้อ + ข้อตกลง: ชื่อ · ยอดที่ตกลง · จำนวนงวด · งวดละ · เริ่ม · สิ้นสุด · โทร · หมายเหตุ */
-function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; onClose: () => void; onSave: (v: Pick<GravePerson, 'name' | 'price' | 'note' | 'tel' | 'terms' | 'each' | 'start' | 'end'>) => void }) {
+function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; onClose: () => void; onSave: (v: Pick<GravePerson, 'name' | 'price' | 'note' | 'tel' | 'terms' | 'each' | 'start' | 'end' | 'files'>) => void }) {
+  const [files, setFiles] = useState<GraveFile[]>(person?.files ?? [])
   const [name, setName] = useState(person?.name ?? '')
   const [price, setPrice] = useState<number | null>(person?.price ?? null)
   const [terms, setTerms] = useState(person?.terms ? String(person.terms) : '')
@@ -287,8 +274,9 @@ function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; o
       <MonthPick id="gp-x" label="สิ้นสุดเดือน" value={end} onChange={setEnd} />
       <div className="field"><label htmlFor="gp-tel">เบอร์โทร (ไม่บังคับ)</label><input id="gp-tel" className="input" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} /></div>
       <div className="field"><label htmlFor="gp-o">หมายเหตุ (ไม่บังคับ)</label><textarea id="gp-o" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แปลง/หลุมที่" /></div>
+      {!person && <GraveFiles files={files} onChange={setFiles} canEdit label="หลักฐาน (สัญญาผ่อน · สัญญาโอน · เอกสารอื่น)" />}
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
-      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!name.trim()) return setErr('ใส่ชื่อ'); onSave({ name: name.trim(), price: price ?? (t > 0 && each ? t * each : undefined), note: note.trim() || undefined, tel: tel.trim() || undefined, terms: t || undefined, each: each ?? undefined, start: start || undefined, end: end || undefined }) }}>✓ บันทึก</button>
+      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!name.trim()) return setErr('ใส่ชื่อ'); onSave({ name: name.trim(), price: price ?? (t > 0 && each ? t * each : undefined), note: note.trim() || undefined, tel: tel.trim() || undefined, terms: t || undefined, each: each ?? undefined, start: start || undefined, end: end || undefined, files: files.length ? files : person?.files }) }}>✓ บันทึก</button>
     </Sheet>
   )
 }
