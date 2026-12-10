@@ -168,7 +168,7 @@ function YouthGate() {
 function GraveGate() {
   const role = useRole()
   if (!(canRole(role, 'detail') || canWork(5, 'view'))) return <p className="empty">ไม่มีสิทธิ์ดูบัญชีค่าสุสาน</p>
-  return <GraveAccount canEdit={canRole(role, 'settings') || canWork(5, 'calendar')} />
+  return <GraveAccount canEdit={role === 'admin'} />
 }
 function HomesGate() {
   const role = useRole()
