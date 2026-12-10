@@ -486,7 +486,7 @@ export interface Visit extends SharedItem { date: string; /** ยานพาห
 
 // ---------- งานโรงครัว › ตารางถวายอาหาร ----------
 /** ผู้ถวายอาหารของวันอาทิตย์หนึ่ง: date = วันอาทิตย์ (ISO) · id = food-{date} (วันละหนึ่งรายการ) */
-export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number; /** สถานะ: จอง / จ่ายแล้ว */ status?: 'booked' | 'paid'; /** หมายเหตุเพิ่มเติม */ note?: string; /** ที่อยู่รูปสลิปที่แนบ */ slip?: string }
+export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number; /** สถานะ: จอง / จ่ายแล้ว */ status?: 'booked' | 'paid'; /** หมายเหตุเพิ่มเติม */ note?: string; /** ที่อยู่รูปสลิปที่แนบ (รุ่นเก่า 1 รูป — ใช้ slips แทน; slip = รูปแรก) */ slip?: string; /** รูปสลิปทั้งหมด (แนบได้หลายรูป) */ slips?: string[] }
 
 /** บัญชีธนาคารรับถวายอาหาร (แสดงท้ายตารางถวายอาหาร) — รายการเดียว id = food-pay */
 export interface FoodPay extends SharedItem { bank: string; accName: string; accNo: string; note: string }
