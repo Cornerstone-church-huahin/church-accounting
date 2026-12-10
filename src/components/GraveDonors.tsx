@@ -51,19 +51,19 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
       {sel && (
         <Sheet title={`🙏 ${sel.name}`} onClose={() => setOpen(null)}>
           <div style={{ border: '1.5px solid #1e8e3e', borderRadius: 10, padding: '8px 10px', background: '#f1faf4' }}>ถวายรวม <b>{b(total(sel.id))}</b> บาท · {(by.get(sel.id) ?? []).length} ครั้ง{sel.tel ? ` · โทร ${sel.tel}` : ''}</div>
-          {sel.conditions && <div style={{ border: '1.5px solid #c9a227', borderRadius: 10, padding: '8px 10px', background: '#fffbea', whiteSpace: 'pre-wrap' }}><b>เงื่อนไขการถวาย</b><br />{sel.conditions}</div>}
-          {sel.note && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>📝 {sel.note}</p>}
-          <GraveFiles files={sel.files ?? []} onChange={(f) => dStore.put([{ ...sel, files: f, updated: 0 }])} canEdit={canEdit} label="ไฟล์แนบ (หนังสือยกมอบที่ดิน สัญญา เอกสารเงื่อนไข ฯลฯ)" />
+          {canEdit && <button type="button" className="btn btn--gold btn--block" onClick={() => setGform({ donor: sel.id, gift: null })}>＋ บันทึกการถวาย (วันที่ · เดือน · จำนวนเงิน · หมายเหตุ · ไฟล์)</button>}
           <b>รายการถวาย (ล่าสุดอยู่บน)</b>
-          {(by.get(sel.id) ?? []).length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีรายการ</p>}
+          {(by.get(sel.id) ?? []).length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีรายการถวาย — กดปุ่ม ＋ ด้านบนเพื่อบันทึกวันที่และจำนวนเงิน</p>}
           {(by.get(sel.id) ?? []).map((g) => (
             <button key={g.id} type="button" style={card} disabled={!canEdit} onClick={() => setGform({ donor: sel.id, gift: g })}>
               <div className="row" style={{ justifyContent: 'space-between' }}><span>{g.day ? `${g.day} ` : ''}{ymLabel(g.ym)}</span><b style={{ color: '#0b6b2e' }}>{b(g.amount)}</b></div>
               {g.note && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>📝 {g.note}</div>}
               {(g.files?.length ?? 0) > 0 && <div className="muted small">📎 {g.files!.length} ไฟล์</div>}
             </button>))}
+          {sel.conditions && <div style={{ border: '1.5px solid #c9a227', borderRadius: 10, padding: '8px 10px', background: '#fffbea', whiteSpace: 'pre-wrap' }}><b>เงื่อนไขการถวาย</b><br />{sel.conditions}</div>}
+          {sel.note && <p className="small" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>📝 {sel.note}</p>}
+          <GraveFiles files={sel.files ?? []} onChange={(f) => dStore.put([{ ...sel, files: f, updated: 0 }])} canEdit={canEdit} label="ไฟล์แนบ (หนังสือยกมอบที่ดิน สัญญา เอกสารเงื่อนไข ฯลฯ)" />
           {canEdit && <>
-            <button type="button" className="btn btn--gold btn--block" onClick={() => setGform({ donor: sel.id, gift: null })}>＋ บันทึกการถวาย</button>
             <button type="button" className="btn btn--block" onClick={() => setDform(sel)}>✎ แก้เงื่อนไข/ข้อมูลผู้ถวาย</button>
             <button type="button" className="btn btn--block" onClick={() => delDonor(sel)}>🗑 ลบผู้ถวาย</button></>}
         </Sheet>)}
