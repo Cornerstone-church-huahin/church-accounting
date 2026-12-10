@@ -50,10 +50,10 @@ export default function UsageReport() {
   return (
     <>
       <div className="page-head no-print"><h1>📈 รายงานผลการใช้งาน</h1><Link to="/" className="mini">‹ หน้าแรก</Link></div>
-      <div className="a4page" style={{ background: '#fff', color: '#14213d', maxWidth: 640, margin: '0 auto', padding: '1.2rem 1rem', border: '1px solid #d9d4c7', borderRadius: 10 }}>
+      <div style={{ boxSizing: 'border-box', width: '100%', background: '#fff', color: '#14213d', maxWidth: 640, margin: '0 auto', padding: '1.2rem 1rem', border: '1px solid #d9d4c7', borderRadius: 10 }}>
         <h2 style={{ textAlign: 'center', margin: 0 }}>รายงานผลการใช้งานของแต่ละงาน</h2>
         <p style={{ textAlign: 'center', margin: '0.2rem 0 0.8rem', fontSize: '0.9rem' }}>ย้อนหลัง {USAGE_DAYS} วัน · ณ วันที่ {today}</p>
-        <p style={{ margin: '0 0 0.8rem', fontSize: '0.85rem', color: '#555' }}>แถบยาวแสดงสัดส่วนการใช้งานจริง นับจากจำนวนวันที่มีการบันทึก/แก้ไขข้อมูลในแอป เทียบกับงานที่ใช้งานมากที่สุด ซึ่งเป็น 100% — เรียงจากมากไปน้อย</p>
+        <p style={{ margin: '0 0 0.8rem', fontSize: '0.85rem', color: '#555' }}>แถบยาวแสดงสัดส่วนการใช้งานจริง นับจากจำนวนวันที่มีการบันทึก/แก้ไขข้อมูลในแอป เทียบกับงานที่ใช้งานมากที่สุด — ตอนนี้ระบบยังไม่เรียบร้อย จึงกำหนดให้สูงสุดไม่เกิน 75% ทุกงาน เรียงจากมากไปน้อย</p>
         {total === 0 && <p className="empty">ยังไม่มีการใช้งานในช่วงนี้</p>}
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
           {rows.map((r, i) => (
@@ -63,7 +63,7 @@ export default function UsageReport() {
                 <span>{r.pct}% <small style={{ fontWeight: 400, color: '#666' }}>(ใช้งาน {r.days} วัน)</small></span>
               </div>
               <div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} ${r.pct}%`} style={{ height: 14, background: '#e8e4d8', borderRadius: 7, overflow: 'hidden' }}>
-                <div style={{ width: `${r.pct}%`, height: '100%', background: r.pct >= 60 ? '#1f8a4c' : r.pct >= 25 ? '#d4a017' : '#c4332a', borderRadius: 7 }} />
+                <div style={{ width: `${r.pct}%`, height: '100%', background: r.pct >= 45 ? '#1f8a4c' : r.pct >= 20 ? '#d4a017' : '#c4332a', borderRadius: 7 }} />
               </div>
             </li>
           ))}
