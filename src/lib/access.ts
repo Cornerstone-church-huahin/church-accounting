@@ -84,8 +84,11 @@ export const rolesLabel = (rs: Role[]) => rs.map((r) => ROLE_LABEL[r]).join(' + 
 let MY_ROLES: Role[] = []
 /** ผู้ใช้ที่มีสิทธิ์หลายอย่าง: can() ของสิทธิ์หลักรวมสิทธิ์ที่เหลือด้วย (can ใช้กับเครื่องนี้เสมอ) */
 /** สิทธิ์ตามบทบาทเท่านั้น (ไม่รวมตำแหน่งในงานเหรัญญิก) — ใช้กับห้องงานอื่นที่ "ดูรายละเอียด" ไม่ได้แปลว่าแก้ได้ */
+/** สิทธิ์บันทึก/แก้ไขข้อมูลการเงิน — ทำได้เฉพาะแอดมิน และผู้ดูแลหลักงานเหรัญญิก (ตำแหน่งในงาน 3) เท่านั้น ไม่ผูกกับบทบาทบัญชีอื่น */
+export const FINANCE_EDIT_PERMS: Perm[] = ['budget', 'income', 'count', 'verifyCount', 'deposit', 'statement', 'signoffRecon', 'voucherCreate', 'voucherReview', 'voucherApprove', 'voucherPay']
 export const canRole = (role: AccessRole, p: Perm) => {
   if (role === 'pending' || role === 'paused') return false
+  if (role !== 'admin' && FINANCE_EDIT_PERMS.includes(p)) return false
   if (PERMS[role].includes(p)) return true
   return MY_ROLES.length > 1 && primaryRole(MY_ROLES) === role && MY_ROLES.some((r) => PERMS[r].includes(p))
 }

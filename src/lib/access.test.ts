@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { can, ROLES, ROLE_LABEL, type Perm } from './access'
+import { can, FINANCE_EDIT_PERMS, ROLES, ROLE_LABEL, type Perm } from './access'
 
 const ACCOUNTING: Perm[] = ['income', 'count', 'verifyCount', 'deposit', 'statement', 'signoffRecon', 'voucherCreate', 'voucherReview', 'voucherApprove', 'voucherPay', 'attach', 'detail', 'budget', 'settings', 'members']
 
@@ -48,9 +48,9 @@ describe('หลายสิทธิ์ต่อคน', () => {
 })
 
 describe('ผู้ดูแลกองทุน', () => {
-  it('บันทึกรับ-จ่ายได้ แต่ไม่เห็นรายละเอียดเงินทั้งระบบ', () => {
-    expect(can('fundkeeper', 'income') && can('fundkeeper', 'voucherPay') && can('fundkeeper', 'attach')).toBe(true)
-    for (const p of ['detail', 'settings', 'members', 'statement', 'deposit', 'count', 'budget'] as Perm[]) expect(can('fundkeeper', p), p).toBe(false)
+  it('ไม่มีสิทธิ์บันทึก/แก้ไขการเงิน (เฉพาะแอดมินและผู้ดูแลหลักงานเหรัญญิก) และไม่เห็นรายละเอียดเงินทั้งระบบ', () => {
+    expect(can('fundkeeper', 'attach')).toBe(true)
+    for (const p of ['income', 'voucherPay', 'detail', 'settings', 'members', 'statement', 'deposit', 'count', 'budget'] as Perm[]) expect(can('fundkeeper', p), p).toBe(false)
     expect(ROLE_LABEL.fundkeeper).toBe('ผู้ดูแลกองทุน')
   })
   it('อยู่เดี่ยว ๆ · ถ้ามีผู้บันทึกบัญชี/ผู้ตรวจสอบอยู่แล้วไม่ต้องมีซ้ำ', () => {
@@ -75,5 +75,14 @@ describe('ตำแหน่งในห้องงาน (ผู้ดูแ�
     expect(workLevelOf({ works: [4, 5], workRoles: { '4': 'helper', '5': 'advisor' } }, 5)).toBe('advisor')
     expect(workLevelOf({ works: [4], workRoles: { '5': 'advisor' } }, 5)).toBeNull()
     expect(workLevelOf({}, 4)).toBeNull()
+  })
+})
+
+describe('สิทธิ์บันทึกการเงิน', () => {
+  it('บทบาทอื่นนอกจากแอดมินแก้การเงินไม่ได้ (รวมผู้บันทึกบัญชี/ผู้ตรวจสอบ)', () => {
+    for (const r of ['bookkeeper', 'auditor', 'fundkeeper', 'viewer', 'worship'] as const) {
+      for (const p of FINANCE_EDIT_PERMS) expect(can(r, p), `${r}:${p}`).toBe(false)
+    }
+    for (const p of FINANCE_EDIT_PERMS) expect(can('admin', p), p).toBe(true)
   })
 })
