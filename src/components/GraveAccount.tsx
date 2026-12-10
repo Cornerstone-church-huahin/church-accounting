@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react'
 import MoneyInput from './MoneyInput'
 import GraveFiles from './GraveFiles'
 import Sheet from './Sheet'
-import { useRole } from '../lib/members'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
-import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
+import { installments, ledger, makeYm, monthTotals, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GraveFile, GravePay, GravePerson } from '../lib/types'
 
 /** ไฟล์แนบของการชำระ (รวมใบเสร็จรุ่นเก่า 1 ไฟล์) */
@@ -13,15 +12,6 @@ const payFiles = (p: GravePay): GraveFile[] => p.files ?? (p.receipt ? [{ path: 
 const b = (satang: number) => fmtBaht(satang, { dec: satang % 100 !== 0 })
 const curBe = () => Number(todayISO().slice(0, 4)) + 543
 type Sort = 'no' | 'left' | 'name'
-
-/** อ่านไฟล์ Excel บัญชีสุสานเดิม (ทุกชีตที่ชื่อเป็นปี พ.ศ.) */
-async function readGraveFile(file: File) {
-  const { default: readXlsxFile, readSheetNames } = await import('read-excel-file')
-  const names = (await readSheetNames(file)).filter((n) => /^\d{4}$/.test(n))
-  const sheets = []
-  for (const name of names) sheets.push({ name, rows: (await readXlsxFile(file, { sheet: name })) as unknown[][] })
-  return parseGraveSheets(sheets)
-}
 
 /**
  * บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อแต่ละคน ชำระกี่ครั้ง เดือนไหน เท่าไหร่ รวมแล้วเท่าไหร่ ยังขาดเท่าไหร่
@@ -42,9 +32,6 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const [pform, setPform] = useState<{ person: string; pay: GravePay | null; ym?: string; kind?: 'event' } | null>(null)
   const [viewFiles, setViewFiles] = useState<{ title: string; files: GraveFile[] } | null>(null)
   const [eform, setEform] = useState<GravePerson | 'new' | null>(null)
-  const [msg, setMsg] = useState('')
-  const [cfg, setCfg] = useState(false)
-  const admin = useRole() === 'admin'
   const rows = useMemo(() => {
     const f = live.filter((p) => !q.trim() || p.name.includes(q.trim()))
     return [...f].sort((a, c) => sort === 'left' ? (sums.get(c.id)!.left - sums.get(a.id)!.left) || a.name.localeCompare(c.name) : sort === 'name' ? a.name.localeCompare(c.name) : (a.no ?? 9999) - (c.no ?? 9999) || a.name.localeCompare(c.name))
@@ -52,42 +39,24 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const tot = useMemo(() => { let paid = 0, left = 0, done = 0, priced = 0; for (const p of live) { const s = sums.get(p.id)!; paid += s.paid; left += s.left; if (p.price) { priced++; if (s.done) done++ } } return { paid, left, done, priced } }, [live, sums])
   const months = useMemo(() => monthTotals(pays), [pays])
 
-  const importFile = async (f: File | undefined) => {
-    if (!f) return
-    try {
-      const r = await readGraveFile(f)
-      const newP = r.people.filter((p) => !people.items.some((x) => x.id === p.id)), newY = r.pays.filter((p) => !paysStore.items.some((x) => x.id === p.id))
-      if (!newP.length && !newY.length) return setMsg('ไฟล์นี้นำเข้าไว้ครบแล้ว ไม่มีรายการใหม่')
-      if (!confirm(`นำเข้า ผู้ซื้อ ${newP.length} คน · การชำระ ${newY.length} รายการ?\n(รายการที่มีอยู่แล้วจะไม่ถูกทับ · ราคาตั้งต้นเป็นค่าที่ระบบเดาจากยอดชำระ ตรวจและแก้ไขได้)`)) return
-      people.put(newP); paysStore.put(newY)
-      setMsg(`✓ นำเข้าแล้ว ผู้ซื้อ ${newP.length} คน · การชำระ ${newY.length} รายการ — ตรวจ “ราคา” ของแต่ละคนอีกครั้ง`)
-    } catch { setMsg('อ่านไฟล์ไม่ได้ — ใช้ไฟล์ .xlsx ที่มีชีตชื่อปี พ.ศ. (เช่น 2567)') }
-  }
   const delPerson = (p: GravePerson) => { if (!confirm(`ลบ “${p.name}” และรายการชำระทั้งหมดของคนนี้?`)) return; for (const y of allRecs.filter((x) => x.personId === p.id)) paysStore.remove(y.id); people.remove(p.id); setOpen(null) }
 
   const sel = open ? live.find((x) => x.id === open) : undefined
   return (
     <section aria-label="บัญชีค่าสุสาน">
-      <div style={{ display: 'grid', gridTemplateColumns: '0.8fr 1.3fr 1.2fr', gap: 4, margin: '0.2rem 0' }}>
-        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">ผู้ซื้อ</small><br /><b style={{ fontSize: 18 }}>{live.length}</b><small className="muted"> คน · ครบ {tot.done}/{tot.priced}</small></div>
-        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">รับแล้ว ({pays.length} ครั้ง)</small><br /><b style={{ fontSize: 17, color: '#0b6b2e' }}>{b(tot.paid)}</b></div>
-        <div className="card" style={{ margin: 0, padding: '4px 6px', textAlign: 'center', lineHeight: 1.2 }}><small className="muted">ยังขาดรวม</small><br /><b style={{ fontSize: 17, color: tot.left ? '#a4262c' : '#0b6b2e' }}>{b(tot.left)}</b></div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '0.2rem 0 0.3rem', fontSize: 13, lineHeight: 1.2 }}>
+        <span style={{ border: '1.5px solid #c3cbdb', borderRadius: 999, padding: '3px 10px', background: '#fff' }}>👥 <b>{live.length}</b> คน · ครบ {tot.done}/{tot.priced}</span>
+        <span style={{ border: '1.5px solid #1e8e3e', borderRadius: 999, padding: '3px 10px', background: '#f1faf4', color: '#0b6b2e' }}>💰 รับแล้ว <b>{b(tot.paid)}</b> <small>({pays.length} ครั้ง)</small></span>
+        <span style={{ border: `1.5px solid ${tot.left ? '#c4332a' : '#1e8e3e'}`, borderRadius: 999, padding: '3px 10px', background: tot.left ? '#fff5f4' : '#f1faf4', color: tot.left ? '#a4262c' : '#0b6b2e' }}>⏳ ยังขาด <b>{b(tot.left)}</b></span>
       </div>
       <div className="row" style={{ gap: 6, alignItems: 'center', margin: '0.25rem 0' }}>
         <input className="input grow" aria-label="ค้นชื่อ" placeholder="🔎 ค้นหาชื่อ" style={{ border: '2px solid #14264a', fontSize: 17, minWidth: 0 }} value={q} onChange={(e) => setQ(e.target.value)} />
         {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ซื้อ" title="เพิ่มผู้ซื้อ" onClick={() => setEform('new')}>＋</button>}
-        {admin && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="ตั้งค่า" title="ตั้งค่า" onClick={() => setCfg(true)}>⚙️</button>}
       </div>
       <div className="row" style={{ gap: 4, margin: '0 0 0.3rem' }}>
         {([['no', 'ตามลำดับ'], ['left', 'ขาดมากสุด'], ['name', 'ก-ฮ']] as [Sort, string][]).map(([k, l]) => <button key={k} type="button" className="mini" style={sort === k ? { background: '#14264a', color: '#fff' } : undefined} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
       </div>
-      {cfg && admin && (
-        <Sheet title="⚙️ ตั้งค่าบัญชีค่าสุสาน" onClose={() => setCfg(false)}>
-          <p className="muted small" style={{ margin: 0 }}>นำเข้าข้อมูลเดิมจากไฟล์ Excel (ชีตชื่อปี พ.ศ.) · รายการที่มีอยู่แล้วจะไม่ถูกทับ</p>
-          <label className="btn btn--gold btn--block" style={{ cursor: 'pointer', textAlign: 'center' }}>📥 นำเข้าจากไฟล์ Excel เดิม<input type="file" accept=".xlsx" hidden onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; setCfg(false) }} /></label>
-        </Sheet>)}
-      {msg && <p className="small" role="status" style={{ margin: '0.2rem 0' }}>{msg}</p>}
-      {live.length === 0 && <p className="empty">ยังไม่มีข้อมูล{canEdit ? ' — กด ＋ เพิ่มผู้ซื้อ หรือ ⚙️ ตั้งค่า เพื่อนำเข้าจากไฟล์ Excel (แอดมิน)' : ''}</p>}
+      {live.length === 0 && <p className="empty">ยังไม่มีข้อมูล{canEdit ? ' — กด ＋ เพิ่มผู้ซื้อ หรือไอคอน ⚙️ ด้านบน เพื่อนำเข้าจากไฟล์ Excel (แอดมิน)' : ''}</p>}
       {rows.map((p) => {
         const s = sums.get(p.id)!
         return (

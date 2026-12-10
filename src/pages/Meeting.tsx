@@ -14,6 +14,7 @@ import { AdminZone, MemberHomesMap, VisitHub, VisitLab } from '../components/Adm
 import SchoolTimetable from '../components/SchoolTimetable'
 import YouthTimetable from '../components/YouthTimetable'
 import GraveAccount from '../components/GraveAccount'
+import GraveTools from '../components/GraveTools'
 import { useVisitPlans, useVisits } from '../lib/data'
 import { todayISO } from '../lib/money'
 import AnnualPlan from '../components/AnnualPlan'
@@ -129,7 +130,7 @@ function WorkMenu({ n, name }: { n: number; name: string }) {
 }
 
 /** แถบไอคอนเล็กเลขแท็บ (วางไว้แทนบรรทัดชื่องานใต้หัวข้อ ไม่กินพื้นที่เพิ่ม): กดสลับไปแท็บอื่นของงานเดียวกันได้ทันที */
-function TabIcons({ n, active, upTo, text = false }: { n: number; active: number; upTo: number; text?: boolean }) {
+function TabIcons({ n, active, upTo, text = false, right }: { n: number; active: number; upTo: number; text?: boolean; /** ปุ่มพิเศษชิดขวาของแถวไอคอน */ right?: React.ReactNode }) {
   const labels = labelsOf(n)
   return (
     <nav className={`tabicons no-print${text ? ' tabicons--txt' : ''}`} aria-label="ทางลัดแท็บของงานนี้">
@@ -138,6 +139,7 @@ function TabIcons({ n, active, upTo, text = false }: { n: number; active: number
           <i aria-hidden="true">{i + 1}</i><span aria-hidden="true">{iconOf(l, i)}</span>{text && <em aria-hidden="true">{l}</em>}
         </Link>
       )))}
+      {right && <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>{right}</span>}
     </nav>
   )
 }
@@ -205,7 +207,7 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
         <Link to={`/meeting/${n}`} className="mini">‹ {name}</Link>
       </div>
       <WorkHighlight n={n} />
-      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} />}
+      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} right={n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveTools /> : undefined} />}
       {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 9 && label === 'ตารางงานอนุชน' ? <YouthGate /> : n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
   )
