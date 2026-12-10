@@ -13,8 +13,8 @@ describe('ปุ่ม ‹ หน้าแรก ในหัวของทุ�
   it('ไม่ได้กำหนดห้อง: ผู้ใช้ทั่วไปไม่เห็นห้องใดเลย · ห้องที่ยังไม่มีชื่อ (15–18) เห็นเฉพาะแอดมิน', () => {
     expect(visibleWorks([], { all: false, admin: false })).toEqual([])
     expect(visibleWorks([], { all: true, admin: true }).length).toBe(18)
-    expect(visibleWorks([], { all: true, admin: false }).map((t) => t.n)).toEqual([1, 2, 3, 4, 14, 13, 9, 8, 12, 5, 6, 7, 10, 11])
-    expect(visibleWorks([2, 16], { all: false, admin: false }).map((t) => t.n)).toEqual([2])
-    expect(visibleWorks([2, 16], { admin: true }).map((t) => t.n)).toEqual([2, 16])
+    expect(visibleWorks([], { all: true, admin: false }).map((t) => t.n)).toEqual([1, 2, 3, 4, 14, 13, 9, 8, 12, 5, 6, 7, 10, 11, 16])
+    expect(visibleWorks([2, 17], { all: false, admin: false }).map((t) => t.n)).toEqual([2])
+    expect(visibleWorks([2, 17], { admin: true }).map((t) => t.n)).toEqual([2, 17])
   })
 })
