@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeYm, monthTotals, parseGraveSheets, summarize, ymLabel } from './grave'
+import { ledger, makeYm, monthTotals, parseGraveSheets, summarize, ymLabel } from './grave'
 
 const HEAD = [null, 'No.', 'ชื่อ', 'ม.ค', 'ก.พ', 'มี.ค', 'ปี']
 const sheet = (name: string, rows: unknown[][]) => ({ name, rows: [[], HEAD, ...rows] })
@@ -29,5 +29,15 @@ describe('grave', () => {
     expect(a.pays.filter((x) => x.personId === one.id).map((x) => x.ym)).toEqual(['2023-01', '2023-03', '2024-02'])
     expect(a.pays.find((x) => x.ym === '2023-01')!.amount).toBe(100_000)
     expect(parseGraveSheets([sheet('2566', [[null, 1, 'คนหนึ่ง', 1000, null, null]])]).pays[0].id).toBe(a.pays.find((x) => x.ym === '2023-01')!.id)
+  })
+  it('ledger: every month oldest→newest with running balance', () => {
+    const P = (ym: string, amount: number) => ({ id: ym + amount, personId: 'p', ym, amount, updated: 0 })
+    const r = ledger(5000, [P('2024-03', 1000), P('2024-01', 1000), P('2024-01', 500)], '2024-05-10')
+    expect(r.map((x) => `${x.ym}:${x.pay?.amount ?? '-'}:${x.cum}:${x.left}`)).toEqual(['2024-01:1000:1000:4000', '2024-01:500:1500:3500', '2024-02:-:1500:3500', '2024-03:1000:2500:2500', '2024-04:-:2500:2500', '2024-05:-:2500:2500'])
+    // ครบแล้ว: ไม่ต่อแถวว่าง
+    expect(ledger(1000, [P('2024-01', 1000)], '2024-09-01')).toHaveLength(1)
+    // ไม่มีราคา: จบที่เดือนล่าสุดที่ชำระ
+    expect(ledger(undefined, [P('2024-01', 10), P('2024-03', 10)], '2024-09-01').map((x) => x.ym)).toEqual(['2024-01', '2024-02', '2024-03'])
+    expect(ledger(1, [], '2024-01-01')).toEqual([])
   })
 })
