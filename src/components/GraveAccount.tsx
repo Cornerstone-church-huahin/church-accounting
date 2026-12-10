@@ -101,6 +101,8 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               {p.price ? (s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว{s.over ? ` (เกิน ${b(s.over)})` : ''}</b> : <b style={{ color: '#a4262c', fontSize: 17 }}>ยังขาด {b(s.left)} บาท</b>) : null}
             </div>
             {s.last && <small className="muted">ชำระล่าสุด {ymLabel(s.last)}</small>}
+            {p.note && <div className="small" style={{ color: '#555' }}>📝 {p.note}</div>}
+            {(p.files?.length ?? 0) > 0 && <small className="muted"> 📎 {p.files!.length} ไฟล์</small>}
             {p.price ? <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: '#e5e8ef', marginTop: 4 }}><div style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.round((s.paid / p.price) * 100))}%`, background: s.done ? '#1e8e3e' : '#c4332a' }} /></div> : null}
           </button>)
       })}
@@ -162,13 +164,22 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
                         return [
                           newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.pay.ym.startsWith(y)).reduce((t, x) => t + x.pay.amount, 0))} บาท</td></tr>,
                           <tr key={r.pay?.id ?? `g${r.ym}`} onClick={go} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd', cursor: canEdit ? 'pointer' : undefined }}>
-                            <td style={{ padding: '4px' }}>{r.pay ? <small style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '0 6px', marginRight: 4 }}>ครั้งที่ {n}</small> : null}{r.pay?.day ? `${r.pay.day} ` : ''}{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}
-                              {showEv && evs.filter((e) => e.ym === r.ym).map((e) => <div key={e.id}><small style={{ color: '#8a3b00', fontWeight: 700 }} onClick={(ev) => { ev.stopPropagation(); if (canEdit) setPform({ person: sel.id, pay: e, kind: 'event' }) }}>🔁 {e.day ? `${e.day} ` : ''}{e.note || 'เหตุการณ์'}</small></div>)}</td>
+                            <td style={{ padding: '4px' }}>{r.pay ? <small style={{ background: '#14264a', color: '#fff', borderRadius: 999, padding: '0 6px', marginRight: 4 }}>ครั้งที่ {n}</small> : null}{r.pay?.day ? `${r.pay.day} ` : ''}{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{r.pay ? payFiles(r.pay).filter((f) => f.note).map((f) => <div key={f.path}><small style={{ color: '#555' }}>🧾 {f.note}</small></div>) : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}
+</td>
                             <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
                             <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
                             {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
                             <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{r.pay && payFiles(r.pay).length > 0 && <button type="button" className="mini" aria-label="ดูไฟล์แนบ" onClick={(ev) => { ev.stopPropagation(); setViewFiles({ title: `${ymLabel(r.ym)} · ${b(r.pay!.amount)} บาท`, files: payFiles(r.pay!) }) }}>🧾{payFiles(r.pay).length}</button>}{canEdit && r.pay && <> <button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); setPform({ person: sel.id, pay: r.pay! }) }}>✎</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={(ev) => { ev.stopPropagation(); if (confirm(`ลบครั้งที่ ${n} (${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท) ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
                           </tr>,
+                          ...(showEv ? evs.filter((e) => e.ym === r.ym).map((e) => (
+                            <tr key={`e${e.id}`} onClick={() => { if (canEdit) setPform({ person: sel.id, pay: e, kind: 'event' }) }} style={{ background: '#fff4e0', borderBottom: '1px solid #f0d9ae', cursor: canEdit ? 'pointer' : undefined }}>
+                              <td colSpan={5} style={{ padding: '6px 8px' }}>
+                                <b style={{ color: '#8a3b00' }}>🔁 เหตุการณ์/เปลี่ยนสิทธิ์ · {e.day ? `${e.day} ` : ''}{TH_MONTHS[Number(e.ym.slice(5)) - 1]} {Number(e.ym.slice(0, 4)) + 543}</b>
+                                <div style={{ whiteSpace: 'pre-wrap', marginTop: 2 }}>📝 {e.note || '—'}</div>
+                                {payFiles(e).map((f) => <div key={f.path} className="small" style={{ color: '#555' }}>🧾 {f.name}{f.note ? ` — ${f.note}` : ''}</div>)}
+                                <span style={{ whiteSpace: 'nowrap' }}>{payFiles(e).length > 0 && <button type="button" className="mini" onClick={(ev) => { ev.stopPropagation(); setViewFiles({ title: `เหตุการณ์ ${ymLabel(e.ym)}`, files: payFiles(e) }) }}>🧾 ดูไฟล์แนบ {payFiles(e).length}</button>}{canEdit && <> <button type="button" className="mini" onClick={(ev) => { ev.stopPropagation(); setPform({ person: sel.id, pay: e, kind: 'event' }) }}>✎ แก้/หมายเหตุ</button></>}</span>
+                              </td>
+                            </tr>)) : []),
                         ]
                       })}
                     </tbody>

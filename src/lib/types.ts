@@ -625,7 +625,7 @@ export interface YouthItem { id: string; slot: YouthSlot; kind: YouthKind; /** �
 export interface YouthDay extends SharedItem { date: string; items: YouthItem[] }
 
 /** ไฟล์แนบหลักฐานของบัญชีค่าสุสาน (สัญญาผ่อน สัญญาโอน ใบเสร็จ) — เก็บในที่เก็บข้อมูล */
-export interface GraveFile { path: string; name: string; type: string; size: number }
+export interface GraveFile { path: string; name: string; type: string; size: number; /** หมายเหตุของไฟล์นี้ (เช่น รูปอะไร ใครถือ) */ note?: string }
 /** บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อ/ผู้จองที่ผ่อนชำระ · ราคาเป็นสตางค์ (ไม่กำหนด = ไม่คิดยอดค้าง) */
 export interface GravePerson extends SharedItem { no?: number; name: string; /** ยอดที่ตกลงไว้ (สตางค์) */ price?: number; note?: string; tel?: string; /** จำนวนงวดที่ตกลง */ terms?: number; /** งวดละ (สตางค์) */ each?: number; /** เดือนเริ่ม/สิ้นสุดที่ตกลง YYYY-MM (ค.ศ.) */ start?: string; end?: string; /** ไฟล์แนบ (สัญญาผ่อน/สัญญาโอน ฯลฯ ไม่จำกัดจำนวน) */ files?: GraveFile[] }
 /** การชำระ 1 ครั้ง: เดือนที่ชำระ ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */

@@ -67,6 +67,9 @@ export default function GraveFiles({ files, onChange, canEdit, label = 'ไฟ�
             {canEdit && <button type="button" className="mini" aria-label={`เอา ${f.name} ออก`} onClick={() => { if (confirm(`เอา “${f.name}” ออกจากรายการนี้?`)) onChange(files.filter((x) => x.path !== f.path)) }}>✕</button>}
           </div>
           {isImg(f) && <StoredImage path={f.path} alt={f.name} />}
+          {canEdit
+            ? <input className="input" style={{ marginTop: 4 }} aria-label={`หมายเหตุของไฟล์ ${f.name}`} placeholder="📝 หมายเหตุของไฟล์นี้ (เช่น สัญญาผ่อนฉบับลงนาม · ใบเสร็จเล่ม 1 เลขที่ 13)" defaultValue={f.note ?? ''} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (f.note ?? '')) onChange(files.map((x) => (x.path === f.path ? { ...x, note: v || undefined } : x))) }} />
+            : f.note ? <div className="small" style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>📝 {f.note}</div> : null}
         </div>))}
       {canEdit && <input className="input" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" disabled={busy} onChange={(e) => { void add(e.target.files); e.target.value = '' }} aria-label="แนบไฟล์" />}
       {busy && <span className="small muted">กำลังอัปโหลด…</span>}
