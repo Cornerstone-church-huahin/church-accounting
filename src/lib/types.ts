@@ -630,3 +630,8 @@ export interface GraveFile { path: string; name: string; type: string; size: num
 export interface GravePerson extends SharedItem { no?: number; name: string; /** ยอดที่ตกลงไว้ (สตางค์) */ price?: number; note?: string; tel?: string; /** จำนวนงวดที่ตกลง */ terms?: number; /** งวดละ (สตางค์) */ each?: number; /** เดือนเริ่ม/สิ้นสุดที่ตกลง YYYY-MM (ค.ศ.) */ start?: string; end?: string; /** ไฟล์แนบ (สัญญาผ่อน/สัญญาโอน ฯลฯ ไม่จำกัดจำนวน) */ files?: GraveFile[] }
 /** การชำระ 1 ครั้ง: เดือนที่ชำระ ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
 export interface GravePay extends SharedItem { personId: string; ym: string; /** วันที่ในเดือน (ไม่บังคับ) */ day?: number; amount: number; note?: string; /** event = บันทึกเหตุการณ์ (เช่น เปลี่ยนสิทธิ์) ไม่มีจำนวนเงิน ไม่นับเป็นการชำระ */ kind?: 'event'; /** รูปใบเสร็จ (รุ่นเก่า 1 ไฟล์ — ใช้ files แทน) */ receipt?: string; /** ไฟล์แนบของการชำระครั้งนี้ (ใบเสร็จ สลิป ฯลฯ ไม่จำกัดจำนวน) */ files?: GraveFile[] }
+
+/** ผู้ถวาย (งานสุสาน): ถวายให้คริสตจักร ไม่ใช่ค่าซื้อสุสาน — ใช้รายงานเท่านั้น ไม่กระทบยอดผู้ซื้อ/เงินคงเหลือ */
+export interface GraveDonor extends SharedItem { name: string; tel?: string; /** เงื่อนไข/ข้อตกลงของการถวาย (เช่น การยกมอบที่ดิน สุสานพิเศษ) */ conditions?: string; note?: string; files?: GraveFile[] }
+/** การถวาย 1 ครั้ง: เดือนที่ถวาย ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
+export interface GraveGift extends SharedItem { donorId: string; ym: string; day?: number; amount: number; note?: string; files?: GraveFile[] }

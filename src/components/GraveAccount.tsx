@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import MoneyInput from './MoneyInput'
 import GraveFiles from './GraveFiles'
 import Sheet from './Sheet'
+import GraveDonors from './GraveDonors'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
@@ -17,7 +18,7 @@ type Sort = 'no' | 'left' | 'name'
  * บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อแต่ละคน ชำระกี่ครั้ง เดือนไหน เท่าไหร่ รวมแล้วเท่าไหร่ ยังขาดเท่าไหร่
  * เพิ่ม/แก้/ลบได้ · ข้อมูลจริงเก็บในที่เก็บข้อมูลส่วนตัวผ่านการซิงก์ ไม่อยู่ในโค้ด
  */
-export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
+function GraveBuyers({ canEdit }: { canEdit: boolean }) {
   const people = useGravePeople(), paysStore = useGravePays()
   const live = useMemo(() => people.items.filter((x) => !x.deleted), [people.items])
   const allRecs = useMemo(() => paysStore.items.filter((x) => !x.deleted), [paysStore.items])
@@ -258,5 +259,19 @@ function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; o
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
       <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!name.trim()) return setErr('ใส่ชื่อ'); onSave({ name: name.trim(), price: price ?? (t > 0 && each ? t * each : undefined), note: note.trim() || undefined, tel: tel.trim() || undefined, terms: t || undefined, each: each ?? undefined, start: start || undefined, end: end || undefined, files: files.length ? files : person?.files }) }}>✓ บันทึก</button>
     </Sheet>
+  )
+}
+
+/** งานสุสาน: สลับระหว่าง “ผู้ซื้อ” (ค่าสุสาน) กับ “ผู้ถวาย” (เงินถวาย + เงื่อนไข + ไฟล์) */
+export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
+  const [tab, setTab] = useState<'buy' | 'give'>('buy')
+  return (
+    <>
+      <div className="row" style={{ gap: 6, margin: '0.2rem 0' }}>
+        <button type="button" className={tab === 'buy' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'buy'} onClick={() => setTab('buy')}>⚰️ ผู้ซื้อสุสาน</button>
+        <button type="button" className={tab === 'give' ? 'btn btn--gold grow' : 'btn grow'} aria-pressed={tab === 'give'} onClick={() => setTab('give')}>🙏 ผู้ถวาย</button>
+      </div>
+      {tab === 'buy' ? <GraveBuyers canEdit={canEdit} /> : <GraveDonors canEdit={canEdit} />}
+    </>
   )
 }
