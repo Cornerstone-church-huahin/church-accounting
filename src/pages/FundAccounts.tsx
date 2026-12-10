@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { flatYears } from '../lib/yearData'
 import DebtBanner from '../components/DebtBanner'
 import { can } from '../lib/access'
 import { useLoans, useExpenses, useIncome, useIncomeTypes, useOpening, usePassbook, useRounds } from '../lib/data'
@@ -26,14 +27,14 @@ export function useFundAccounts() {
   const rds = ys.map((y) => useRounds(y)) // eslint-disable-line react-hooks/rules-of-hooks
   const exps = ys.map((y) => useExpenses(y)) // eslint-disable-line react-hooks/rules-of-hooks
   const pbs = ys.map((y) => usePassbook(y)) // eslint-disable-line react-hooks/rules-of-hooks
-  const allExp = exps.flatMap((s) => s.items)
-  const rows = fundAccounts({ types: types.list.filter((t) => t.active), opening: opening.opening, income: incs.flatMap((s) => s.items), rounds: rds.flatMap((s) => s.items), expenses: allExp, passbook: pbs.flatMap((s) => s.items), loans: loans.items })
+  const allExp = flatYears(exps.map((s) => s.items), ys)
+  const rows = fundAccounts({ types: types.list.filter((t) => t.active), opening: opening.opening, income: flatYears(incs.map((s) => s.items), ys), rounds: flatYears(rds.map((s) => s.items), ys), expenses: allExp, passbook: flatYears(pbs.map((s) => s.items), ys), loans: loans.items })
   const total = rows.reduce((s, r) => s + r.balance, 0)
   const canPay = can(role, 'voucherPay')
   const storeFor = (y: number): ExpStore | undefined => exps[ys.indexOf(y)]
   const canIncome = can(role, 'income'), canLoan = can(role, 'statement')
   const incStoreFor = (y: number): IncStore | undefined => incs[ys.indexOf(y)]
-  const allInc = incs.flatMap((s) => s.items)
+  const allInc = flatYears(incs.map((s) => s.items), ys)
   const deletedExp = exps.flatMap((s) => s.all.filter((x) => x.deleted && x.fundId))
   const deletedInc = incs.flatMap((s) => s.all.filter((x) => x.deleted && !x.roundId))
   return { rows, total, canPay, canIncome, canLoan, storeFor, incStoreFor, allExp, allInc, deletedExp, deletedInc, types, opening: opening.opening, loans: loans.items, loanStore: loans }
