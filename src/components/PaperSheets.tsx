@@ -1,4 +1,5 @@
 import { UNKNOWN_INCOME_LABEL } from '../lib/types'
+import { expFiles } from '../lib/expFiles'
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { addDays, be, fmtBaht, fmtDate, monthName, monthShort } from '../lib/money'
 import type { LoanLine } from '../lib/loans'
@@ -338,7 +339,7 @@ export function VoucherPaper({ hideFundSheet, church, entries, fundRows, sunday,
                       <td data-c="x" style={{ fontSize: 11 }}>{x?.requester ? <span className="pname">{x.requester}</span> : x?.note || ''}</td>
                       <td data-c="x"><span className="pname">{x?.biller ?? ''}</span></td>
                       <td data-c="x"><span className="pname">{x?.who ?? ''}</span></td>
-                      <AttachCell n={x?.file ? 1 : 0} onClick={x?.file && onFileClick ? () => onFileClick(x) : undefined} />
+                      <AttachCell n={expFiles(x).length} onClick={expFiles(x).length && onFileClick ? () => onFileClick(x!) : undefined} />
                     </tr>
                   )
                 })}
