@@ -136,9 +136,9 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
         const mineL = kind === 'out' ? out : inn
         const merge = (t: string) => { const m = activityLines(t); return kind === 'out' ? joinActs(inn, m) : joinActs(m, out) }
         const strip = (l: string) => l.replace(/^🚗\s*/, '')
-        const pinPanel = kind === 'out' && !planOnly ? (date === todayISO() ? <QuickPin ns={ns} embedded /> : <p className="muted small" style={{ margin: 0 }}>📍 ปักหมุดได้เฉพาะ “วันนี้” (ใช้ตำแหน่งปัจจุบัน) — วันอื่นใช้รายการกิจกรรมด้านล่าง</p>) : null
+        const pinPanel = kind === 'out' ? (<><QuickPin ns={ns} embedded />{date !== todayISO() && <p className="small" role="note" style={{ margin: '4px 0', color: '#8a5a00', fontWeight: 700 }}>📍 การปักหมุดด้านบนบันทึกเป็น “วันนี้” ตามตำแหน่งปัจจุบัน (ไม่ใช่วันที่ {dmy(date)} ของช่องนี้)</p>}<hr style={{ border: 0, borderTop: '1px dashed #c3cbdb', margin: '8px 0' }} /></>) : null
         return planOnly
-          ? <ActivityPlanEditor key={`${date}-${slot}-${kind}`} value={mineL.map(strip).join('\n')} label={kind === 'out' ? '🚗 งานภายนอก (ใช้รถ ออกนอกสถานที่) ของช่วงนี้' : '⛪ งานภายใน (ในสถานที่ ไม่ใช้รถ) ของช่วงนี้'} placeholder={kind === 'out' ? 'เช่น ไปซื้อของ · ไปประสานงาน' : 'เช่น อธิษฐานเช้า · ตกแต่งสถานที่'} onDraft={(t) => { noteRef.current = merge(t) }} onCommit={(t) => { noteRef.current = null; commitNote(merge(t)) }} />
+          ? <>{pinPanel}<ActivityPlanEditor key={`${date}-${slot}-${kind}`} value={mineL.map(strip).join('\n')} label={kind === 'out' ? '🚗 งานภายนอก (ใช้รถ ออกนอกสถานที่) ของช่วงนี้' : '⛪ งานภายใน (ในสถานที่ ไม่ใช้รถ) ของช่วงนี้'} placeholder={kind === 'out' ? 'เช่น ไปซื้อของ · ไปประสานงาน' : 'เช่น อธิษฐานเช้า · ตกแต่งสถานที่'} onDraft={(t) => { noteRef.current = merge(t) }} onCommit={(t) => { noteRef.current = null; commitNote(merge(t)) }} /></>
           : <>{pinPanel}<div className="field"><b className="small">{kind === 'out' ? '🚗 งานภายนอกช่วงนี้' : '⛪ งานภายในช่วงนี้'} — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={mineL.join('\n')} onAdd={(t) => onChange(setSlotNote(doc, slot, joinActs(kind === 'out' ? inn : [...inn, t], kind === 'out' ? [...out, t] : out)))} /></div></>
       })()}
       {kind === 'visit' && (
