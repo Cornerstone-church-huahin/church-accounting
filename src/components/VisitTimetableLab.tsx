@@ -14,7 +14,7 @@ import { shareVisit, visitShareText } from '../lib/visitShare'
 import Sheet from './Sheet'
 import { AdminVisitEdit, useSaveVisitEdit } from './VisitEditSheet'
 import QuickPin from './QuickPin'
-import ActivityChecklist from './ActivityChecklist'
+import { ActTick } from './ActivityChecklist'
 import FitBox from './FitBox'
 import ActivityPlanEditor from './ActivityPlanEditor'
 import { useActivityLog, useAttendance, useChurchMembers, useSettings, useVisitPlans, useVisits, useWorkTeams } from '../lib/data'
@@ -134,9 +134,9 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
       {kind === 'out' && <QuickPin ns={ns} embedded />}
       {kind === 'act' && (() => {
         const { inn, out } = splitActs(noteOf(doc, slot))
-        return planOnly
-          ? <ActivityPlanEditor key={`${date}-${slot}-act`} value={inn.join('\n')} label="⛪ งานภายใน (ในสถานที่ ไม่ใช้รถ) ของช่วงนี้" placeholder="เช่น อธิษฐานเช้า · ตกแต่งสถานที่" onDraft={(t) => { noteRef.current = joinActs(activityLines(t), out) }} onCommit={(t) => { noteRef.current = null; commitNote(joinActs(activityLines(t), out)) }} />
-          : <div className="field"><b className="small">⛪ งานภายในช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={inn.join('\n')} onAdd={(t) => onChange(setSlotNote(doc, slot, joinActs([...inn, t], out)))} /></div>
+        return <ActivityPlanEditor key={`${date}-${slot}-act`} value={inn.join('\n')} label="⛪ งานภายใน (ในสถานที่ ไม่ใช้รถ) ของช่วงนี้" placeholder="เช่น อธิษฐานเช้า · ตกแต่งสถานที่" hint={!!planOnly}
+          {...(planOnly ? {} : { extra: (l: string) => <ActTick date={date} slot={slot} line={l} ns={ns} vehicles />, locked: (l: string) => actStore.list.some((x) => x.id === activityId(date, slot, l)) })}
+          onDraft={(t) => { noteRef.current = joinActs(activityLines(t), out) }} onCommit={(t) => { noteRef.current = null; commitNote(joinActs(activityLines(t), out)) }} />
       })()}
       {kind === 'visit' && (
         <>
@@ -183,7 +183,7 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
         </>
       )}
       {shareMsg && <span className="muted small" role="status">{shareMsg}</span>}
-      {kind !== 'out' && <div style={{ position: 'sticky', bottom: 0, background: 'var(--card, #fff)', paddingTop: 6, paddingBottom: 6, zIndex: 2 }}><button type="button" className="btn btn--block" onClick={finish}>{planOnly ? '✓ บันทึก' : '📍 บันทึกและเช็คอิน'}</button></div>}
+      {kind !== 'out' && <div style={{ position: 'sticky', bottom: 0, background: 'var(--card, #fff)', paddingTop: 6, paddingBottom: 6, zIndex: 2 }}><button type="button" className="btn btn--block" onClick={finish}>{planOnly || kind === 'act' ? '✓ บันทึก' : '📍 บันทึกและเช็คอิน'}</button></div>}
       {form && (
         <VisitForm vehicles date={date} entry={form.entry} stop={0} {...(form.group ? { group: form.group, onSaveMany: (vs: Visit[]) => { visits.put(vs); pinHomes(vs); setForm(null) } } : {})} team={team.map((t) => t.name).filter(Boolean)} writeNames members={people.items} stats={stats} today={today}
           preset={{ ...(form.member ? { member: form.member } : {}), ...(form.entry ? {} : { place: form.place ?? '' }) }}
