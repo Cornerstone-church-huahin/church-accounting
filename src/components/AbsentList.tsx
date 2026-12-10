@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import MemberAvatar from './MemberAvatar'
 import MultiPick from './MultiPick'
-import { absenceBar, absentMonths, ageYears, attendanceInWindow, isLive, orderByFrequency, orderByTenure, REG_PERIODS, tenureDays, tenureText, visitCandidates, type RegPeriod, type VisitStat } from '../lib/pastoral'
+import { absence, absenceBar, absentMonths, ageYears, attendanceInWindow, isLive, orderByFrequency, orderByTenure, REG_PERIODS, tenureDays, tenureText, visitCandidates, type RegPeriod, type VisitStat } from '../lib/pastoral'
 import { ageText, OFFICIAL_STATUSES, statusLabel, statusShort } from '../lib/registry'
 import type { ChurchMember } from '../lib/types'
 
 /** สีตามความขาด: เขียว (มาล่าสุด) → เหลือง → แดง (ขาดนาน ≥ 24 เดือน) · ไม่เคยมา = แดงเข้ม */
+const gaugeColor = (p: number) => (p >= 0.8 ? '#1b7f4b' : p >= 0.6 ? '#7aa63a' : p >= 0.4 ? '#d9a21b' : p >= 0.2 ? '#e0762a' : '#c0261b')
 export const absColor = (mo: number | null) => (mo === null ? '#7f1d1d' : `hsl(${Math.round(120 - Math.min(1, mo / 24) * 120)}, 72%, 36%)`)
 export const monthsText = (n: number | null) => (n === null ? 'ไม่เคยมีบันทึกการมา' : n < 1 ? 'มาภายใน 1 เดือน' : n >= 12 ? `ขาด ${Math.floor(n / 12)} ปี${n % 12 ? ` ${n % 12} เดือน` : ''}` : `ขาด ${n} เดือน`)
 
@@ -24,7 +25,7 @@ export default function AbsentList({ members, stats, today, selectedId, selected
 }) {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<string[]>([])
-  const [tab, setTab] = useState(0) // 0 = ค่าเริ่มต้น (ขาดนมัสการ) · 1–6 = แถบวิเคราะห์
+  const [tab, setTab] = useState(att ? 2 : 0) // 0 = ค่าเริ่มต้น (ขาดนมัสการ) · 1–6 = แถบวิเคราะห์
   const [period, setPeriod] = useState<RegPeriod>('3y')
   const per = REG_PERIODS.find((x) => x.k === period) ?? REG_PERIODS[0]
   const win = useMemo(() => attendanceInWindow(att ?? [], today, per.days), [att, today, per.days])
@@ -37,6 +38,7 @@ export default function AbsentList({ members, stats, today, selectedId, selected
     if (tab === 6) return m.gender || 'ไม่ระบุเพศ'
     return ''
   }
+  const ct = (id: string) => { const t = win.times.get(id) ?? 0; return { t, n: win.services, p: Math.min(1, t / Math.max(1, win.services)) } }
   const list = useMemo(() => {
     if (!tab) return visitCandidates(members, { status, q }, stats, today).slice(0, 80)
     const needle = q.trim().toLowerCase()
@@ -79,8 +81,9 @@ export default function AbsentList({ members, stats, today, selectedId, selected
                 <MemberAvatar path={m.photoPath} name={m.name} size={48} member={m} />
                 <span className="pvpick__body">
                   <span className="pvpick__who"><span><b>{m.name}</b>{m.nick?.trim() ? ` (${m.nick.trim()})` : ''} <small className="muted">{statusShort(m.status)}</small></span>
-                    {tab ? <b className="pvpick__ok">{metric(m)}</b> : <b className={absent ? 'pvpick__abs' : 'pvpick__ok'}>{monthsText(mo)}</b>}</span>
-                  {tab > 0 && <span style={{ display: 'block' }}><b className="small" style={{ color: absColor(mo) }}>● {monthsText(mo)}</b><span style={{ display: 'block', height: '0.55rem', borderRadius: 999, background: 'rgba(0,0,0,0.08)', overflow: 'hidden', marginTop: 2 }} role="img" aria-label={monthsText(mo)}><span style={{ display: 'block', height: '100%', width: `${mo === null ? 100 : Math.max(8, Math.min(100, Math.round((mo / 24) * 100)))}%`, background: absColor(mo), borderRadius: 999 }} /></span></span>}
+                    {tab ? (isLive(m) && absence(stats.get(m.id)?.last, today).tier > 0 ? <b className="pcard__abs">{absence(stats.get(m.id)?.last, today).label}</b> : null) : <b className={absent ? 'pvpick__abs' : 'pvpick__ok'}>{monthsText(mo)}</b>}</span>
+                  {tab > 0 && <><span className="pcard__l2">{tab === 2 ? <>มา <b>{ct(m.id).t}</b>/{ct(m.id).n} ครั้ง · <b className="pcard__pct">{Math.round(ct(m.id).p * 100)}%</b> · {statusShort(m.status)}</> : <>{metric(m)} · มา <b>{ct(m.id).t}</b>/{ct(m.id).n} ครั้ง · <b className="pcard__pct">{Math.round(ct(m.id).p * 100)}%</b></>}</span>
+                    <span className="pcard__gauge" role="img" aria-label={`มา ${Math.round(ct(m.id).p * 100)}%`}><i style={{ width: `${Math.round(ct(m.id).p * 100)}%`, background: gaugeColor(ct(m.id).p) }} /></span></>}
                   {!tab && absent && <span className="pvabs" role="img" aria-label={`ขาดนมัสการ ${mo ?? 'ไม่ทราบ'} เดือน`}><span className="pvabs__f" style={{ width: `${Math.round(absenceBar(mo) * 100)}%` }} /></span>}
                 </span>
               </>
