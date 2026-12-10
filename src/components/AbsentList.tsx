@@ -5,6 +5,8 @@ import { absenceBar, absentMonths, ageYears, attendanceInWindow, isLive, orderBy
 import { ageText, OFFICIAL_STATUSES, statusLabel, statusShort } from '../lib/registry'
 import type { ChurchMember } from '../lib/types'
 
+/** สีตามความขาด: เขียว (มาล่าสุด) → เหลือง → แดง (ขาดนาน ≥ 24 เดือน) · ไม่เคยมา = แดงเข้ม */
+export const absColor = (mo: number | null) => (mo === null ? '#7f1d1d' : `hsl(${Math.round(120 - Math.min(1, mo / 24) * 120)}, 72%, 36%)`)
 export const monthsText = (n: number | null) => (n === null ? 'ไม่เคยมีบันทึกการมา' : n < 1 ? 'มาภายใน 1 เดือน' : n >= 12 ? `ขาด ${Math.floor(n / 12)} ปี${n % 12 ? ` ${n % 12} เดือน` : ''}` : `ขาด ${n} เดือน`)
 
 /**
@@ -48,7 +50,7 @@ export default function AbsentList({ members, stats, today, selectedId, selected
     else if (tab === 4) out = [...base].sort((a, b) => grpOf(a).localeCompare(grpOf(b), 'th', { numeric: true }) || byName(a, b))
     else if (tab === 5) out = [...base].sort((a, b) => (ageYears(b.birth, today) ?? -1) - (ageYears(a.birth, today) ?? -1) || byName(a, b))
     else out = [...base].sort((a, b) => (a.gender === b.gender ? 0 : a.gender === 'ชาย' ? -1 : b.gender === 'ชาย' ? 1 : a.gender === 'หญิง' ? -1 : 1) || byName(a, b))
-    return out.slice(0, 150)
+    return out.slice(0, 1000) // แสดงครบทุกคน เขียวมากสุด → แดงมากสุด
   }, [members, status, q, stats, today, tab, win]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
@@ -78,6 +80,7 @@ export default function AbsentList({ members, stats, today, selectedId, selected
                 <span className="pvpick__body">
                   <span className="pvpick__who"><span><b>{m.name}</b>{m.nick?.trim() ? ` (${m.nick.trim()})` : ''} <small className="muted">{statusShort(m.status)}</small></span>
                     {tab ? <b className="pvpick__ok">{metric(m)}</b> : <b className={absent ? 'pvpick__abs' : 'pvpick__ok'}>{monthsText(mo)}</b>}</span>
+                  {tab > 0 && <span style={{ display: 'block' }}><b className="small" style={{ color: absColor(mo) }}>● {monthsText(mo)}</b><span style={{ display: 'block', height: '0.55rem', borderRadius: 999, background: 'rgba(0,0,0,0.08)', overflow: 'hidden', marginTop: 2 }} role="img" aria-label={monthsText(mo)}><span style={{ display: 'block', height: '100%', width: `${mo === null ? 100 : Math.max(8, Math.min(100, Math.round((mo / 24) * 100)))}%`, background: absColor(mo), borderRadius: 999 }} /></span></span>}
                   {!tab && absent && <span className="pvabs" role="img" aria-label={`ขาดนมัสการ ${mo ?? 'ไม่ทราบ'} เดือน`}><span className="pvabs__f" style={{ width: `${Math.round(absenceBar(mo) * 100)}%` }} /></span>}
                 </span>
               </>
