@@ -17,7 +17,7 @@ export default function ActivityPlanEditor({ value, onDraft, onCommit }: { value
         {items.map((t, i) => (
           <li key={i} className="row" style={{ gap: 6, alignItems: 'center' }}>
             <b style={{ width: 22, textAlign: 'right' }}>{i + 1}.</b>
-            <input ref={(el) => { refs.current[i] = el }} className="input grow" aria-label={`กิจกรรมที่ ${i + 1}`} value={t} placeholder="เช่น พาทีมแม่ครัวไปจ่ายตลาด"
+            <input ref={(el) => { refs.current[i] = el }} className="input grow" aria-label={`กิจกรรมที่ ${i + 1}`} value={t} placeholder="เช่น อธิษฐานเช้า · ตกแต่งสถานที่"
               onChange={(e) => set(items.map((x, j) => (j === i ? e.target.value : x)))}
               onBlur={() => onCommit(join(items))}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
