@@ -3,6 +3,7 @@ import { useLoans, useBudgetEntries, useBudgetLines, useExpenseCats, useExpenses
 import { computeBalances } from './balances'
 import { useFuelExpenses } from './useFuelExpenses'
 import { todayISO } from './money'
+import { flatYears } from './yearData'
 
 /** ข้อมูลจาก 3 ปีล่าสุด (จำนวน hook คงที่) → ยอดเงินหมุนเวียน/กองทุน/รวม ณ วันนี้ */
 export function useBalances(year: number, asOf?: string) {
@@ -21,8 +22,8 @@ export function useBalances(year: number, asOf?: string) {
   const opening = useOpening()
   const loans = useLoans()
   const input = useMemo(() => ({
-    income: income.flatMap((s) => s.items), rounds: rounds.flatMap((s) => s.items), vouchers: vouchers.flatMap((s) => s.items), lines: lines.flatMap((s) => s.items),
-    funds: funds.items, entries: entries.flatMap((s) => s.items), types: types.list, cats: cats.list, expenses: [...expenses.flatMap((s) => s.items), ...fuel], passbook: passbook.flatMap((s) => s.items),
+    income: flatYears(income.map((s) => s.items), ys), rounds: flatYears(rounds.map((s) => s.items), ys), vouchers: flatYears(vouchers.map((s) => s.items), ys), lines: flatYears(lines.map((s) => s.items), ys),
+    funds: funds.items, entries: flatYears(entries.map((s) => s.items), ys), types: types.list, cats: cats.list, expenses: [...flatYears(expenses.map((s) => s.items), ys), ...fuel], passbook: flatYears(passbook.map((s) => s.items), ys),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [...income.map((s) => s.items), ...rounds.map((s) => s.items), ...vouchers.map((s) => s.items), ...lines.map((s) => s.items), funds.items, ...entries.map((s) => s.items), types.list, cats.list, ...expenses.map((s) => s.items), fuel, ...passbook.map((s) => s.items)])
   const balances = useMemo(() => computeBalances({ ...input, opening: opening.opening, today: asOf ?? todayISO(), loans: loans.items }), [input, opening.opening, loans.items, asOf])

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { blocked, MEMBERS_KEY, myRole, STORE_EVENT, whoAmI, type Perm } from './access'
+import { blocked, canWriteQuiet, MEMBERS_KEY, myRole, STORE_EVENT, whoAmI, type Perm } from './access'
 import { noteFresh, noteSync } from './syncStatus'
 import { quotaBlockedUntil } from './syncMeter'
 import { canSkipPull, currentHead, FRESH_MS, getSync, mergeItems, noteActivity, pollGapMs, pullFile, pushFile, remoteWins, SYNC_EVENT, type SharedItem, type SyncStatus } from './sync'
@@ -107,7 +107,9 @@ export function useSharedStore<T extends SharedItem>(opts: {
         const r = remote.items.find((y) => y.id === x.id)
         return !r || x.updated > r.updated
       })
-      if (localNewer) await pushFile(cfg, file, label, merged, remote.sha, true, remote.epoch)
+      // เครื่องที่ไม่มีสิทธิ์เขียน (เช่น ผู้ดูอย่างเดียว/ผู้ช่วย) ดึงข้อมูลได้อย่างเดียว ห้ามส่งไฟล์ขึ้นออนไลน์ (กันข้อมูลการเงินเพี้ยนจากสำเนาในเครื่อง)
+      const mayPush = !opts.write || canWriteQuiet(opts.write)
+      if (localNewer && mayPush) await pushFile(cfg, file, label, merged, remote.sha, true, remote.epoch)
       setKey(dirtyKey, null); if (head) setKey(headKey, head)
       report({ state: 'ok', at: Date.now() })
     } catch (e) {

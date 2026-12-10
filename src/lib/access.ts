@@ -304,3 +304,6 @@ export function isWorkStaffOnly(): boolean {
   const lv = (m.works ?? []).map((n) => workLevelOf(m, n))
   return lv.length > 0 && lv.every((l) => l === 'lead' || l === 'helper' || l === 'advisor')
 }
+
+/** ตรวจสิทธิ์เขียนแบบเงียบ (ไม่เด้งแจ้งเตือน) — ใช้กับการซิงก์เบื้องหลัง: เครื่องที่ไม่มีสิทธิ์เขียนห้ามส่งข้อมูลขึ้นออนไลน์ */
+export const canWriteQuiet = (p: Perm): boolean => !viewAsMember() && can(myRole(), p)
