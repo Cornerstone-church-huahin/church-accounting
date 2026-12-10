@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
+import PdfTools from './PdfTools'
 import { useActivityLog, useAttendance, useCalendar, useChurchMembers, useDocLibrary, useExpenses, useFoodSlots, useIncome, useLetters, useMeetings, useRecorders, useRoomChat, useSchoolDays, useTripLogs, useVisitPlans, useVisits, useWorkTeams, useYearPlan } from '../lib/data'
 import { activeDays, rankUsage, USAGE_DAYS } from '../lib/usageReport'
 import { MEETING_TABS } from '../lib/workTabs'
@@ -7,6 +9,7 @@ const WORKS = MEETING_TABS.filter((t) => t.n <= 15)
 
 /** แท็บ 16 › รายงานผลการใช้งานของแต่ละงาน: แถบยาวบอกเปอร์เซ็นต์ งานที่ใช้งานจริงมากสุดอยู่บน (แผ่นแนวตั้งแบบ A4) */
 export default function UsageReport() {
+  const paper = useRef<HTMLDivElement>(null)
   const now = Date.now()
   const year = new Date().getFullYear()
   const cal = useCalendar().list
@@ -49,27 +52,26 @@ export default function UsageReport() {
 
   return (
     <>
-      <div className="page-head no-print"><h1>📈 รายงานผลการใช้งาน</h1><Link to="/" className="mini">‹ หน้าแรก</Link></div>
-      <div style={{ boxSizing: 'border-box', width: '100%', background: '#fff', color: '#14213d', maxWidth: 640, margin: '0 auto', padding: '1.2rem 1rem', border: '1px solid #d9d4c7', borderRadius: 10 }}>
-        <h2 style={{ textAlign: 'center', margin: 0 }}>รายงานผลการใช้งานของแต่ละงาน</h2>
-        <p style={{ textAlign: 'center', margin: '0.2rem 0 0.8rem', fontSize: '0.9rem' }}>ย้อนหลัง {USAGE_DAYS} วัน · ณ วันที่ {today}</p>
-        <p style={{ margin: '0 0 0.8rem', fontSize: '0.85rem', color: '#555' }}>แถบยาวแสดงสัดส่วนการใช้งานจริง นับจากจำนวนวันที่มีการบันทึก/แก้ไขข้อมูลในแอป เทียบกับงานที่ใช้งานมากที่สุด — ตอนนี้ระบบยังไม่เรียบร้อย จึงกำหนดให้สูงสุดไม่เกิน 75% ทุกงาน เรียงจากมากไปน้อย</p>
+      <div className="page-head page-head--tight no-print"><h1>📈 รายงานผลการใช้งาน</h1><Link to="/" className="mini">‹ หน้าแรก</Link></div>
+      <div ref={paper} style={{ boxSizing: 'border-box', width: '100%', height: 'calc(100dvh - 31rem)', minHeight: 420, background: '#fff', color: '#14213d', padding: '0.7rem 0.8rem', border: '1px solid #d9d4c7', borderRadius: 10, display: 'flex', flexDirection: 'column' }}>
+        <h2 style={{ textAlign: 'center', margin: 0, fontSize: '1.1rem' }}>รายงานผลการใช้งานของแต่ละงาน</h2>
+        <p style={{ textAlign: 'center', margin: '0.1rem 0 0.4rem', fontSize: '0.8rem' }}>ย้อนหลัง {USAGE_DAYS} วัน · ณ วันที่ {today}</p>
         {total === 0 && <p className="empty">ยังไม่มีการใช้งานในช่วงนี้</p>}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           {rows.map((r, i) => (
             <li key={r.n}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.95rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.2 }}>
                 <span>{i + 1}. {r.name}</span>
-                <span>{r.pct}% <small style={{ fontWeight: 400, color: '#666' }}>(ใช้งาน {r.days} วัน)</small></span>
+                <span>{r.pct}% <small style={{ fontWeight: 400, color: '#666' }}>({r.days} วัน)</small></span>
               </div>
-              <div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} ${r.pct}%`} style={{ height: 14, background: '#e8e4d8', borderRadius: 7, overflow: 'hidden' }}>
-                <div style={{ width: `${r.pct}%`, height: '100%', background: r.pct >= 45 ? '#1f8a4c' : r.pct >= 20 ? '#d4a017' : '#c4332a', borderRadius: 7 }} />
+              <div role="progressbar" aria-valuenow={r.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} ${r.pct}%`} style={{ height: 9, background: '#e8e4d8', borderRadius: 5, overflow: 'hidden' }}>
+                <div style={{ width: `${r.pct}%`, height: '100%', background: r.pct >= 45 ? '#1f8a4c' : r.pct >= 20 ? '#d4a017' : '#c4332a', borderRadius: 5 }} />
               </div>
             </li>
           ))}
         </ol>
-        <p style={{ margin: '0.9rem 0 0', fontSize: '0.8rem', color: '#666' }}>นับจาก: ปฏิทินงาน · แชทห้องงาน · ผู้รับผิดชอบงาน · งานเลขา (ประชุม/หนังสือ/เอกสาร/แผนงาน) · งานทะเบียน (สมาชิก/ลงชื่อ) · งานเหรัญญิก (รายรับ/รายจ่าย) · งานอภิบาล (เยี่ยม/กิจกรรม/เที่ยวรถ) · งานรวี (ตารางงาน) · งานโรงครัว (ตารางถวาย)</p>
       </div>
+      <PdfTools els={() => (paper.current ? [paper.current] : [])} file={`รายงานผลการใช้งาน-${new Date().toISOString().slice(0, 10)}.pdf`} title="รายงานผลการใช้งานของแต่ละงาน" label="รายงานผลการใช้งาน" compact />
     </>
   )
 }
