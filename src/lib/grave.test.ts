@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ledger, makeYm, monthTotals, parseGraveSheets, summarize, ymLabel } from './grave'
+import { installments, ledger, makeYm, monthTotals, parseGraveSheets, summarize, ymLabel } from './grave'
 
 const HEAD = [null, 'No.', 'ชื่อ', 'ม.ค', 'ก.พ', 'มี.ค', 'ปี']
 const sheet = (name: string, rows: unknown[][]) => ({ name, rows: [[], HEAD, ...rows] })
@@ -39,5 +39,11 @@ describe('grave', () => {
     // ไม่มีราคา: จบที่เดือนล่าสุดที่ชำระ
     expect(ledger(undefined, [P('2024-01', 10), P('2024-03', 10)], '2024-09-01').map((x) => x.ym)).toEqual(['2024-01', '2024-02', '2024-03'])
     expect(ledger(1, [], '2024-01-01')).toEqual([])
+  })
+  it('installments numbered by date with running totals', () => {
+    const P = (ym: string, amount: number, day?: number) => ({ ym, amount, ...(day ? { day } : {}) })
+    const r = installments(1000, [P('2024-02', 300), P('2024-01', 200, 20), P('2024-01', 100, 5)])
+    expect(r.map((x) => [x.n, x.pay.ym, x.pay.day ?? 0, x.cum, x.left])).toEqual([[1, '2024-01', 5, 100, 900], [2, '2024-01', 20, 300, 700], [3, '2024-02', 0, 600, 400]])
+    expect(installments(undefined, [P('2024-01', 5)])[0].left).toBeUndefined()
   })
 })

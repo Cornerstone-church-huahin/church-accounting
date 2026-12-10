@@ -3,9 +3,10 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import { useGravePays, useGravePeople } from '../lib/data'
 import { fmtBaht, newId, todayISO } from '../lib/money'
-import { ledger, makeYm, monthTotals, parseGraveSheets, sortPays, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
+import { installments, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GravePay, GravePerson } from '../lib/types'
 
+const NAVY_ = '#14264a'
 const b = (satang: number) => fmtBaht(satang, { dec: satang % 100 !== 0 })
 const curBe = () => Number(todayISO().slice(0, 4)) + 543
 type Sort = 'no' | 'left' | 'name'
@@ -91,58 +92,66 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
           </table></div></details>)}
 
       {sel && !pform && !eform && (() => {
-        const s = sums.get(sel.id)!, mine = sortPays(byPerson.get(sel.id) ?? [])
-                return (
+        const s = sums.get(sel.id)!, mine = installments(sel.price, byPerson.get(sel.id) ?? [])
+        const first = mine[0]?.pay, lastP = mine[mine.length - 1]?.pay
+        const Row = ({ k, v, color }: { k: string; v: React.ReactNode; color?: string }) => <div className="row row--between" style={{ padding: '2px 0' }}><span className="muted">{k}</span><b style={{ color }}>{v}</b></div>
+        const behind = sel.each && s.left ? Math.ceil(s.left / sel.each) : 0
+        return (
           <Sheet title={`${sel.no ? `${sel.no}. ` : ''}${sel.name}`} onClose={() => setOpen(null)}>
             <div className="card" style={{ margin: 0 }}>
-              <div className="row row--between"><span>ราคา/ยอดที่ต้องชำระ</span><b>{sel.price ? `${b(sel.price)} บาท` : 'ไม่ได้กำหนด'}</b></div>
-              <div className="row row--between"><span>ชำระแล้ว ({s.count} ครั้ง)</span><b style={{ color: '#0b6b2e' }}>{b(s.paid)} บาท</b></div>
-              {sel.price ? <div className="row row--between"><span>{s.done ? 'สถานะ' : 'ยังขาด'}</span>{s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว{s.over ? ` (เกิน ${b(s.over)})` : ''}</b> : <b style={{ color: '#a4262c' }}>{b(s.left)} บาท</b>}</div> : null}
+              <b className="small">📋 ข้อตกลงการชำระ</b>
+              <Row k="ยอดที่ตกลง" v={sel.price ? `${b(sel.price)} บาท` : 'ยังไม่กำหนด'} />
+              <Row k="จำนวนงวด" v={sel.terms ? `${sel.terms} งวด` : '—'} />
+              <Row k="งวดละ" v={sel.each ? `${b(sel.each)} บาท` : '—'} />
+              <Row k="เริ่ม" v={sel.start ? ymLabel(sel.start) : '—'} />
+              <Row k="สิ้นสุด" v={sel.end ? ymLabel(sel.end) : '—'} />
+              {sel.tel && <Row k="โทร" v={sel.tel} />}
               {sel.note && <small className="muted">📝 {sel.note}</small>}
             </div>
-            <b className="small">ประวัติการชำระ — เรียงจากเก่าสุดไปใหม่สุด</b>
+            <div className="card" style={{ margin: 0 }}>
+              <b className="small">💰 สรุปการชำระ</b>
+              <Row k="ชำระครั้งแรก" v={first ? payDate(first) : '—'} />
+              <Row k="ชำระครั้งล่าสุด" v={lastP ? payDate(lastP) : '—'} />
+              <Row k="จำนวนครั้งที่ชำระ" v={`${s.count}${sel.terms ? ` / ${sel.terms}` : ''} ครั้ง`} />
+              <Row k="รวมชำระแล้ว" v={`${b(s.paid)} บาท`} color="#0b6b2e" />
+              {sel.price ? <Row k={s.done ? 'สถานะ' : 'ยังขาด'} v={s.done ? `✓ ครบแล้ว${s.over ? ` (เกิน ${b(s.over)})` : ''}` : `${b(s.left)} บาท${behind ? ` (≈ ${behind} งวด)` : ''}`} color={s.done ? '#0b6b2e' : '#a4262c'} /> : null}
+            </div>
+            <b className="small">ประวัติการชำระ — ครั้งที่ 1 ถึงล่าสุด</b>
             {mine.length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>}
-            {mine.length > 0 && (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                  <thead><tr style={{ background: '#eef1f6' }}>{['เดือน', 'ชำระ', 'สะสม', sel.price ? 'คงเหลือ' : '', ''].map((h, i) => <th key={i} style={{ padding: '3px 4px', textAlign: i === 0 ? 'left' : 'right', fontWeight: 700 }}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {ledger(sel.price, mine, todayISO()).map((r, i, all) => {
-                      const newYear = i === 0 || all[i - 1].ym.slice(0, 4) !== r.ym.slice(0, 4)
-                      const y = r.ym.slice(0, 4)
-                      return [
-                        newYear && <tr key={`y${y}${i}`}><td colSpan={5} style={{ background: '#dfe6f3', padding: '2px 6px', fontWeight: 800, fontSize: 13 }}>ปี {Number(y) + 543} · รวมปีนี้ {b(mine.filter((x) => x.ym.startsWith(y)).reduce((n, x) => n + x.amount, 0))} บาท</td></tr>,
-                        <tr key={r.pay?.id ?? `g${r.ym}`} style={{ borderBottom: '1px solid #e5e8ef', background: r.pay ? undefined : '#fafafa', color: r.pay ? undefined : '#9aa5bd' }}>
-                          <td style={{ padding: '4px' }}>{TH_MONTHS[Number(r.ym.slice(5)) - 1]}{r.pay?.note ? <><br /><small style={{ color: '#555' }}>📝 {r.pay.note}</small></> : null}{!r.pay ? <><br /><small>ไม่ได้ชำระ</small></> : null}</td>
-                          <td style={{ padding: '4px', textAlign: 'right', fontWeight: 800, color: r.pay ? '#0b6b2e' : undefined }}>{r.pay ? b(r.pay.amount) : '–'}</td>
-                          <td style={{ padding: '4px', textAlign: 'right' }}>{b(r.cum)}</td>
-                          {sel.price ? <td style={{ padding: '4px', textAlign: 'right', color: r.pay ? (r.left ? '#a4262c' : '#0b6b2e') : undefined }}>{r.left ? b(r.left) : '✓'}</td> : <td />}
-                          <td style={{ padding: '2px', whiteSpace: 'nowrap', textAlign: 'right' }}>{canEdit && r.pay && <><button type="button" className="mini" aria-label="แก้การชำระ" onClick={() => setPform({ person: sel.id, pay: r.pay! })}>✎</button> <button type="button" className="mini" aria-label="ลบการชำระ" onClick={() => { if (confirm(`ลบการชำระ ${ymLabel(r.ym)} ${b(r.pay!.amount)} บาท ?`)) paysStore.remove(r.pay!.id) }}>🗑</button></>}</td>
-                        </tr>,
-                      ]
-                    })}
-                  </tbody>
-                </table>
-              </div>)}
+            {mine.map(({ n, pay, cum, left }) => (
+              <div key={pay.id} style={{ border: '1.5px solid #d6dbe8', borderRadius: 10, padding: '6px 8px', background: '#fff' }}>
+                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
+                  <span style={{ background: NAVY_, color: '#fff', borderRadius: 999, padding: '1px 9px', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap' }}>ครั้งที่ {n}</span>
+                  <span style={{ flex: 1, fontWeight: 700 }}>{pay.day ? `${pay.day} ` : ''}{ymLabel(pay.ym)}</span>
+                  <b style={{ color: '#0b6b2e', fontSize: 17 }}>{b(pay.amount)}</b>
+                </div>
+                <div className="row row--between small" style={{ marginTop: 2 }}>
+                  <span className="muted">สะสม {b(cum)}{left !== undefined ? <> · คงเหลือ <b style={{ color: left ? '#a4262c' : '#0b6b2e' }}>{left ? b(left) : '✓ ครบ'}</b></> : null}</span>
+                  {canEdit && <span style={{ whiteSpace: 'nowrap' }}><button type="button" className="mini" aria-label={`แก้ครั้งที่ ${n}`} onClick={() => setPform({ person: sel.id, pay })}>✎ แก้/หมายเหตุ</button> <button type="button" className="mini" aria-label={`ลบครั้งที่ ${n}`} onClick={() => { if (confirm(`ลบครั้งที่ ${n} (${ymLabel(pay.ym)} ${b(pay.amount)} บาท) ?`)) paysStore.remove(pay.id) }}>🗑</button></span>}
+                </div>
+                <div className="small" style={{ marginTop: 2, color: pay.note ? '#333' : '#9aa5bd' }}>📝 {pay.note || 'ไม่มีหมายเหตุ'}</div>
+              </div>))}
+            {mine.length > 0 && <div className="row row--between" style={{ background: '#eef1f6', borderRadius: 8, padding: '6px 10px' }}><b>รวมทั้งหมด {mine.length} ครั้ง</b><b style={{ color: '#0b6b2e' }}>{b(s.paid)} บาท</b></div>}
             {canEdit && <>
-              <button type="button" className="btn btn--gold btn--block" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระ</button>
+              <button type="button" className="btn btn--gold btn--block" onClick={() => setPform({ person: sel.id, pay: null })}>＋ บันทึกการชำระครั้งที่ {mine.length + 1}</button>
               <div className="row" style={{ gap: 6 }}>
-                <button type="button" className="btn grow" onClick={() => setEform(sel)}>✎ แก้ข้อมูลผู้ซื้อ</button>
+                <button type="button" className="btn grow" onClick={() => setEform(sel)}>✎ แก้ข้อตกลง/ข้อมูลผู้ซื้อ</button>
                 <button type="button" className="btn grow" onClick={() => delPerson(sel)}>🗑 ลบผู้ซื้อ</button>
               </div></>}
           </Sheet>)
       })()}
-      {pform && <PayForm pay={pform.pay} onClose={() => setPform(null)} onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, amount: v.amount, ...(v.note ? { note: v.note } : { note: undefined }), updated: 0 }]); setPform(null) }} />}
-      {eform && <PersonForm person={eform === 'new' ? null : eform} onClose={() => setEform(null)} onSave={(v) => { const id = eform === 'new' ? newId('gp') : eform.id; people.put([{ ...(eform === 'new' ? {} : eform), id, name: v.name, price: v.price ?? undefined, note: v.note || undefined, updated: 0 }]); setEform(null); if (eform === 'new') setOpen(id) }} />}
+      {pform && <PayForm pay={pform.pay} onClose={() => setPform(null)} onSave={(v) => { paysStore.put([{ ...(pform.pay ?? {}), id: pform.pay?.id ?? newId('gy'), personId: pform.person, ym: v.ym, day: v.day, amount: v.amount, note: v.note || undefined, updated: 0 }]); setPform(null) }} />}
+      {eform && <PersonForm person={eform === 'new' ? null : eform} onClose={() => setEform(null)} onSave={(v) => { const id = eform === 'new' ? newId('gp') : eform.id; people.put([{ ...(eform === 'new' ? {} : eform), id, ...v, updated: 0 }]); setEform(null); if (eform === 'new') setOpen(id) }} />}
     </section>
   )
 }
 
-/** ฟอร์มการชำระ: เดือน · ปี (พ.ศ.) · จำนวน · หมายเหตุ */
-function PayForm({ pay, onClose, onSave }: { pay: GravePay | null; onClose: () => void; onSave: (v: { ym: string; amount: number; note: string }) => void }) {
+/** ฟอร์มการชำระ: วันที่ (ไม่บังคับ) · เดือน · ปี (พ.ศ.) · จำนวน · หมายเหตุ */
+function PayForm({ pay, onClose, onSave }: { pay: GravePay | null; onClose: () => void; onSave: (v: { ym: string; day?: number; amount: number; note: string }) => void }) {
   const now = todayISO()
   const [year, setYear] = useState(pay ? Number(pay.ym.slice(0, 4)) + 543 : Number(now.slice(0, 4)) + 543)
   const [month, setMonth] = useState(pay ? Number(pay.ym.slice(5)) : Number(now.slice(5, 7)))
+  const [day, setDay] = useState(pay?.day ? String(pay.day) : '')
   const [amount, setAmount] = useState<number | null>(pay?.amount ?? null)
   const [note, setNote] = useState(pay?.note ?? '')
   const [err, setErr] = useState('')
@@ -150,30 +159,59 @@ function PayForm({ pay, onClose, onSave }: { pay: GravePay | null; onClose: () =
   return (
     <Sheet title={pay ? '✎ แก้การชำระ' : '＋ บันทึกการชำระ'} onClose={onClose}>
       <div className="row" style={{ gap: 8 }}>
+        <div className="field" style={{ width: '5rem' }}><label htmlFor="gv-d">วันที่</label><input id="gv-d" className="input" inputMode="numeric" placeholder="ไม่ระบุ" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, '').slice(0, 2))} /></div>
         <div className="field grow"><label htmlFor="gv-m">เดือน</label><select id="gv-m" className="input" value={month} onChange={(e) => setMonth(Number(e.target.value))}>{TH_MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></div>
-        <div className="field grow"><label htmlFor="gv-y">ปี (พ.ศ.)</label><select id="gv-y" className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></div>
+        <div className="field" style={{ width: '6rem' }}><label htmlFor="gv-y">ปี (พ.ศ.)</label><select id="gv-y" className="input" value={year} onChange={(e) => setYear(Number(e.target.value))}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select></div>
       </div>
       <div className="field"><label htmlFor="gv-a">จำนวนเงิน (บาท)</label><MoneyInput id="gv-a" value={amount} onChange={setAmount} autoFocus /></div>
-      <div className="field"><label htmlFor="gv-n">หมายเหตุ (ไม่บังคับ)</label><input id="gv-n" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนเข้าบัญชี · เลขที่ใบเสร็จ" /></div>
+      <div className="field"><label htmlFor="gv-n">หมายเหตุของครั้งนี้</label><textarea id="gv-n" className="input" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนเข้าบัญชี · เลขที่ใบเสร็จ · ใครรับเงิน" /></div>
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
-      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!amount || amount <= 0) return setErr('ใส่จำนวนเงินที่ชำระ'); onSave({ ym: makeYm(year, month), amount, note: note.trim() }) }}>✓ บันทึก</button>
+      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!amount || amount <= 0) return setErr('ใส่จำนวนเงินที่ชำระ'); const d = Number(day); if (day && (d < 1 || d > 31)) return setErr('วันที่ต้องอยู่ระหว่าง 1–31'); onSave({ ym: makeYm(year, month), ...(day ? { day: d } : {}), amount, note: note.trim() }) }}>✓ บันทึก</button>
     </Sheet>
   )
 }
 
-/** ฟอร์มผู้ซื้อ: ชื่อ · ราคา/ยอดที่ต้องชำระ (ว่าง = ไม่คิดยอดค้าง) · หมายเหตุ */
-function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; onClose: () => void; onSave: (v: { name: string; price: number | null; note: string }) => void }) {
+/** เลือกเดือน + ปี พ.ศ. (เว้นว่างได้) */
+function MonthPick({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  const [y, m] = value ? value.split('-').map(Number) : [0, 0]
+  const years = Array.from({ length: curBe() - 2560 + 6 }, (_, i) => 2560 + i)
+  const set = (nm: number, ny: number) => onChange(nm && ny ? makeYm(ny, nm) : '')
+  return (
+    <div className="field"><label htmlFor={`${id}-m`}>{label}</label>
+      <div className="row" style={{ gap: 6 }}>
+        <select id={`${id}-m`} className="input grow" value={m || 0} onChange={(e) => set(Number(e.target.value), y ? y + 543 : curBe())}><option value={0}>— ไม่ระบุ —</option>{TH_MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</select>
+        <select aria-label={`${label} ปี`} className="input" style={{ width: '6rem' }} value={y ? y + 543 : 0} disabled={!m} onChange={(e) => set(m, Number(e.target.value))}>{!y && <option value={0}>ปี</option>}{years.map((n) => <option key={n} value={n}>{n}</option>)}</select>
+      </div></div>
+  )
+}
+
+/** ฟอร์มผู้ซื้อ + ข้อตกลง: ชื่อ · ยอดที่ตกลง · จำนวนงวด · งวดละ · เริ่ม · สิ้นสุด · โทร · หมายเหตุ */
+function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; onClose: () => void; onSave: (v: Pick<GravePerson, 'name' | 'price' | 'note' | 'tel' | 'terms' | 'each' | 'start' | 'end'>) => void }) {
   const [name, setName] = useState(person?.name ?? '')
   const [price, setPrice] = useState<number | null>(person?.price ?? null)
+  const [terms, setTerms] = useState(person?.terms ? String(person.terms) : '')
+  const [each, setEach] = useState<number | null>(person?.each ?? null)
+  const [start, setStart] = useState(person?.start ?? '')
+  const [end, setEnd] = useState(person?.end ?? '')
+  const [tel, setTel] = useState(person?.tel ?? '')
   const [note, setNote] = useState(person?.note ?? '')
   const [err, setErr] = useState('')
+  const t = Number(terms) || 0
   return (
-    <Sheet title={person ? '✎ แก้ข้อมูลผู้ซื้อ' : '＋ เพิ่มผู้ซื้อ'} onClose={onClose}>
+    <Sheet title={person ? '✎ แก้ข้อตกลง/ข้อมูลผู้ซื้อ' : '＋ เพิ่มผู้ซื้อ'} onClose={onClose}>
       <div className="field"><label htmlFor="gp-n">ชื่อ</label><input id="gp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></div>
-      <div className="field"><label htmlFor="gp-p">ราคา/ยอดที่ต้องชำระ (บาท) — ว่าง = ไม่คิดยอดค้าง</label><MoneyInput id="gp-p" value={price} onChange={setPrice} placeholder="เช่น 35000" /></div>
-      <div className="field"><label htmlFor="gp-t">หมายเหตุ (ไม่บังคับ)</label><input id="gp-t" className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แปลง/หลุมที่ · เบอร์ติดต่อ" /></div>
+      <div className="field"><label htmlFor="gp-p">ยอดที่ตกลง (บาท) — ว่าง = ไม่คิดยอดค้าง</label><MoneyInput id="gp-p" value={price} onChange={setPrice} placeholder="เช่น 35000" /></div>
+      <div className="row" style={{ gap: 8 }}>
+        <div className="field grow"><label htmlFor="gp-t">จำนวนงวด</label><input id="gp-t" className="input" inputMode="numeric" value={terms} onChange={(e) => setTerms(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="เช่น 12" /></div>
+        <div className="field grow"><label htmlFor="gp-e">งวดละ (บาท)</label><MoneyInput id="gp-e" value={each} onChange={setEach} placeholder="เช่น 1000" /></div>
+      </div>
+      {!price && t > 0 && each ? <p className="muted small" style={{ margin: 0 }}>ไม่ใส่ยอดที่ตกลง ระบบจะใช้ {t} งวด × {b(each)} = {b(t * each)} บาท</p> : null}
+      <MonthPick id="gp-s" label="เริ่มชำระเดือน" value={start} onChange={setStart} />
+      <MonthPick id="gp-x" label="สิ้นสุดเดือน" value={end} onChange={setEnd} />
+      <div className="field"><label htmlFor="gp-tel">เบอร์โทร (ไม่บังคับ)</label><input id="gp-tel" className="input" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} /></div>
+      <div className="field"><label htmlFor="gp-o">หมายเหตุ (ไม่บังคับ)</label><textarea id="gp-o" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น แปลง/หลุมที่" /></div>
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
-      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!name.trim()) return setErr('ใส่ชื่อ'); onSave({ name: name.trim(), price, note: note.trim() }) }}>✓ บันทึก</button>
+      <button type="button" className="btn btn--gold btn--block" onClick={() => { if (!name.trim()) return setErr('ใส่ชื่อ'); onSave({ name: name.trim(), price: price ?? (t > 0 && each ? t * each : undefined), note: note.trim() || undefined, tel: tel.trim() || undefined, terms: t || undefined, each: each ?? undefined, start: start || undefined, end: end || undefined }) }}>✓ บันทึก</button>
     </Sheet>
   )
 }
