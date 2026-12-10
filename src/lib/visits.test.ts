@@ -105,3 +105,12 @@ describe('คอลัมน์กิจกรรมช่วงเช้า (da
     d = setSlotNote(d, 'day', ''); expect(d.dayText).toBeUndefined()
   })
 })
+
+import { joinActs, splitActs } from './activityLines'
+describe('กิจกรรมภายใน/ภายนอก (🚗)', () => {
+  it('แยกและประกอบกลับ', () => {
+    const t = joinActs(['อธิษฐาน'], ['ไปซื้อของ', '🚗 ประสานงาน'])
+    expect(t).toBe('อธิษฐาน\n🚗 ไปซื้อของ\n🚗 ประสานงาน')
+    expect(splitActs(t)).toEqual({ inn: ['อธิษฐาน'], out: ['🚗 ไปซื้อของ', '🚗 ประสานงาน'] })
+  })
+})
