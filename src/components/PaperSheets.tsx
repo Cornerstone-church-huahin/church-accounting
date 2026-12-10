@@ -284,7 +284,7 @@ const withdrawLayout = (summary?: WeekSummary) => {
   const rows = rC + rF + 1 + (nF ? 1 : 0) // + แถบป้ายโซน
   return { n, cols, rows, rC, rF, own: rows <= 11 }
 }
-export function VoucherPaper({ church, entries, fundRows, sunday, onRowClick, onFileClick, summary, scope, onScan, blank, noDownload, noBalance, withShare, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** เงินกองทุนที่เบิกพร้อมเงินหมุนเวียน เตรียมนำฝาก — ตารางแยกอีกแผ่น ไม่รวมในรายจ่ายหมุนเวียน */ fundRows?: ExpenseEntry[]; /** ซ่อนกรอบยอดเงินหมุนเวียนคงเหลือ (ผู้ที่ไม่มีสิทธิ์ดูยอดเงิน) */ noBalance?: boolean; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; entries: ExpenseEntry[]; sunday?: string; /** สรุปประจำสัปดาห์ 3 กรอบใต้ตาราง (เงินหมุนเวียนเท่านั้น ไม่รวมกองทุน) — ไม่ใส่ = ใบเปล่า ช่องว่างไว้เขียนมือ */ summary?: WeekSummary; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: ExpenseEntry | null) => void; /** แตะ 📎 ในช่องหมายเหตุ = เปิดดูรูปบิล/สลิปเต็มจอ */ onFileClick?: (x: ExpenseEntry) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string }) {
+export function VoucherPaper({ hideFundSheet, church, entries, fundRows, sunday, onRowClick, onFileClick, summary, scope, onScan, blank, noDownload, noBalance, withShare, fourTools }: { /** ไม่แสดงแผ่นสีม่วง “เตรียมนำฝาก” (ผู้ดูอย่างเดียวของห้องงานทั่วไป) */ hideFundSheet?: boolean; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** เงินกองทุนที่เบิกพร้อมเงินหมุนเวียน เตรียมนำฝาก — ตารางแยกอีกแผ่น ไม่รวมในรายจ่ายหมุนเวียน */ fundRows?: ExpenseEntry[]; /** ซ่อนกรอบยอดเงินหมุนเวียนคงเหลือ (ผู้ที่ไม่มีสิทธิ์ดูยอดเงิน) */ noBalance?: boolean; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; entries: ExpenseEntry[]; sunday?: string; /** สรุปประจำสัปดาห์ 3 กรอบใต้ตาราง (เงินหมุนเวียนเท่านั้น ไม่รวมกองทุน) — ไม่ใส่ = ใบเปล่า ช่องว่างไว้เขียนมือ */ summary?: WeekSummary; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: ExpenseEntry | null) => void; /** แตะ 📎 ในช่องหมายเหตุ = เปิดดูรูปบิล/สลิปเต็มจอ */ onFileClick?: (x: ExpenseEntry) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string }) {
   // แถวในตารางลดลงตามความสูงของช่องต้องเบิก (ใบเดียวต้องพอดี A4 เห็นครบถึงยอดรวมต้องเบิก)
   const wl0 = withdrawLayout(summary)
   const refs = useRef<(HTMLDivElement | null)[]>([])
@@ -363,7 +363,7 @@ export function VoucherPaper({ church, entries, fundRows, sunday, onRowClick, on
           </>
         </ScaledPage>
       )}
-      {!scope && (blank || (fundRows?.length ?? 0) > 0) && (
+      {!scope && !hideFundSheet && (blank || (fundRows?.length ?? 0) > 0) && (
         <>
         {withShare && !noDownload && (
           <div className="no-print rec-tools" role="toolbar" aria-label="เครื่องมือใบเงินกองทุน (เตรียมนำฝาก)">
