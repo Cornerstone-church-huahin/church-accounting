@@ -89,6 +89,32 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
   )
 }
 
+/** ช่องติ๊ก “ทำแล้ว” ของกิจกรรม 1 บรรทัด (ใช้ใต้ช่องพิมพ์ในหน้าบันทึก): ติ๊ก = เปิดฟอร์มเช็คอิน+รูป · ติ๊กออก = ยกเลิกการบันทึก */
+export function ActTick({ date, slot, line, ns = '', vehicles = false, onDone }: { date: string; slot: string; line: string; ns?: string; vehicles?: boolean; onDone?: (done: boolean) => void }) {
+  const acts = useActivityLog(ns)
+  const me = getMe()
+  const [form, setForm] = useState(false)
+  const [err, setErr] = useState('')
+  const id = activityId(date, slot, line), rec = acts.list.find((x) => x.id === id)
+  const save = (r: ActivityFormResult) => {
+    setForm(false); setErr('')
+    const ok = acts.put([{ id, date, slot, text: line, by: me?.name ?? '', at: r.at, photos: r.photos, vehicle: r.vehicle, doers: r.doers, ...(r.place ? { place: r.place } : {}), ...(r.note ? { note: r.note } : {}), checkin: r.checkin, updated: 0 }])
+    if (!ok) { r.photos.forEach((p) => void removeMemberPhotoFile(p)); setErr('บันทึกไม่ได้ (สิทธิ์ไม่พอ)') } else onDone?.(true)
+  }
+  return (
+    <div style={{ flexBasis: '100%', marginLeft: 28 }}>
+      <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+        <input type="checkbox" style={{ width: 22, height: 22 }} disabled={!!rec?.qp} checked={!!rec} onChange={(e) => { if (e.target.checked) { setErr(''); setForm(true) } else { (rec?.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); acts.remove(id); onDone?.(false) } }} />
+        <span className="small">{rec ? `✓ ทำแล้ว ${new Date(rec.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.${rec.by ? ` · ${rec.by}` : ''}` : 'ติ๊กเมื่อทำแล้ว (เช็คอิน + ถ่ายรูป)'}</span>
+        {rec?.checkin && <a className="mini" href={mapsLink(rec.checkin)} target="_blank" rel="noreferrer">📍 แผนที่</a>}
+      </label>
+      {rec?.photos?.length ? <div className="row" style={{ gap: 6, marginTop: 4 }}>{rec.photos.map((p) => <MemberAvatar key={p} path={p} name="📷" size={48} />)}</div> : null}
+      {err && <p className="error small" role="alert" style={{ margin: '2px 0 0' }}>{err}</p>}
+      {form && <ActivityForm line={line} vehicles={vehicles} onClose={() => setForm(false)} onSave={save} />}
+    </div>
+  )
+}
+
 /** แอดมินแก้กิจกรรมที่ทำแล้ว: รูป · พิกัดเช็คอิน (มีผลกับเส้นทาง/ระยะ/ค่าน้ำมันในรายงานเส้นทาง) · รถที่ใช้ (แท็บทดลอง) */
 function FixSheet({ rec, vehicles, onClose, onSave, onDelete }: { rec: ActivityLog; vehicles: boolean; onClose: () => void; onSave: (a: ActivityLog) => void; onDelete: () => void }) {
   const [photos, setPhotos] = useState<string[]>(rec.photos ?? [])
