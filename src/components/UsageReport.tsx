@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import PdfTools from './PdfTools'
-import { useActivityLog, useAttendance, useCalendar, useChurchMembers, useDocLibrary, useExpenses, useFoodSlots, useIncome, useLetters, useMeetings, useRecorders, useRoomChat, useSchoolDays, useTripLogs, useVisitPlans, useVisits, useWorkTeams, useYearPlan } from '../lib/data'
+import { useActivityLog, useAttendance, useCalendar, useChurchMembers, useDocLibrary, useExpenses, useFoodSlots, useIncome, useLetters, useMeetings, useRecorders, useRoomChat, useSchoolDays, useYouthDays, useTripLogs, useVisitPlans, useVisits, useWorkTeams, useYearPlan } from '../lib/data'
 import { activeDays, rankUsage, USAGE_DAYS } from '../lib/usageReport'
 import { MEETING_TABS } from '../lib/workTabs'
 
@@ -32,6 +32,7 @@ export default function UsageReport() {
   const recorders = useRecorders().items
   const plans = useVisitPlans().items
   const school = useSchoolDays().items
+  const youth = useYouthDays().items
 
   const days = new Map<number, Set<string>>()
   const add = (n: number, items: Parameters<typeof activeDays>[0]) => { const cur = days.get(n) ?? new Set<string>(); for (const d of activeDays(items, now)) cur.add(d); days.set(n, cur) }
@@ -45,6 +46,7 @@ export default function UsageReport() {
   add(3, [...income, ...expenses])
   add(4, [...visits, ...acts, ...trips, ...plans])
   add(8, school)
+  add(9, youth)
   add(14, food)
   const rows = rankUsage(WORKS, days)
   const total = rows.reduce((s, r) => s + r.days, 0)

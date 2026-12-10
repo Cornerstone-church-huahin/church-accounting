@@ -617,3 +617,9 @@ export interface DonorGift extends SharedItem {
 
 /** ผู้ถวายภายนอก (ยังไม่มีรหัสสมาชิก): รหัสภายในขึ้นต้น X · เป็นบุคคลหรือกลุ่ม (เช่น กลุ่มอนุชน) · ย้ายเป็นรหัสจริงภายหลังได้ */
 export interface DonorExt extends SharedItem { code: string; name: string; group?: boolean }
+
+/** ตารางงานอนุชน (แยกจากงานอภิบาล): กิจกรรมในช่อง วัน × ภาค (เช้า/บ่าย/ค่ำ) · ทำแล้ว + จำนวนเยาวชนที่มา */
+export type YouthKind = 'worship' | 'band' | 'play' | 'bible' | 'care' | 'camp' | 'other'
+export type YouthSlot = 'เช้า' | 'บ่าย' | 'ค่ำ'
+export interface YouthItem { id: string; slot: YouthSlot; kind: YouthKind; /** ชื่อกิจกรรม */ title: string; /** เวลา (ไม่บังคับ) เช่น 18.30 */ time?: string; place?: string; /** ผู้รับผิดชอบ/พี่เลี้ยง (หลายคนได้) */ leaders: string[]; note?: string; done?: { at: number; by: string }; /** จำนวนเยาวชนที่มา */ attend?: number }
+export interface YouthDay extends SharedItem { date: string; items: YouthItem[] }
