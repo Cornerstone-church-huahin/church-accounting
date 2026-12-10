@@ -48,16 +48,14 @@ export default function UsageReport() {
   add(14, food)
   const rows = rankUsage(WORKS, days)
   const total = rows.reduce((s, r) => s + r.days, 0)
-  const today = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })
-
+  
   return (
     <>
       <div className="page-head page-head--tight no-print"><h1>📈 รายงานผลการใช้งาน</h1><Link to="/" className="mini">‹ หน้าแรก</Link></div>
-      <div ref={paper} style={{ boxSizing: 'border-box', width: '100%', height: 'calc(100dvh - 31rem)', minHeight: 420, background: '#fff', color: '#14213d', padding: '0.7rem 0.8rem', border: '1px solid #d9d4c7', borderRadius: 10, display: 'flex', flexDirection: 'column' }}>
-        <h2 style={{ textAlign: 'center', margin: 0, fontSize: '1.1rem' }}>รายงานผลการใช้งานของแต่ละงาน</h2>
-        <p style={{ textAlign: 'center', margin: '0.1rem 0 0.4rem', fontSize: '0.8rem' }}>ย้อนหลัง {USAGE_DAYS} วัน · ณ วันที่ {today}</p>
+      <div ref={paper} style={{ boxSizing: 'border-box', width: '100%', background: '#fff', color: '#14213d', padding: '0.7rem 0.8rem', border: '1px solid #d9d4c7', borderRadius: 10, display: 'flex', flexDirection: 'column' }}>
+        <p style={{ margin: '0 0 0.5rem', fontSize: '0.88rem', lineHeight: 1.45, fontWeight: 600, textAlign: 'center' }}>📈 ความคืบหน้า {USAGE_DAYS} วัน แสดงให้เห็นว่าระบบกำลังพัฒนา เพื่อให้ทุกงานวัดผลได้จริงจากการลงข้อมูล มาร่วมกันเริ่มใช้งานจริง เก็บข้อมูล และทดสอบระบบไปด้วยกัน 1 มกราคมนี้ครับ 🙌</p>
         {total === 0 && <p className="empty">ยังไม่มีการใช้งานในช่วงนี้</p>}
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
           {rows.map((r, i) => (
             <li key={r.n}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.82rem', lineHeight: 1.2 }}>
