@@ -12,7 +12,7 @@ export default function ActivityPlanEditor({ value, onDraft, onCommit }: { value
   const add = () => { set([...items, '']); window.setTimeout(() => refs.current[items.length]?.focus(), 30) }
   return (
     <div className="field">
-      <label>📋 กิจกรรมของช่วงนี้ — เพิ่มได้หลายรายการ <span className="muted small">(ไปติ๊ก “ทำแล้ว” ที่หน้าบันทึก/เช็คอิน)</span></label>
+      <label>⛪ กิจกรรมในสถานที่ของช่วงนี้ — เพิ่มได้หลายรายการ <span className="muted small">(ไปติ๊ก “ทำแล้ว” ที่หน้าบันทึก/เช็คอิน)</span></label>
       <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 6 }}>
         {items.map((t, i) => (
           <li key={i} className="row" style={{ gap: 6, alignItems: 'center' }}>

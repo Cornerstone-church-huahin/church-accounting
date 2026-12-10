@@ -124,19 +124,19 @@ function CellEditor({ date, slot, doc, onChange, onClose, recordOnly, planOnly }
       {kind === null && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }} role="group" aria-label="เลือกประเภทที่จะ{planOnly ? 'วางแผน' : 'บันทึก'}">
           <button type="button" onClick={() => setKind('act')} style={{ ...LIGHT, background: '#fff7e6', border: '3px solid #e0b100', borderRadius: 16, padding: '18px 8px', font: 'inherit', fontWeight: 800, fontSize: '1.1rem', color: '#1a2b4c' }}>
-            <div style={{ fontSize: 44 }} aria-hidden="true">📋</div>กิจกรรม<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'วางแผนกิจกรรม' : 'ติ๊กทำแล้ว · ถ่ายรูป'}</div>
+            <div style={{ fontSize: 44 }} aria-hidden="true">⛪</div>กิจกรรมในสถานที่<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'ไม่ใช้รถ · วางแผนกิจกรรม' : 'ไม่ใช้รถ · ติ๊กทำแล้ว · ถ่ายรูป'}</div>
           </button>
           <button type="button" onClick={() => setKind('visit')} style={{ ...LIGHT, background: '#eef9f2', border: '3px solid #1e8e3e', borderRadius: 16, padding: '18px 8px', font: 'inherit', fontWeight: 800, fontSize: '1.1rem', color: '#1a2b4c' }}>
-            <div style={{ fontSize: 44 }} aria-hidden="true">🏠</div>การเยี่ยม<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'เลือกคนที่จะไปเยี่ยม' : `บันทึกและเช็คอิน${mine.length ? ` · ${mine.length} คนในแผน` : ''}`}</div>
+            <div style={{ fontSize: 44 }} aria-hidden="true">🚗</div>กิจกรรมนอกสถานที่<div className="small" style={{ fontWeight: 600 }}>{planOnly ? 'ใช้รถ · การเยี่ยม เลือกคนที่จะไปเยี่ยม' : `ใช้รถ · การเยี่ยม บันทึกและเช็คอิน${mine.length ? ` · ${mine.length} คนในแผน` : ''}`}</div>
           </button>
         </div>
       )}
-      {kind !== null && <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setKind(null)}>‹ เปลี่ยนประเภท ({kind === 'act' ? '📋 กิจกรรม' : '🏠 การเยี่ยม'})</button>}
+      {kind !== null && <button type="button" className="mini" style={{ alignSelf: 'flex-start' }} onClick={() => setKind(null)}>‹ เปลี่ยนประเภท ({kind === 'act' ? '⛪ กิจกรรมในสถานที่' : '🚗 กิจกรรมนอกสถานที่'})</button>}
       {kind === 'act' && (
         <>
       {planOnly
         ? <ActivityPlanEditor key={`${date}-${slot}`} value={doc.slotNotes?.[slot]} onDraft={(t) => { noteRef.current = t }} onCommit={(t) => { noteRef.current = null; commitNote(t) }} />
-        : <div className="field"><b className="small">📋 กิจกรรมช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={doc.slotNotes?.[slot]} onAdd={(t) => onChange(setSlotNote(doc, slot, [doc.slotNotes?.[slot], t].filter(Boolean).join('\n')))} /></div>}
+        : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงนี้ — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={date} slot={slot} text={doc.slotNotes?.[slot]} onAdd={(t) => onChange(setSlotNote(doc, slot, [doc.slotNotes?.[slot], t].filter(Boolean).join('\n')))} /></div>}
         </>
       )}
       {kind === 'visit' && (
@@ -292,7 +292,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
                       const vsl = visits.list.filter((v) => v.date === d && slotOfVisit(v, pd) === sl.k)
                       return (
                         <td key={sl.k} style={{ ...cl, ...keep, background: slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ภาค${sl.k}`}>
-                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>📋 {l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
+                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>⛪ {l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
                           {report ? vsl.map((v) => <div key={v.id} style={{ color: v.absent ? '#a4262c' : undefined }}>{++n}. {v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ''}{v.checkin ? <GreenPin /> : null}</div>) : null}
                           {report ? null : ppl.map((x) => <div key={x.id}>{++n}. {x.name}{seen.has(x.id) ? ' ✓' : ''}</div>)}
                           {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
@@ -317,7 +317,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
           {mode === 'plan'
             ? <div className="field"><label htmlFor="vt-day">พิมพ์ว่าช่วงเช้าทำอะไร (บรรทัดละกิจกรรม เช่น กลุ่มอธิษฐาน · ศึกษาพระคัมภีร์ 09.00-10.00 น.)</label>
               <textarea id="vt-day" className="input" rows={4} defaultValue={doc.dayText ?? ''} onBlur={(e) => { const keep = activityLines(e.target.value), gone = activityLines(doc.dayText).filter((l) => !keep.includes(l)); const recs = acts.list.filter((a) => a.date === edit.d && a.slot === 'day' && gone.includes(a.text)); if (recs.length && window.confirm(`กิจกรรมที่เอาออก มีการบันทึกทำแล้ว ${recs.length} รายการ\nลบการบันทึก (รูป เส้นทาง ค่าน้ำมัน) ด้วยหรือไม่?\n\nตกลง = ลบ · ยกเลิก = เก็บไว้ (ไม่นับในรายงาน)`)) recs.forEach((r) => { (r.photos ?? []).forEach((p) => void removeMemberPhotoFile(p)); acts.remove(r.id) }); save(edit.d, setDayText(doc, e.target.value)) }} /></div>
-            : <div className="field"><b className="small">📋 กิจกรรมช่วงเช้า — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={edit.d} slot="day" text={doc.dayText} onAdd={(t) => save(edit.d, setDayText(doc, [doc.dayText, t].filter(Boolean).join('\n')))} /></div>}
+            : <div className="field"><b className="small">⛪ กิจกรรมในสถานที่ช่วงเช้า — ติ๊กเมื่อทำแล้ว</b><ActivityChecklist ns={ns} vehicles date={edit.d} slot="day" text={doc.dayText} onAdd={(t) => save(edit.d, setDayText(doc, [doc.dayText, t].filter(Boolean).join('\n')))} /></div>}
           <button type="button" className="btn btn--gold" onClick={() => setEdit(null)}>เสร็จ</button>
         </Sheet>
       )}
