@@ -40,7 +40,7 @@ const keep: React.CSSProperties = { WebkitPrintColorAdjust: 'exact', printColorA
 /** ภาคของการเยี่ยมจริง: ตามภาคที่วางแผนไว้ ไม่มีแผน = ดูจากเวลาเช็คอิน (ก่อน 12 เช้า · ก่อน 18 บ่าย · หลังจากนั้นค่ำ) */
 export const slotOfVisit = (v: Visit, doc: PlanDoc): Slot => {
   const planned = doc.items.find((x) => x.id === v.memberId)?.slot
-  if (planned) return planned
+  if (planned) return planned === 'day' ? 'เช้า' : planned
   if (v.memberId.startsWith('place:')) for (const sl of SLOTS) if (doc.places?.[sl.k]?.includes(v.memberId.slice(6))) return sl.k
   const h = v.checkin ? new Date(v.checkin.at).getHours() : 13
   return h < 12 ? 'เช้า' : h < 18 ? 'บ่าย' : 'ค่ำ'
