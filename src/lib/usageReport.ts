@@ -1,20 +1,29 @@
-/** รายงานผลการใช้งานของแต่ละงาน: นับการใช้งานจริง (บันทึก/แก้ไข) ในช่วง 90 วันล่าสุด แล้วเทียบกับงานที่ใช้มากที่สุด (= 100%) */
+/** รายงานผลการใช้งานของแต่ละงาน: นับ “จำนวนวันที่มีการใช้งานจริง” (มีการบันทึก/แก้ไขข้อมูล) ในช่วง 90 วันล่าสุด
+ *  นับเป็นวัน (ไม่นับจำนวนรายการ) เพื่อไม่ให้งานที่ลงชื่อทีละหลายร้อยรายการได้เปรียบ แล้วเทียบกับงานที่ใช้มากที่สุด (= 100%) */
 export const USAGE_DAYS = 90
+const DAY = 86_400_000
 
-export interface UsageRow { n: number; name: string; count: number; pct: number }
+export interface UsageRow { n: number; name: string; days: number; pct: number }
 
 type Stamped = { updated?: number; at?: number; deleted?: boolean }
 
-/** นับรายการที่ถูกบันทึก/แก้ภายในช่วงที่กำหนด */
-export function countRecent(items: Stamped[], now: number, days = USAGE_DAYS): number {
-  const from = now - days * 86_400_000
-  return items.filter((x) => !x.deleted && (x.updated || x.at || 0) >= from).length
+/** วัน (ตามเวลาประเทศไทย) ที่มีรายการถูกบันทึก/แก้ ภายในช่วงที่กำหนด */
+export function activeDays(items: Stamped[], now: number, days = USAGE_DAYS): Set<string> {
+  const from = now - days * DAY
+  const out = new Set<string>()
+  for (const x of items) {
+    const t = x.updated || x.at || 0
+    if (x.deleted || t < from || t > now + DAY) continue
+    out.add(new Date(t + 7 * 3_600_000).toISOString().slice(0, 10))
+  }
+  return out
 }
 
-/** รวมจำนวนต่อห้อง แล้วเรียงมาก → น้อย · เปอร์เซ็นต์ = สัดส่วนเทียบห้องที่ใช้มากสุด (มากสุด 100%) */
-export function rankUsage(works: { n: number; name: string }[], counts: Map<number, number>): UsageRow[] {
-  const max = Math.max(0, ...works.map((w) => counts.get(w.n) ?? 0))
+/** รวมวันที่ใช้งานต่อห้อง แล้วเรียงมาก → น้อย · เปอร์เซ็นต์ = สัดส่วนเทียบห้องที่ใช้มากสุด (มากสุด 100%) */
+export function rankUsage(works: { n: number; name: string }[], days: Map<number, Set<string>>): UsageRow[] {
+  const cnt = (n: number) => days.get(n)?.size ?? 0
+  const max = Math.max(0, ...works.map((w) => cnt(w.n)))
   return works
-    .map((w) => { const count = counts.get(w.n) ?? 0; return { n: w.n, name: w.name, count, pct: max > 0 ? Math.round((count / max) * 100) : 0 } })
-    .sort((a, b) => b.count - a.count || a.n - b.n)
+    .map((w) => ({ n: w.n, name: w.name, days: cnt(w.n), pct: max > 0 ? Math.round((cnt(w.n) / max) * 100) : 0 }))
+    .sort((a, b) => b.days - a.days || a.n - b.n)
 }
