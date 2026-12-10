@@ -25,10 +25,10 @@ const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เ�
  * ปักหมุดด่วน (เฉพาะแอดมิน): เลือกรถ → ถึงจุดไหนกดปักหมุดทันที · ปักได้หลายจุดในรอบเดียว
  * กลับแล้วกด “จบรอบ” · ระยะ (คริสตจักร → จุด 1 → 2 … → กลับ) และค่าน้ำมันคำนวณจากข้อมูลชุดเดียวกับรายงานค่าน้ำมัน
  */
-export default function QuickPin({ initVehicle }: { /** เปิดจากหน้าอื่น: เลือกรถของรอบนั้นไว้ให้ */ initVehicle?: string } = {}) {
-  const tl = useTripLogs('')
-  const acts = useLiveActs('')
-  const visits = useVisits(true, '')
+export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /** เปิดจากหน้าอื่น: เลือกรถของรอบนั้นไว้ให้ */ initVehicle?: string; /** ชุดข้อมูล (ตารางงาน/การเยี่ยมใหม่ใช้ -lab) */ ns?: string; /** ฝังในหน้าต่างอื่น: ไม่แสดงข้อความหัว ชื่อผู้บันทึก และไอคอนประเภทด้านบน */ embedded?: boolean } = {}) {
+  const tl = useTripLogs(ns)
+  const acts = useLiveActs(ns)
+  const visits = useVisits(true, ns)
   const admin = useRole() === 'admin' && !isWorkStaffOnly()
   const [pe, setPe] = useState<{ edit: PtRef } | null>(null)
   const st = useSettings()
@@ -45,7 +45,7 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
   const mine = tl.list.filter((x) => x.qp && x.date === today && x.vehicle === vehicle)
     const stale = (t: TripLog) => Date.now() - lastAtOf(t) > GAP_MS // ไม่ปักเพิ่มเกิน 3 ชม. = จบรอบเอง
   const open = [...mine].reverse().find((x) => !x.closed && !stale(x))
-  const plans = useVisitPlans('')
+  const plans = useVisitPlans(ns)
   const plan = plans.of(today)
   const slotRank = (x: { slot?: string }) => SLOTS.findIndex((q) => q.k === x.slot)
   const planNames = [...plan.items].sort((a, b) => a.g - b.g || slotRank(a) - slotRank(b)).map((x) => x.name).filter(Boolean)
@@ -116,21 +116,21 @@ export default function QuickPin({ initVehicle }: { /** เปิดจากห
   const dayLabel = day === today ? 'วันนี้' : fmtDate(day)
   return (
     <section aria-label="ปักหมุดด่วน">
-      <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
+      {!embedded && <div role="note" style={{ ...LIGHT, background: '#fff3cd', border: '1.5px dashed #e0b100', borderRadius: 12, padding: '6px 10px', marginBottom: 8, fontSize: '0.9rem' }}>
         📌 ถึงจุดไหนก็เลือกรถแล้วกดปักหมุดได้ทันที · เห็นตามสิทธิ์ของแต่ละคน (ปักหมุดได้เฉพาะผู้มีสิทธิ์บันทึกงานอภิบาล)
-      </div>
+      </div>}
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>
         <VehicleCards value={vehicle} onChange={(id) => (fresh ? setVehicleS(id) : setVehicle(id))} />
         {fresh && <NoCarToggle value={vehicle} onChange={setVehicleS} />}</div>
-      {me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
-      <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
+      {!embedded && me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
+      {!embedded && <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
           <button key={label} type="button" className="btn" title={label} aria-label={fresh ? `เลือกประเภท: ${label}` : `ปักหมุด: ${label}`} disabled={busy || !vehicle} onClick={() => (fresh ? setKindSel(kindSel === label ? null : label) : pin(undefined, name.trim() ? `${label} · ${name.trim()}` : label))} aria-pressed={fresh ? kindSel === label : undefined} style={{ flex: 1, minWidth: 0, padding: '3px 0 2px', borderRadius: 10, ...(fresh && kindSel === label ? { outline: '3px solid #d4af37', outlineOffset: 1 } : {}), display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
             <span aria-hidden="true" style={{ fontSize: 20 }}>{ico}</span>
             <span style={{ fontSize: 10.5, fontWeight: 700, whiteSpace: 'nowrap' }}>{short}</span>
           </button>))}
-      </div>
+      </div>}
       {!fresh && (planNames.length > 0 || planPlaces.length > 0) && (
         <div className="field"><label>📅 นัดของวันนี้ — แตะชื่อเพื่อปักหมุดทันที</label>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
