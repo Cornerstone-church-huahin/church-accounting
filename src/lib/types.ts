@@ -624,7 +624,9 @@ export type YouthSlot = 'เช้า' | 'บ่าย' | 'ค่ำ'
 export interface YouthItem { id: string; slot: YouthSlot; kind: YouthKind; /** ชื่อกิจกรรม */ title: string; /** เวลา (ไม่บังคับ) เช่น 18.30 */ time?: string; place?: string; /** ผู้รับผิดชอบ/พี่เลี้ยง (หลายคนได้) */ leaders: string[]; note?: string; done?: { at: number; by: string }; /** จำนวนเยาวชนที่มา */ attend?: number }
 export interface YouthDay extends SharedItem { date: string; items: YouthItem[] }
 
+/** ไฟล์แนบหลักฐานของบัญชีค่าสุสาน (สัญญาผ่อน สัญญาโอน ใบเสร็จ) — เก็บในที่เก็บข้อมูล */
+export interface GraveFile { path: string; name: string; type: string; size: number }
 /** บัญชีค่าสุสาน (งานสุสาน): ผู้ซื้อ/ผู้จองที่ผ่อนชำระ · ราคาเป็นสตางค์ (ไม่กำหนด = ไม่คิดยอดค้าง) */
-export interface GravePerson extends SharedItem { no?: number; name: string; /** ยอดที่ตกลงไว้ (สตางค์) */ price?: number; note?: string; tel?: string; /** จำนวนงวดที่ตกลง */ terms?: number; /** งวดละ (สตางค์) */ each?: number; /** เดือนเริ่ม/สิ้นสุดที่ตกลง YYYY-MM (ค.ศ.) */ start?: string; end?: string }
+export interface GravePerson extends SharedItem { no?: number; name: string; /** ยอดที่ตกลงไว้ (สตางค์) */ price?: number; note?: string; tel?: string; /** จำนวนงวดที่ตกลง */ terms?: number; /** งวดละ (สตางค์) */ each?: number; /** เดือนเริ่ม/สิ้นสุดที่ตกลง YYYY-MM (ค.ศ.) */ start?: string; end?: string; /** ไฟล์แนบ (สัญญาผ่อน/สัญญาโอน ฯลฯ ไม่จำกัดจำนวน) */ files?: GraveFile[] }
 /** การชำระ 1 ครั้ง: เดือนที่ชำระ ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
-export interface GravePay extends SharedItem { personId: string; ym: string; /** วันที่ในเดือน (ไม่บังคับ) */ day?: number; amount: number; note?: string; /** event = บันทึกเหตุการณ์ (เช่น เปลี่ยนสิทธิ์) ไม่มีจำนวนเงิน ไม่นับเป็นการชำระ */ kind?: 'event'; /** รูปใบเสร็จ (พาธในที่เก็บข้อมูล) */ receipt?: string }
+export interface GravePay extends SharedItem { personId: string; ym: string; /** วันที่ในเดือน (ไม่บังคับ) */ day?: number; amount: number; note?: string; /** event = บันทึกเหตุการณ์ (เช่น เปลี่ยนสิทธิ์) ไม่มีจำนวนเงิน ไม่นับเป็นการชำระ */ kind?: 'event'; /** รูปใบเสร็จ (รุ่นเก่า 1 ไฟล์ — ใช้ files แทน) */ receipt?: string; /** ไฟล์แนบของการชำระครั้งนี้ (ใบเสร็จ สลิป ฯลฯ ไม่จำกัดจำนวน) */ files?: GraveFile[] }
