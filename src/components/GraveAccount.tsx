@@ -80,7 +80,7 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
           <button key={p.id} type="button" className="card" style={{ display: 'block', width: '100%', textAlign: 'left', margin: '0 0 6px' }} onClick={() => setOpen(p.id)}>
             <div className="row row--between"><b>{p.no ? `${p.no}. ` : ''}{p.name}</b>
               {p.price ? (s.done ? <b style={{ color: '#0b6b2e' }}>✓ ครบแล้ว</b> : <b style={{ color: '#a4262c' }}>ขาด {b(s.left)}</b>) : <small className="muted">ไม่ได้กำหนดราคา</small>}</div>
-            <small className="muted">ชำระแล้ว <b style={{ color: '#0b6b2e' }}>{b(s.paid)}</b>{p.price ? ` / ${b(p.price)}` : ''} บาท · {s.count} ครั้ง{s.last ? ` · ล่าสุด ${ymLabel(s.last)}` : ''}</small>
+            <small className="muted">{p.price ? <>ตกลง <b>{b(p.price)}</b> · </> : null}ชำระแล้ว <b style={{ color: '#0b6b2e' }}>{b(s.paid)}</b> บาท · {s.count} ครั้ง{s.last ? ` · ล่าสุด ${ymLabel(s.last)}` : ''}</small>
             {p.price ? <div aria-hidden="true" style={{ height: 6, borderRadius: 3, background: '#e5e8ef', marginTop: 4 }}><div style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.round((s.paid / p.price) * 100))}%`, background: s.done ? '#1e8e3e' : '#d4a017' }} /></div> : null}
           </button>)
       })}
@@ -98,6 +98,11 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
         const behind = sel.each && s.left ? Math.ceil(s.left / sel.each) : 0
         return (
           <Sheet title={`${sel.no ? `${sel.no}. ` : ''}${sel.name}`} onClose={() => setOpen(null)}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+              <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">ยอดที่ตกลง</small><br /><b style={{ fontSize: 19 }}>{sel.price ? b(sel.price) : '—'}</b></div>
+              <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">ชำระแล้ว</small><br /><b style={{ fontSize: 19, color: '#0b6b2e' }}>{b(s.paid)}</b></div>
+              <div className="card" style={{ margin: 0, textAlign: 'center' }}><small className="muted">ยังขาด</small><br /><b style={{ fontSize: 19, color: s.done ? '#0b6b2e' : '#a4262c' }}>{sel.price ? (s.done ? '✓ ครบ' : b(s.left)) : '—'}</b></div>
+            </div>
             <div className="card" style={{ margin: 0 }}>
               <b className="small">📋 ข้อตกลงการชำระ</b>
               <Row k="ยอดที่ตกลง" v={sel.price ? `${b(sel.price)} บาท` : 'ยังไม่กำหนด'} />
@@ -116,9 +121,9 @@ export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
               <Row k="รวมชำระแล้ว" v={`${b(s.paid)} บาท`} color="#0b6b2e" />
               {sel.price ? <Row k={s.done ? 'สถานะ' : 'ยังขาด'} v={s.done ? `✓ ครบแล้ว${s.over ? ` (เกิน ${b(s.over)})` : ''}` : `${b(s.left)} บาท${behind ? ` (≈ ${behind} งวด)` : ''}`} color={s.done ? '#0b6b2e' : '#a4262c'} /> : null}
             </div>
-            <b className="small">ประวัติการชำระ — ครั้งที่ 1 ถึงล่าสุด</b>
+            <b className="small">ประวัติการชำระ — ใหม่สุดอยู่บน เก่าสุดอยู่ล่าง</b>
             {mine.length === 0 && <p className="muted small" style={{ margin: 0 }}>ยังไม่มีการชำระ</p>}
-            {mine.map(({ n, pay, cum, left }) => (
+            {[...mine].reverse().map(({ n, pay, cum, left }) => (
               <div key={pay.id} style={{ border: '1.5px solid #d6dbe8', borderRadius: 10, padding: '6px 8px', background: '#fff' }}>
                 <div className="row" style={{ gap: 8, alignItems: 'center' }}>
                   <span style={{ background: NAVY_, color: '#fff', borderRadius: 999, padding: '1px 9px', fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap' }}>ครั้งที่ {n}</span>
