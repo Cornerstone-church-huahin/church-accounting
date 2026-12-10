@@ -32,6 +32,7 @@ import AnnounceAdmin from '../components/AnnounceAdmin'
 import BalanceStrip from '../components/BalanceStrip'
 import Receive from './Receive'
 import Pay from './Pay'
+import UsageReport from '../components/UsageReport'
 import OverviewView from '../components/OverviewView'
 import { MEETING_TABS, visibleWorks, workHomePath } from '../lib/workTabs'
 
@@ -247,6 +248,7 @@ function MeetingRoom() {
   if (n && !tab) return <><div className="page-head"><h1>โหมดประชุม</h1><Link to="/meeting" className="mini">‹ โหมดประชุม</Link></div><p className="empty">ไม่พบแท็บนี้</p></>
   // งานเหรัญญิก = หน้าแรกบัญชีทั้งหมด (เงินคริสตจักร + ขั้นตอน รับ/จ่าย/ปรับ/สรุป) · งานทะเบียน = หน้าสมาชิกทั้งหมด (เปิดที่แท็บ ลงชื่อ)
   // งานเหรัญญิก = หน้าแรกบัญชีทั้งหมด (เหมือนเดิมทุกอย่าง) · งานทะเบียน = หน้าสมาชิกทั้งหมด (เปิดที่แท็บ ลงชื่อ) — ทุกหน้ามีปุ่ม 📅 ตารางงานไว้บนสุด
+  if (tab?.n === 16) return <UsageReport />
   if (tab && k === 'admin') return <AdminNotes n={tab.n} name={tab.name} />
   if (tab && k === 'health') return <ChurchHealth n={tab.n} name={tab.name} />
   if (tab && (k === 'in' || k === 'out' || k === 'all')) return <AccountView n={tab.n} name={tab.name} kind={k} />
