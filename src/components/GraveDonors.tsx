@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import GraveFiles from './GraveFiles'
 import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
-import { useGraveDonors, useGraveGifts } from '../lib/data'
+import { useGraveDonors, useGraveGifts, useGravePays, useGravePeople } from '../lib/data'
 import { makeYm, payDate, TH_MONTHS, ymLabel } from '../lib/grave'
 import { fmtBaht, newId, todayISO } from '../lib/money'
 import type { GraveDonor, GraveFile, GraveGift } from '../lib/types'
@@ -21,6 +21,8 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
   const gifts = useMemo(() => gStore.items.filter((x) => !x.deleted), [gStore.items])
   const by = useMemo(() => { const m = new Map<string, GraveGift[]>(); for (const g of gifts) m.set(g.donorId, [...(m.get(g.donorId) ?? []), g]); for (const l of m.values()) l.sort((a, c) => payDate(c).localeCompare(payDate(a))); return m }, [gifts])
   const total = (id: string) => (by.get(id) ?? []).reduce((n, g) => n + g.amount, 0)
+  const people = useGravePeople(), paysStore = useGravePays()
+  const [mig, setMig] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   const [dform, setDform] = useState<GraveDonor | 'new' | null>(null)
   const [gform, setGform] = useState<{ donor: string; gift: GraveGift | null } | null>(null)
@@ -33,6 +35,7 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
       <div className="row" style={{ gap: 6, alignItems: 'center', margin: '0.25rem 0' }}>
         <span style={{ border: '1.5px solid #1e8e3e', borderRadius: 999, padding: '3px 10px', background: '#f1faf4', color: '#0b6b2e', fontSize: 13 }}>🙏 <b>{donors.length}</b> ท่าน · ถวายรวม <b>{b(all)}</b></span>
         <span className="grow" />
+        {canEdit && <button type="button" className="mini" style={{ fontSize: 16 }} aria-label="ย้ายจากรายชื่อผู้ซื้อ" title="ย้ายจากรายชื่อผู้ซื้อ" onClick={() => setMig(true)}>⇄</button>}
         {canEdit && <button type="button" className="mini" style={{ fontSize: 18 }} aria-label="เพิ่มผู้ถวาย" title="เพิ่มผู้ถวาย" onClick={() => setDform('new')}>＋</button>}
       </div>
       <p className="muted small" style={{ margin: '0 0 0.3rem' }}>เงินถวายแยกจากค่าสุสาน (รายงานเท่านั้น ไม่รวมในยอดผู้ซื้อ)</p>
@@ -41,7 +44,7 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
         {sorted.map((d) => (
           <button key={d.id} type="button" style={card} onClick={() => setOpen(d.id)}>
             <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}><b>{d.name}</b><b style={{ color: '#0b6b2e' }}>{b(total(d.id))}</b></div>
-            <div className="muted small">{(by.get(d.id) ?? []).length} ครั้ง{d.conditions ? ' · มีเงื่อนไข' : ''}{(d.files?.length ?? 0) ? ` · 📎${d.files!.length}` : ''}</div>
+            <div className="muted small">{(by.get(d.id) ?? []).length} ครั้ง · {d.conditions ? d.conditions.split('\n')[0].slice(0, 40) : 'ไม่ระบุเงื่อนไข'}{(d.files?.length ?? 0) ? ` · 📎${d.files!.length}` : ''}</div>
           </button>))}
       </div>
 
@@ -65,6 +68,36 @@ export default function GraveDonors({ canEdit }: { canEdit: boolean }) {
             <button type="button" className="btn btn--block" onClick={() => delDonor(sel)}>🗑 ลบผู้ถวาย</button></>}
         </Sheet>)}
 
+      {mig && <Sheet title="⇄ ย้ายจากรายชื่อผู้ซื้อ" onClose={() => setMig(false)}>
+        <p className="muted small" style={{ margin: 0 }}>เลือกรายการในรายชื่อผู้ซื้อที่จริง ๆ เป็นเงินถวาย ระบบจะย้ายการชำระทั้งหมด (พร้อมหมายเหตุและไฟล์แนบ) มาเป็นผู้ถวาย แล้วลบออกจากรายชื่อผู้ซื้อ</p>
+        {people.items.filter((x) => !x.deleted).map((p) => {
+          const mine = paysStore.items.filter((y) => !y.deleted && y.personId === p.id && y.kind !== 'event')
+          const sum = mine.reduce((n, y) => n + y.amount, 0)
+          const move = (split: boolean) => {
+            const ev = paysStore.items.filter((y) => !y.deleted && y.personId === p.id)
+            const donorsNew: GraveDonor[] = [], giftsNew: GraveGift[] = []
+            const mk = (name: string) => { const d = { id: newId('gd'), name, tel: p.tel, note: p.note, files: p.files, updated: 0 } as GraveDonor; donorsNew.push(d); return d }
+            let one: GraveDonor | null = null
+            for (const y of mine) {
+              const d = split ? mk(`${p.name} ${ymLabel(y.ym)}`) : (one ??= mk(p.name))
+              giftsNew.push({ id: newId('gg'), donorId: d.id, ym: y.ym, day: y.day, amount: y.amount, note: y.note, files: y.files ?? (y.receipt ? [{ path: y.receipt, name: 'ใบเสร็จ', type: 'image/jpeg', size: 0 }] : undefined), updated: 0 } as GraveGift)
+            }
+            if (!donorsNew.length) mk(p.name)
+            if (!confirm(`ย้าย “${p.name}” (${mine.length} ครั้ง รวม ${b(sum)} บาท) ไปเป็นผู้ถวาย${split ? ' แยกคนละท่านต่อครั้ง' : ''}?`)) return
+            dStore.put(donorsNew); gStore.put(giftsNew)
+            for (const y of ev) paysStore.remove(y.id)
+            people.remove(p.id)
+          }
+          return (
+            <div key={p.id} style={{ border: '1.5px solid #c3cbdb', borderRadius: 10, padding: '6px 10px' }}>
+              <div className="row" style={{ justifyContent: 'space-between' }}><b>{p.no ? `${p.no}. ` : ''}{p.name}</b><span>{b(sum)}</span></div>
+              <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                <button type="button" className="mini" onClick={() => move(false)}>ย้ายเป็น 1 ท่าน</button>
+                {mine.length > 1 && <button type="button" className="mini" onClick={() => move(true)}>แยกแต่ละครั้งเป็นคนละท่าน</button>}
+              </div>
+            </div>)
+        })}
+      </Sheet>}
       {dform && <DonorForm donor={dform === 'new' ? null : dform} onClose={() => setDform(null)} onSave={(v) => { const id = dform === 'new' ? newId('gd') : dform.id; dStore.put([{ ...(dform === 'new' ? {} : dform), ...v, id, updated: 0 } as GraveDonor]); setDform(null); setOpen(id) }} />}
       {gform && <GiftForm gift={gform.gift} onClose={() => setGform(null)}
         onSave={(v) => { gStore.put([{ ...(gform.gift ?? {}), ...v, id: gform.gift?.id ?? newId('gg'), donorId: gform.donor, updated: 0 } as GraveGift]); setGform(null) }}
@@ -84,7 +117,7 @@ function DonorForm({ donor, onClose, onSave }: { donor: GraveDonor | null; onClo
     <Sheet title={donor ? '✎ แก้ข้อมูลผู้ถวาย' : '＋ เพิ่มผู้ถวาย'} onClose={onClose}>
       <div className="field"><label htmlFor="gd-n">ชื่อผู้ถวาย</label><input id="gd-n" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus /></div>
       <div className="field"><label htmlFor="gd-t">เบอร์โทร (ไม่บังคับ)</label><input id="gd-t" className="input" inputMode="tel" value={tel} onChange={(e) => setTel(e.target.value)} /></div>
-      <div className="field"><label htmlFor="gd-c">เงื่อนไขการถวาย (ถ้ามี)</label><textarea id="gd-c" className="input" rows={4} value={cond} onChange={(e) => setCond(e.target.value)} placeholder="เช่น คริสตจักรยกมอบพื้นที่ให้ · สร้างสุสานพิเศษให้" /></div>
+      <div className="field"><label htmlFor="gd-c">เงื่อนไขการถวาย (ถ้ามี)</label><textarea id="gd-c" className="input" rows={4} value={cond} onChange={(e) => setCond(e.target.value)} placeholder="เช่น คริสตจักรให้สิทธิ์ใช้พื้นที่ … · สร้างสุสานพิเศษให้" /><button type="button" className="mini" style={{ marginTop: 4 }} onClick={() => setCond('ถวายให้เปล่า (ไม่มีเงื่อนไข)')}>ถวายให้เปล่า</button></div>
       <div className="field"><label htmlFor="gd-o">หมายเหตุ (ไม่บังคับ)</label><textarea id="gd-o" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       <GraveFiles files={files} onChange={setFiles} canEdit label="ไฟล์แนบ (ไม่จำกัดจำนวน)" />
       {err && <p className="error small" role="alert" style={{ margin: 0 }}>{err}</p>}
