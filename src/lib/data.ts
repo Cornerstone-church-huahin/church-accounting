@@ -20,7 +20,7 @@ import { normCfg } from './schoolTimetable'
 import { planDoc, type PlanDoc } from './visitPlan'
 import { LETTER_KINDS, type LetterKindId } from './letterKinds'
 import { DEFAULT_EXPENSE_CATS, isLegacyCatId } from './expenseCats'
-import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
+import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
 
 const k = (n: string) => `acct.${n}.v1`
 
@@ -303,3 +303,11 @@ export function useAdminNotes() {
 /** ประวัติการโอนถวายรายบุคคล: เห็น/แก้ได้เฉพาะแอดมิน (สิทธิ์ settings) */
 export const useDonorGifts = () => useSharedStore<DonorGift>({ localKey: k('donor-gifts'), file: 'donor-gifts.json', label: 'ประวัติการโอนถวายรายบุคคล', write: 'settings' })
 export const useDonorExts = () => useSharedStore<DonorExt>({ localKey: k('donor-exts'), file: 'donor-exts.json', label: 'ผู้ถวายภายนอก', write: 'settings' })
+
+// งานอนุชน (งานที่ 9): ผู้ดูแล/ผู้ช่วยของงานนี้ + แอดมินบันทึกได้
+const writeWork9 = () => canWork(9, 'calendar') || !blockedEdit('detail')
+/** ตารางงานอนุชนรายวัน (วันละ 1 รายการ id = yth-วันที่) */
+export function useYouthDays() {
+  const s = useSharedStore<YouthDay>({ localKey: k('youth-days'), file: 'youth-days.json', label: 'ตารางงานอนุชน', writeCheck: writeWork9, pollMs: 15_000 })
+  return { ...s, of: (date: string): YouthDay => s.items.find((x) => x.id === `yth-${date}` && !x.deleted) ?? { id: `yth-${date}`, date, items: [], updated: 0 } }
+}
