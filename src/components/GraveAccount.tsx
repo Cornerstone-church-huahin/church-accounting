@@ -6,7 +6,6 @@ import { fmtBaht, newId, todayISO } from '../lib/money'
 import { installments, ledger, makeYm, monthTotals, parseGraveSheets, payDate, summarize, TH_MONTHS, ymLabel } from '../lib/grave'
 import type { GravePay, GravePerson } from '../lib/types'
 
-const NAVY_ = '#14264a'
 const b = (satang: number) => fmtBaht(satang, { dec: satang % 100 !== 0 })
 const curBe = () => Number(todayISO().slice(0, 4)) + 543
 type Sort = 'no' | 'left' | 'name'
