@@ -23,3 +23,8 @@ export function monthPages(start: YM, count: number, per = MONTHS_PER_SHEET): YM
 }
 /** "4/10/69" — วัน/เดือน/ปี พ.ศ. 2 หลัก ตามที่เขียนในใบประกาศกระดาษ */
 export const shortThaiDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d}/${m}/${(y + 543) % 100}` }
+
+/** สลิปทั้งหมดของช่อง (รุ่นเก่ามีรูปเดียวใน slip) */
+export const slipList = (s?: { slip?: string; slips?: string[] } | null): string[] => (s?.slips?.length ? s.slips : s?.slip ? [s.slip] : [])
+/** วันอาทิตย์หรือไม่ (ตารางนี้มีเฉพาะวันอาทิตย์) */
+export const isSunday = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && new Date(`${iso}T00:00:00Z`).getUTCDay() === 0

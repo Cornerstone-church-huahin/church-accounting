@@ -17,3 +17,11 @@ describe('ตารางถวายอาหาร: วันอาทิต�
   })
   it('รูปแบบวันที่แบบเขียนมือ 4/10/69', () => { expect(shortThaiDate('2026-10-04')).toBe('4/10/69') })
 })
+
+import { slipList, isSunday } from './foodRoster'
+describe('slipList / isSunday', () => {
+  it('รุ่นเก่า 1 รูป', () => expect(slipList({ slip: 'a' })).toEqual(['a']))
+  it('รุ่นใหม่หลายรูป', () => expect(slipList({ slip: 'a', slips: ['a', 'b'] })).toEqual(['a', 'b']))
+  it('ไม่มี', () => expect(slipList(undefined)).toEqual([]))
+  it('วันอาทิตย์', () => { expect(isSunday('2027-01-03')).toBe(true); expect(isSunday('2027-01-04')).toBe(false); expect(isSunday('')).toBe(false) })
+})

@@ -3,7 +3,7 @@ import FoodIcon, { type FoodKind } from './FoodIcons'
 import { PaperHead } from './PaperSheets'
 import ScaledPage from './ScaledPage'
 import { be, fmtBaht, monthName } from '../lib/money'
-import { sundaysOfMonth, shortThaiDate, type YM } from '../lib/foodRoster'
+import { sundaysOfMonth, shortThaiDate, slipList, type YM } from '../lib/foodRoster'
 import type { FoodPay, FoodSlot } from '../lib/types'
 
 const ICONS: [FoodKind, FoodKind][] = [['burger', 'taco'], ['donut', 'sandwich'], ['taco', 'donut']] // เดือนที่ 1 / 2 / 3 ของแผ่น
@@ -41,7 +41,7 @@ const FoodRosterPaper = forwardRef<HTMLDivElement, { church: string; months: YM[
                       return (
                         <tr key={i} style={s?.donor ? { background: '#fff3c4' } : undefined} className={onRowClick && d ? 'sheetrow' : undefined} onClick={onRowClick && d ? (e) => { e.stopPropagation(); onRowClick(d) } : undefined}>
                           <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 17, ...(s?.donor ? { borderLeft: '6px solid #c4332a', color: '#c4332a', background: '#fff3c4' } : {}) }}>{d ? shortThaiDate(d) : ''}</td>
-                          <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}{onInfo && d && (s?.note || s?.slip) && <span className="no-print" style={{ marginLeft: 4 }}>{s.note && <button type="button" aria-label="ดูหมายเหตุ" title="ดูหมายเหตุ" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>📝</button>}{s.slip && <button type="button" aria-label="ดูสลิป" title="ดูสลิป" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>🧾</button>}</span>}</td>
+                          <td style={s?.donor ? { background: '#fff3c4', color: '#0b4a8f', fontWeight: 800 } : undefined}>{s?.donor ? s.donor : ''}{onInfo && d && (s?.note || slipList(s).length > 0) && <span className="no-print" style={{ marginLeft: 4 }}>{s?.note && <button type="button" aria-label="ดูหมายเหตุ" title="ดูหมายเหตุ" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>📝</button>}{slipList(s).length > 0 && <button type="button" aria-label="ดูสลิป" title="ดูสลิป" onClick={(e) => { e.stopPropagation(); onInfo(d) }} style={{ border: 0, background: 'none', fontSize: 16, padding: 2 }}>🧾</button>}</span>}</td>
                           <td style={s?.donor ? { background: '#fff3c4', color: '#8a3b00', fontWeight: 800 } : undefined}>{s?.occasion ?? ''}</td>
                           <td style={{ textAlign: 'center', fontWeight: 800, fontSize: 12, whiteSpace: 'nowrap', padding: '0 2px', ...(s?.donor ? { background: '#fff3c4', color: s.status === 'paid' ? '#0b6b2e' : '#b45309' } : {}) }}>{s?.donor ? (s.status === 'paid' ? '✓ จ่ายแล้ว' : 'จอง') : ''}</td>
                           <td style={{ textAlign: 'right', ...(s?.donor ? { background: '#fff3c4', color: '#0b6b2e', fontWeight: 800 } : {}) }}>{s?.amount ? fmtBaht(s.amount, { dec: s.amount % 100 !== 0 }) : ''}</td>
