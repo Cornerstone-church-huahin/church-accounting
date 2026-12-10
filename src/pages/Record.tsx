@@ -76,7 +76,7 @@ function BoardNotice({ year, sunday, byCategory, noTools }: { /** ดูอย�
  * บันทึก — รับและจ่ายในหน้าเดียว: เลือกสัปดาห์ครั้งเดียว แล้วบันทึกใบรายรับ (ใบบันทึกการถวาย) และใบรายจ่าย (ใบเบิก-จ่ายเงินสด) ต่อกันในหน้านี้
  * แสดงเฉพาะแผ่นบันทึกรับ/จ่าย (แตะแถวในใบเพื่อเพิ่ม/แก้) + ปุ่มดาวน์โหลด/แชร์/พิมพ์ของแต่ละใบ — ตัดส่วนอื่นออกเพื่อให้หน้าสั้น
  */
-export default function Record({ year, onBack, readOnly, boardOnly }: { year: number; onBack?: () => void; /** ผู้ดูอย่างเดียวที่เห็นเฉพาะใบสำหรับติดบอร์ด (ทุกห้องงานยกเว้นห้องเหรัญญิก) */ boardOnly?: boolean; /** ผู้ดูอย่างเดียว (หน้าสถานะการเงิน): ใบรับ/ใบจ่ายแบบปกปิดตามสิทธิ์ ไม่แก้ไข · ไม่มีใบ “ข้อมูลก่อนติดบอร์ด” ถ้าไม่มีสิทธิ์ดูรายละเอียด */ readOnly?: boolean }) {
+export default function Record({ year, onBack, readOnly, boardOnly, sheetsOnly }: { /** ผู้ดูอย่างเดียวของห้องงานอื่น: เห็นใบรับ/ใบจ่ายรายสัปดาห์ครบ เลื่อนดูทีละสัปดาห์ได้ (ไม่แสดงใบติดบอร์ด) */ sheetsOnly?: boolean; year: number; onBack?: () => void; /** ผู้ดูอย่างเดียวที่เห็นเฉพาะใบสำหรับติดบอร์ด (ทุกห้องงานยกเว้นห้องเหรัญญิก) */ boardOnly?: boolean; /** ผู้ดูอย่างเดียว (หน้าสถานะการเงิน): ใบรับ/ใบจ่ายแบบปกปิดตามสิทธิ์ ไม่แก้ไข · ไม่มีใบ “ข้อมูลก่อนติดบอร์ด” ถ้าไม่มีสิทธิ์ดูรายละเอียด */ readOnly?: boolean }) {
   const role = useRole()
   const sundays = useMemo(() => sundaysOf(year), [year])
   const [sunday, setSunday] = useState(() => {
@@ -101,14 +101,14 @@ export default function Record({ year, onBack, readOnly, boardOnly }: { year: nu
         <h2 className="record__h record__h--out">รายจ่าย <small>ใบเบิก-จ่ายเงินสด</small>{!readOnly && <SheetTick on={on('out')} onChange={(v) => tick('out', v)} label="รายจ่าย" />}</h2>
         <Pay key={`out-${year}`} year={year} weekCtl={week} hideWeekBar compact fourTools={!readOnly} view={readOnly} />
       </section>}
-      {(!readOnly || (!boardOnly && can(role, 'detail'))) && <section className="record__sec record__sec--board" aria-label="ข้อมูลก่อนติดบอร์ด" data-sheet="chk" data-sel={sel('chk')}>
+      {!sheetsOnly && (!readOnly || (!boardOnly && can(role, 'detail'))) && <section className="record__sec record__sec--board" aria-label="ข้อมูลก่อนติดบอร์ด" data-sheet="chk" data-sel={sel('chk')}>
         <h2 className="record__h record__h--check">📋 ข้อมูลก่อนติดบอร์ด <small>รายละเอียดค่าใช้จ่าย ไว้ตรวจก่อนนำไปติดบอร์ด (ยังไม่ติดบอร์ดใบนี้)</small>{!readOnly && <SheetTick on={on('chk')} onChange={(v) => tick('chk', v)} label="ข้อมูลก่อนติดบอร์ด" />}</h2>
         <BoardNotice year={year} sunday={sunday} noTools={readOnly} />
       </section>}
-      <section className="record__sec record__sec--board" aria-label="สำหรับติดบอร์ดประกาศ" data-sheet="brd" data-sel={sel('brd')}>
+      {!sheetsOnly && <section className="record__sec record__sec--board" aria-label="สำหรับติดบอร์ดประกาศ" data-sheet="brd" data-sel={sel('brd')}>
         <h2 className="record__h record__h--board">📌 สำหรับติดบอร์ดประกาศ <small>รายจ่ายแสดงเป็นหมวด — พิมพ์ติดบอร์ดได้เลย</small>{!readOnly && <SheetTick on={on('brd')} onChange={(v) => tick('brd', v)} label="สำหรับติดบอร์ดประกาศ" />}</h2>
         <BoardNotice year={year} sunday={sunday} byCategory noTools={readOnly} />
-      </section>
+      </section>}
       {!readOnly && <PickDock keys={picked} file={`บันทึก-${sunday}-แผ่นงานที่เลือก.pdf`} title="บันทึกประจำสัปดาห์ แผ่นงานที่เลือก" onClear={() => setPicked([])} getEls={() => Array.from(box.current?.querySelectorAll<HTMLDivElement>('[data-sheet][data-sel="1"] .a4page') ?? [])} />}
     </div>
   )
