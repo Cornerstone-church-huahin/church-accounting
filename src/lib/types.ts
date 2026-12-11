@@ -635,6 +635,8 @@ export interface GravePay extends SharedItem { personId: string; ym: string; /**
 
 /** ผู้ถวาย (งานสุสาน): ถวายให้คริสตจักร ไม่ใช่ค่าซื้อสุสาน — ใช้รายงานเท่านั้น ไม่กระทบยอดผู้ซื้อ/เงินคงเหลือ */
 /** ผู้สำรองจ่ายแทนงานสุสาน: บุคคลที่ออกเงินสำรองค่าใช้จ่ายสุสานไปก่อน + การคืนเงินแต่ละครั้ง (รายงานเท่านั้น ไม่เกี่ยวกับยอดบัญชีการเงิน) */
+/** งานมีเดีย: 1 รายการในตารางสัปดาห์ (ตารางงานมีเดีย) */
+export interface MediaTask extends SharedItem { /** วันอาทิตย์ของสัปดาห์ YYYY-MM-DD */ week: string; table: 'prep' | 'live' | 'post'; title: string; who?: string; /** กำหนดเสร็จ */ due?: string; status: 'todo' | 'doing' | 'done'; note?: string }
 export interface GraveAdvance extends SharedItem { who: string; /** วันที่สำรองจ่าย YYYY-MM-DD */ date: string; /** จำนวนที่สำรอง (สตางค์) */ amount: number; desc?: string; note?: string; /** การคืนเงิน (แก้ไขภายหลังได้) */ repays?: { id: string; date: string; amount: number; note?: string }[]; files?: GraveFile[] }
 export interface GraveDonor extends SharedItem { name: string; tel?: string; /** เงื่อนไข/ข้อตกลงของการถวาย (เช่น การยกมอบที่ดิน สุสานพิเศษ) */ conditions?: string; note?: string; files?: GraveFile[] }
 /** การถวาย 1 ครั้ง: เดือนที่ถวาย ym = YYYY-MM (ค.ศ.) · จำนวนเป็นสตางค์ */
