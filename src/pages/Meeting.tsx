@@ -24,7 +24,7 @@ import { FlowPage, WorkflowMenu } from '../components/WorkFlow'
 import DocLibrary from '../components/DocLibrary'
 import FoodRoster from '../components/FoodRoster'
 import WorkCalendar from '../components/WorkCalendar'
-import MediaSchedule from '../components/MediaSchedule'
+import MediaPlan from '../components/MediaPlan'
 import { can, isRegistryHelper, myWorks } from '../lib/access'
 import { useRole } from '../lib/members'
 import { canRole, canWork, myRole } from '../lib/access'
@@ -46,9 +46,7 @@ function CalToggle({ n, defaultOpen = false }: { n: number; defaultOpen?: boolea
   return (
     <div className="caltoggle no-print">
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>📅 ตารางงาน {open ? '▴' : '▾'}</button>
-      {open && (n === 13
-        ? <><MediaSchedule canEdit={canWork(13, 'edit') || canRole(myRole(), 'detail')} /><details style={{ marginTop: 10 }}><summary><b>📅 ปฏิทินรวม (เดือน)</b></summary><WorkCalendar tab={n} /></details></>
-        : <WorkCalendar tab={n} />)}
+      {open && <WorkCalendar tab={n} />}
     </div>
   )
 }
@@ -96,7 +94,7 @@ const isPlaceholderTab = (l: string) => /^แท็บ \d+$/.test(l)
 const DEFAULT_LABELS = ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6']
 const TAB_ICONS = ['📋', '📝', '📂', '🗂️', '📌', '📎']
 /** ไอคอนของแท็บที่ตั้งชื่อแล้ว */
-const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'ตารางงานอนุชน': '🗓️', 'บัญชีค่าสุสาน': '⚰️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
+const NAMED_ICONS: Record<string, string> = { 'งาน/การเยี่ยม (ใหม่)': '🆕', 'ตารางงานรวี': '🗓️', 'แผนงานมีเดีย': '🎬', 'ตารางงานอนุชน': '🗓️', 'บัญชีค่าสุสาน': '⚰️', 'สมาชิก': '👥', 'รวมสมาชิก': '👥', 'งาน/การเยี่ยม': '🗓️', 'บ้านสมาชิก': '🗺️', 'บันทึกเยี่ยม': '📍', 'รายงานเยี่ยม': '📊', 'ถวายมื้อพิเศษ': '🍽️', 'แผนประจำปี': '📅', 'คลังเอกสาร': '🗄️', 'ลำดับงาน': '📋' }
 /** ชื่อแท็บของแต่ละงาน (ที่ยังไม่มีข้อมูล) — งานเลขา: การประชุม · งานอภิบาล: สมาชิก / ตารางเยี่ยม */
 const WORK_LABELS: Record<number, string[]> = {
   1: ['รวมสมาชิก', 'แท็บ 2', 'แท็บ 3', 'สร้างเอกสาร', 'คลังเอกสาร', 'แผนประจำปี'],
@@ -104,6 +102,7 @@ const WORK_LABELS: Record<number, string[]> = {
   8: ['รวมสมาชิก', 'ตารางงานรวี', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   5: ['รวมสมาชิก', 'บัญชีค่าสุสาน', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
   9: ['รวมสมาชิก', 'ตารางงานอนุชน', 'แท็บ 3', 'แท็บ 4', 'แท็บ 5', 'แท็บ 6'],
+  13: ['รวมสมาชิก', 'แผนงานมีเดีย'], // งานมีเดีย: ไม่แสดงแท็บเปล่า
   14: ['รวมสมาชิก', 'ถวายมื้อพิเศษ'], // งานโรงครัว: ไม่แสดงแท็บเปล่า 4–6
 }
 /** ความคืบหน้าการพัฒนา: จำนวนแท็บ (จาก 6) ที่ตั้งชื่อ/มีหน้าใช้งานแล้ว — งานที่มีหน้าพิเศษระบุเองตรงนี้ */
@@ -210,8 +209,8 @@ function WorkPage({ n, name, k, s, raw }: { n: number; name: string; k: number; 
         <Link to={`/meeting/${n}`} className="mini">‹ {name}</Link>
       </div>
       <WorkHighlight n={n} />
-      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 ? null : <TabIcons n={n} active={k} upTo={6} right={n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveTools /> : undefined} />}
-      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 9 && label === 'ตารางงานอนุชน' ? <YouthGate /> : n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveGate /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
+      {n === 4 ? (k === 3 ? <PastoralBar active="plan" /> : null) : n === 14 || n === 13 ? null : <TabIcons n={n} active={k} upTo={6} right={n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveTools /> : undefined} />}
+      {isMembers ? <PastoralMembers work={n} /> : n === 4 && k === 3 ? <TimetableGate /> : n === 4 && k === 2 ? <HomesGate /> : n === 8 && label === 'ตารางงานรวี' ? <SchoolGate /> : n === 9 && label === 'ตารางงานอนุชน' ? <YouthGate /> : n === 5 && label === 'บัญชีค่าสุสาน' ? <GraveGate /> : n === 13 && label === 'แผนงานมีเดีย' ? <MediaPlan canEdit={canWork(13, 'edit') || canRole(myRole(), 'detail')} /> : n === 14 && label === 'ถวายมื้อพิเศษ' ? <FoodRoster /> : n === 1 && label === 'แผนประจำปี' ? <AnnualPlan /> : n === 1 && label === 'คลังเอกสาร' ? <DocLibrary /> : <section className="card" aria-label={`${name} ${label}`}><p className="empty">{label} — ยังว่าง (รอพัฒนา)</p></section>}
     </>
   )
 }
