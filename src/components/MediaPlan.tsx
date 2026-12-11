@@ -1,0 +1,123 @@
+import { useMemo, useRef, useState } from 'react'
+import PdfTools from './PdfTools'
+import Sheet from './Sheet'
+import { useMediaJobs } from '../lib/data'
+import { MEDIA_STEPS, progress, standardJobs, sundaysOf, tapStep } from '../lib/mediaPlan'
+import { be, fmtDate, monthName, newId, todayISO } from '../lib/money'
+import type { MediaJob } from '../lib/types'
+
+const NAVY = '#1a2b4c', GOLD = '#c9a227'
+const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
+const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px', verticalAlign: 'middle' }
+
+/**
+ * แผนงานมีเดีย (กระดาษ 1 แผ่น/เดือน): อาทิตย์ละ ~2 งาน + งานตัดต่อใหญ่ประจำเดือน 1 งาน
+ * ทุกงานมี 4 ขั้นเรียงลำดับ ① ประชุม ② ถ่ายทำ ③ ตัดต่อ ④ โพสต์ — ติ๊กทำแล้วได้ทีละขั้นตามลำดับ
+ */
+export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
+  const store = useMediaJobs()
+  const today = todayISO()
+  const [cur, setCur] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }))
+  const [form, setForm] = useState<MediaJob | null>(null)
+  const [msg, setMsg] = useState('')
+  const ref = useRef<HTMLDivElement>(null)
+  const month = `${cur.y}-${String(cur.m).padStart(2, '0')}`
+  const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
+  const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
+  const weeks = sundaysOf(cur.y, cur.m)
+  const sum = progress(jobs)
+  const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
+  const tap = (j: MediaJob, i: number) => {
+    if (!canEdit) return
+    const n = tapStep(j.steps, i)
+    if (n === null) { setMsg(`ทำตามลำดับ: ต้องติ๊กขั้น ${j.steps + 1} “${MEDIA_STEPS[j.steps]}” ก่อน`); return }
+    setMsg(''); store.put([{ ...j, steps: n, updated: 0 }])
+  }
+  const seed = () => store.put(standardJobs(cur.y, cur.m).map((x) => ({ id: newId('mj'), month, week: x.week, title: x.title, steps: 0, updated: 0 } as MediaJob)))
+  const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
+    <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
+      <colgroup><col style={{ width: 22 }} /><col /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /></colgroup>
+      <thead><tr><th style={th}>#</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ · กำหนด</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={th}>{i + 1}<br />{s}</th>)}</tr></thead>
+      <tbody>
+        {rows.map((j, r) => (
+          <tr key={j.id} style={{ background: j.steps >= 4 ? '#eaf7ee' : undefined }}>
+            <td style={{ ...td, textAlign: 'center', fontWeight: 700 }}>{r + 1}</td>
+            <td style={td}>
+              <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
+                <b>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
+                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
+              </button>
+            </td>
+            {MEDIA_STEPS.map((s, i) => {
+              const done = j.steps > i, next = j.steps === i
+              return (
+                <td key={s} style={{ ...td, padding: 2, textAlign: 'center', background: next ? '#fff6d6' : undefined }}>
+                  <button type="button" role="checkbox" aria-checked={done} aria-label={`${j.title} ขั้น ${i + 1} ${s}`} disabled={!canEdit} onClick={() => tap(j, i + 1)}
+                    style={{ width: 32, height: 32, borderRadius: 8, border: done ? '2px solid #1b7f4b' : next ? `2px solid ${GOLD}` : '2px solid #c3cbdb', background: done ? '#1b7f4b' : '#fff', color: '#fff', fontSize: 18, fontWeight: 800, lineHeight: 1, opacity: !done && !next ? 0.45 : 1 }}>{done ? '✓' : ''}</button>
+                </td>)
+            })}
+          </tr>))}
+        {rows.length === 0 && <tr><td style={td} colSpan={6}><span className="small" style={{ color: '#777' }}>ยังไม่มีงาน</span></td></tr>}
+      </tbody>
+    </table>
+  )
+  const Block = ({ title, week, icon }: { title: string; week: string; icon: string }) => {
+    const rows = jobs.filter((j) => j.week === week), p = progress(rows)
+    return (
+      <div style={{ border: `1.5px solid ${NAVY}`, borderRadius: 10, padding: 6, background: '#fff' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+          <b style={{ color: NAVY }}>{icon} {title}</b>
+          <span className="small" style={{ color: '#555' }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
+          {canEdit && <button type="button" className="mini" aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่มงาน</button>}
+        </div>
+        <Table rows={rows} week={week} />
+      </div>)
+  }
+  return (
+    <section aria-label="แผนงานมีเดีย" style={{ display: 'grid', gap: 10 }}>
+      <div className="row no-print" style={{ gap: 8, alignItems: 'center' }}>
+        <button type="button" className="mini" aria-label="เดือนก่อนหน้า" onClick={() => go(-1)}>‹</button>
+        <b style={{ flex: 1, textAlign: 'center', fontSize: '1.1rem' }}>{monthName(cur.m)} {be(cur.y)}</b>
+        <button type="button" className="mini" aria-label="เดือนถัดไป" onClick={() => go(1)}>›</button>
+        <button type="button" className="mini" onClick={() => setCur({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) })}>เดือนนี้</button>
+      </div>
+      {canEdit && jobs.length === 0 && <button type="button" className="btn btn--gold btn--block no-print" onClick={seed}>＋ ใส่แผนมาตรฐานเดือนนี้ (อาทิตย์ละ 2 งาน + งานตัดต่อใหญ่ 1 งาน)</button>}
+      {msg && <p className="error small no-print" role="alert" style={{ margin: 0 }}>{msg}</p>}
+      <PdfTools compact mode="full" els={() => (ref.current ? [ref.current] : [])} file={`แผนงานมีเดีย-${month}.pdf`} title={`แผนงานมีเดีย ${monthName(cur.m)} ${be(cur.y)}`} label="แผนงานมีเดีย" />
+      <div ref={ref} style={{ background: '#fff', color: '#111', border: '1px solid #c3cbdb', borderRadius: 8, padding: 10, display: 'grid', gap: 10 }}>
+        <div style={{ textAlign: 'center', background: NAVY, color: '#fff', borderRadius: 10, padding: '8px 6px', borderBottom: '5px solid #d4af37' }}>
+          <div style={{ fontSize: 13 }}>คริสตจักรศิลาเอก · ✝ งานมีเดีย</div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>🎬 แผนงานมีเดีย</div>
+          <div style={{ fontSize: 16, fontWeight: 700, color: '#ffd978' }}>{monthName(cur.m)} {be(cur.y)}</div>
+          <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
+        </div>
+        <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
+          ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+        </div>
+        {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${fmtDate(w)}`} week={w} />)}
+        <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
+      </div>
+      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (store.put([j])) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
+    </section>
+  )
+}
+
+function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { job: MediaJob; isNew: boolean; weeks: string[]; canEdit: boolean; onClose: () => void; onSave: (j: MediaJob) => void; onDelete: (id: string) => void }) {
+  const [t, setT] = useState(job)
+  return (
+    <Sheet title={isNew ? 'เพิ่มงานมีเดีย' : 'แก้งานมีเดีย'} onClose={onClose}>
+      <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" /></div>
+      <div className="field"><label htmlFor="mj-w">ช่วงเวลา</label>
+        <select id="mj-w" className="input" value={t.week} disabled={!canEdit} onChange={(e) => setT({ ...t, week: e.target.value })}>
+          {weeks.map((w, i) => <option key={w} value={w}>อาทิตย์ที่ {i + 1} · {fmtDate(w)}</option>)}
+          <option value="">🎞️ งานตัดต่อใหญ่ประจำเดือน</option>
+        </select></div>
+      <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
+      <div className="field"><label htmlFor="mj-d">กำหนดเสร็จ</label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
+      <div className="field"><label htmlFor="mj-n">หมายเหตุ</label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
+      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม ถ่ายทำ ตัดต่อ โพสต์) ที่ตารางโดยตรง</p>
+      {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
+      {canEdit && !isNew && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
+    </Sheet>
+  )
+}
