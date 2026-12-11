@@ -24,9 +24,10 @@ import { FlowPage, WorkflowMenu } from '../components/WorkFlow'
 import DocLibrary from '../components/DocLibrary'
 import FoodRoster from '../components/FoodRoster'
 import WorkCalendar from '../components/WorkCalendar'
+import MediaSchedule from '../components/MediaSchedule'
 import { can, isRegistryHelper, myWorks } from '../lib/access'
 import { useRole } from '../lib/members'
-import { canRole, canWork } from '../lib/access'
+import { canRole, canWork, myRole } from '../lib/access'
 import { useYear } from '../lib/year'
 import AccountTabs from '../components/AccountTabs'
 import ChurchHealth, { HealthButton } from '../components/ChurchHealth'
@@ -45,7 +46,9 @@ function CalToggle({ n, defaultOpen = false }: { n: number; defaultOpen?: boolea
   return (
     <div className="caltoggle no-print">
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>📅 ตารางงาน {open ? '▴' : '▾'}</button>
-      {open && <WorkCalendar tab={n} />}
+      {open && (n === 13
+        ? <><MediaSchedule canEdit={canWork(13, 'edit') || canRole(myRole(), 'detail')} /><details style={{ marginTop: 10 }}><summary><b>📅 ปฏิทินรวม (เดือน)</b></summary><WorkCalendar tab={n} /></details></>
+        : <WorkCalendar tab={n} />)}
     </div>
   )
 }
