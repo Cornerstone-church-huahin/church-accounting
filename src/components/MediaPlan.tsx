@@ -33,7 +33,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์ (ของอาทิตย์ก่อนหน้า)', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => ({ ...(jobs.find((j) => j.id === id) ?? { id, month, week, steps: 0, updated: 0 }), title, due } as MediaJob)) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => ({ ...(jobs.find((j) => j.id === id) ?? { id, month, week, steps: 0, updated: 0 }), title, due } as MediaJob)) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
@@ -53,7 +53,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
                 <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}</span>
+                {(j.id.startsWith('mj-mon-') || j.who) && <span style={{ display: 'block', fontSize: j.id.startsWith('mj-mon-') ? 10 : 12, color: '#555', whiteSpace: j.id.startsWith('mj-mon-') ? 'nowrap' : undefined }}>{j.id.startsWith('mj-mon-') ? 'ของอาทิตย์ก่อนหน้า' : ''}{j.who ? `${j.id.startsWith('mj-mon-') ? ' · ' : ''}👤 ${j.who}` : ''}</span>}
               </button>
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
