@@ -202,19 +202,21 @@ export function mergeItems<T extends SharedItem>(a: T[], b: T[]): T[] {
   return [...m.values()]
 }
 
-export async function pushFile<T extends SharedItem>(cfg: SyncConfig, file: string, label: string, items: T[], sha?: string, retry = true, epoch?: number, replace = false): Promise<void> {
+export async function pushFile<T extends SharedItem>(cfg: SyncConfig, file: string, label: string, items: T[], sha?: string, retry: boolean | number = true, epoch?: number, replace = false): Promise<void> {
+  const tries = retry === true ? 3 : retry === false ? 0 : retry // ชนกับเครื่องอื่นได้ซ้ำ: ลองใหม่ได้หลายรอบ
   const content = JSON.stringify({ app: 'church-accounting', version: 1, saved: new Date().toISOString(), ...(epoch ? { epoch } : {}), items }, null, 1)
   const r = await api(cfg, `contents/${encPath(file)}`, {
     method: 'PUT',
     body: JSON.stringify({ message: `อัปเดต${label}${cfg.name ? ` โดย ${cfg.name}` : ''}`, content: b64encode(content), ...(sha ? { sha } : {}) }),
   }).catch(() => null)
   if (!r) throw new Error(OFFLINE)
-  if ((r.status === 409 || r.status === 422) && retry) {
+  if ((r.status === 409 || r.status === 422) && tries > 0) {
+    await new Promise((res) => setTimeout(res, 300 + Math.random() * 900)) // หน่วงสุ่ม ไม่ให้หลายเครื่องชนกันซ้ำ
     // อีกเครื่องเพิ่งบันทึก → ดึงของล่าสุดมารวมแล้วส่งใหม่ (ถ้าเป็นการลบถาวร/ล้างข้อมูล ไม่รวม ใช้ของเราแทนทั้งไฟล์)
     const remote = await pullFile<T>(cfg, file)
     return replace
-      ? pushFile(cfg, file, label, items, remote.sha, false, epoch, true)
-      : pushFile(cfg, file, label, mergeItems(items, remote.items), remote.sha, false, Math.max(epoch ?? 0, remote.epoch ?? 0) || undefined)
+      ? pushFile(cfg, file, label, items, remote.sha, tries - 1, epoch, true)
+      : pushFile(cfg, file, label, mergeItems(items, remote.items), remote.sha, tries - 1, Math.max(epoch ?? 0, remote.epoch ?? 0) || undefined)
   }
   if (!r.ok) throw new Error(explain(r.status))
 }
