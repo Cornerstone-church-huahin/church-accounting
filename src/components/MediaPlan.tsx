@@ -62,7 +62,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
       <tbody>
         {rows.map((j, r) => (
           <tr key={j.id} style={{ background: j.steps >= MEDIA_STEPS.length ? '#eaf7ee' : undefined }}>
-            <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = j.due < today && j.steps < MEDIA_STEPS.length; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
+            <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = true /* สีแดงเหมือนกันทุกแถว */; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ display: 'block', width: '100%', background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= MEDIA_STEPS.length ? 'line-through' : 'none' }}>
                 <b style={{ display: 'block', fontSize: COL2_FS, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
