@@ -11,6 +11,8 @@ import Receive from './Receive'
 import Summary from './Summary'
 import Pay from './Pay'
 import Record from './Record'
+import MonthBoard from './MonthBoard'
+import YearBoard from './YearBoard'
 import Dashboard from './Dashboard'
 import Adjust from './Adjust'
 import BalanceStrip from '../components/BalanceStrip'
@@ -18,7 +20,7 @@ import WithdrawPrep from '../components/WithdrawPrep'
 import DepositPrep from '../components/DepositPrep'
 import DonorGifts from '../components/DonorGifts'
 
-export type HomeTab = 'in' | 'out' | 'adj' | 'sum' | 'wd' | 'dep' | 'rec' | 'dash' | 'tab3' | null
+export type HomeTab = 'in' | 'out' | 'adj' | 'sum' | 'wd' | 'dep' | 'rec' | 'dash' | 'tab3' | 'mboard' | 'yboard' | null
 type Tab = HomeTab
 const STEPS: { k: Exclude<Tab, null>; n: number; icon: string; name: string; /** ชื่อสั้นในแถบเมนูตอนเปิดเต็มจอ */ short: string; sub: string }[] = [
   { k: 'in', n: 1, icon: '💚', name: 'รับ', short: 'รับ', sub: 'ใบบันทึกการถวาย' },
@@ -86,11 +88,13 @@ export default function Home({ tab: tabProp, onTab }: { tab?: HomeTab; onTab?: (
             {can(role, 'settings')
               ? <button type="button" className="stepbtn exttab exttab--3" onClick={() => setTab('tab3')} aria-label="โอนถวายรายบุคคล (แอดมิน)"><span className="stepbtn__top"><span>🙏 โอนถวาย</span></span><small>รายบุคคล · แอดมิน</small></button>
               : <button type="button" className="stepbtn exttab exttab--3" onClick={() => setTab('tab3')} aria-label="แท็บ 3"><span className="stepbtn__top"><span>📌 แท็บ 3</span></span><small>ว่างไว้ก่อน</small></button>}
+            <button type="button" className="stepbtn exttab exttab--mb" onClick={() => setTab('mboard')} aria-label="บอร์ดรายเดือน"><span className="stepbtn__top"><span>🗓️ บอร์ดรายเดือน</span></span><small>รวมทุกสัปดาห์ · พิมพ์ครั้งเดียว</small></button>
+            <button type="button" className="stepbtn exttab exttab--yb" onClick={() => setTab('yboard')} aria-label="บอร์ดรายปี"><span className="stepbtn__top"><span>📊 บอร์ดรายปี</span></span><small>สถิติ + กราฟทั้งปี</small></button>
             {(['in', 'out'] as const).map((k) => stepBtn(k))}
           </div>
         </>
       )}
-      {full && tab !== 'rec' && tab !== 'dash' && tab !== 'tab3' && (
+      {full && tab !== 'rec' && tab !== 'dash' && tab !== 'tab3' && tab !== 'mboard' && tab !== 'yboard' && (
         <div className="fullbar no-print">
           <button type="button" className="fullbar__back" onClick={() => setTab(null)} aria-label="กลับหน้าแรก" title="กลับหน้าแรก">‹ 🏠</button>
           <div className="home-tabs home-tabs--mini" role="tablist" aria-label="ขั้นตอน: รับ จ่าย ปรับ สรุป ต้องเบิก เตรียมนำฝาก">
@@ -102,6 +106,8 @@ export default function Home({ tab: tabProp, onTab }: { tab?: HomeTab; onTab?: (
       <div className={full ? 'fullmode' : undefined}>
       {tab === 'rec' && <Record key={year} year={year} onBack={() => setTab(null)} />}
       {tab === 'dash' && <Dashboard key={year} year={year} onBack={() => setTab(null)} />}
+      {tab === 'mboard' && <MonthBoard key={year} year={year} onBack={() => setTab(null)} />}
+      {tab === 'yboard' && <YearBoard key={year} year={year} onBack={() => setTab(null)} />}
       {tab === 'tab3' && (can(role, 'settings') ? <DonorGifts key={year} year={year} onBack={() => setTab(null)} /> : <section className="card" aria-label="แท็บ 3"><button type="button" className="mini no-print" onClick={() => setTab(null)} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button><h2>📌 แท็บ 3</h2><p className="empty">ว่างไว้ก่อน — รอกำหนดหน้าที่</p></section>)}
       {tab === 'in' && <Receive key={year} year={year} />}
       {tab === 'adj' && <Adjust key={year} year={year} />}
