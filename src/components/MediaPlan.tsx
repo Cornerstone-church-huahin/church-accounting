@@ -13,7 +13,8 @@ const range = (sun: string) => `จ. ${fmtDate(addDays(sun, -6))} – อา. ${
 /** งานประจำทุกสัปดาห์ที่ตายตัว: ตารางรับใช้ (ต้องทำทุกอาทิตย์ · กำหนดวันพุธ) */
 const FIX_SERVE = (week: string) => `mj-fixed-${week}` // ตารางรับใช้ (ส่งก่อนอาทิตย์แรกของเดือน)
 const FIX_SUN = (week: string) => `mj-sun-${week}` // เก็บข้อมูลวันอาทิตย์ (เตรียมโพสต์)
-const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') /* แถวจันทร์เดิม (เลิกใช้ ซ่อน) */ || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
+const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') /* แถวจันทร์เดิม (เลิกใช้ ซ่อน) */ || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-') || j.id.startsWith('mj-ct1-')
+const CT = 'content' // week ของคอนเทนต์ประจำเดือน
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 /** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
 /** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): ทุกแถวประจำ (โพสต์จันทร์ · ตารางรับใช้ · เก็บข้อมูล) = ประชุม */
@@ -46,7 +47,8 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
   const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
-  const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
+  const ct1 = (): MediaJob => { const id = `mj-ct1-${month}`, st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week: CT, steps: 0, updated: 0 }), title: 'คอนเทนต์ที่ 1' } as MediaJob }
+  const sum = progress([...jobs.filter((j) => !isFixed(j)), ct1(), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
     if (!canEdit) return
@@ -60,7 +62,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     }
   }
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
-    <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
+    <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week === CT ? 'คอนเทนต์ประจำเดือน' : week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
       <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 33 }} />)}</colgroup>
       <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
       <tbody>
@@ -118,8 +120,13 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 16, fontWeight: 700, color: '#ffd978' }}>{monthName(cur.m)} {be(cur.y)}</div>
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
-        <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 2 งานตายตัว: “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 โพสต์การนมัสการ” (วันอาทิตย์) · ลำดับของทุกงาน: ① ข้อมูล → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์ · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป) · ติ๊ก “ส่งงาน” แล้วระบบเปิดกลุ่มไลน์ให้ทันที
+        <div style={{ border: '2.5px solid #6a3fa0', borderRadius: 12, padding: 6, background: '#f6f0fc' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4, background: '#6a3fa0', color: '#fff', borderRadius: 8, padding: '5px 8px' }}>
+            <b>📣 คอนเทนต์ประจำเดือน</b>
+            <span style={{ fontSize: 12 }}>ทำต้นเดือน</span>
+          </div>
+          <Table rows={[ct1(), ...jobs.filter((j) => j.week === CT && !isFixed(j))]} week={CT} />
+          {canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label="เพิ่มคอนเทนต์" onClick={() => { const n = jobs.filter((j) => j.week === CT && !isFixed(j)).length + 2; store.put([{ id: newId('mj'), month, week: CT, title: `คอนเทนต์ที่ ${n}`, steps: 0, updated: 0 } as MediaJob]) }}>＋ เพิ่มคอนเทนต์ที่ {jobs.filter((j) => j.week === CT && !isFixed(j)).length + 2} (ถ้าจำเป็น)</button>}
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -151,6 +158,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-w">ช่วงเวลา</label>
         <select id="mj-w" className="input" value={t.week} disabled={!canEdit || isFixed(t)} onChange={(e) => setT({ ...t, week: e.target.value })}>
           {weeks.map((w, i) => <option key={w} value={w}>อาทิตย์ที่ {i + 1} · {range(w)}</option>)}
+          <option value="content">📣 คอนเทนต์ประจำเดือน</option>
           <option value="">🎞️ งานตัดต่อใหญ่ประจำเดือน</option>
         </select></div>
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
