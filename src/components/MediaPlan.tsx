@@ -56,7 +56,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
       <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 33 }} />)}</colgroup>
-      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
+      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
           <tr key={j.id} style={{ background: j.steps >= MEDIA_STEPS.length ? '#eaf7ee' : undefined }}>
@@ -113,7 +113,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ โพสต์ภายใน → ⑤ โพสต์ภายนอก</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -146,7 +146,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
       <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
       <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
-      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดทำ ส่งงาน โพสต์ภายใน โพสต์ภายนอก) ที่ตารางโดยตรง</p>
+      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดทำ ส่งงาน อนุมัติ โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
     </Sheet>
