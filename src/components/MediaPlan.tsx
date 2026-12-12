@@ -13,12 +13,11 @@ const range = (sun: string) => `จ. ${fmtDate(addDays(sun, -6))} – อา. ${
 /** งานประจำทุกสัปดาห์ที่ตายตัว: ตารางรับใช้ (ต้องทำทุกอาทิตย์ · กำหนดวันพุธ) */
 const FIX_SERVE = (week: string) => `mj-fixed-${week}` // ตารางรับใช้ (ส่งก่อนอาทิตย์แรกของเดือน)
 const FIX_SUN = (week: string) => `mj-sun-${week}` // เก็บข้อมูลวันอาทิตย์ (เตรียมโพสต์)
-const FIX_MON = (week: string) => `mj-mon-${week}` // โพสต์ข้อมูลของอาทิตย์ก่อนหน้า (วันจันทร์ต้นการ์ด)
-const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
+const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') /* แถวจันทร์เดิม (เลิกใช้ ซ่อน) */ || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 /** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
 /** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): ทุกแถวประจำ (โพสต์จันทร์ · ตารางรับใช้ · เก็บข้อมูล) = ประชุม */
-const lockOf = (j: { id: string }) => (isFixed(j) ? 1 : 0)
+const lockOf = (_j: { id: string }) => 0 // ไม่ติ๊กล่วงหน้าแล้ว ทุกขั้นให้ผู้ทำติ๊กเอง
 /** ขนาดตัวอักษรของคอลัมน์ชื่องาน: ให้ “โพสต์การนมัสการ” พอดี 1 บรรทัด แล้วใช้ขนาดเดียวกันทั้งคอลัมน์ */
 const COL2_FS = 11
 const DEF_MON_NOTE = 'ของอาทิตย์ก่อนหน้า'
@@ -46,7 +45,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์การนมัสการ', addDays(week, -6)], [FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
@@ -120,7 +119,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์การนมัสการ” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป) · ติ๊ก “ส่งงาน” แล้วระบบเปิดกลุ่มไลน์ให้ทันที
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 2 งานตายตัว: “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 โพสต์การนมัสการ” (วันอาทิตย์) · ลำดับของทุกงาน: ① ข้อมูล → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์ · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป) · ติ๊ก “ส่งงาน” แล้วระบบเปิดกลุ่มไลน์ให้ทันที
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -157,7 +156,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
       <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
       <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
-      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดทำ ส่งงาน อนุมัติ โพสต์) ที่ตารางโดยตรง</p>
+      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ข้อมูล จัดทำ ส่งงาน อนุมัติ โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
     </Sheet>
