@@ -6,7 +6,7 @@ import { useSettings } from '../lib/data'
 import { computeSeries } from '../lib/seriesLedger'
 import { rangeOf } from '../lib/weekLedger'
 import { be, fmtBaht } from '../lib/money'
-import { yearStory, yearTotals } from '../lib/yearBoard'
+import { fundMonthly, yearStory } from '../lib/yearBoard'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
 
@@ -16,18 +16,16 @@ const m = (x: number) => fmtBaht(x, { dec: false })
  */
 export default function YearBoard({ year, onBack }: { year: number; onBack?: () => void }) {
   const { settings } = useSettings()
-  const { input } = useBalances(year)
+  const { input, balances: bal } = useBalances(year)
   const paper = useRef<HTMLDivElement>(null)
   const range = useMemo(() => rangeOf('year', year), [year])
   const months = useMemo(() => computeSeries({ ...input, range }, 'year'), [input, range])
-  const monthsAll = useMemo(() => computeSeries({ ...input, range, withFunds: true }, 'year'), [input, range]) // รวมกองทุน
   const weeks = useMemo(() => computeSeries({ ...input, range }, 'month'), [input, range])
-  const weeksAll = useMemo(() => computeSeries({ ...input, range, withFunds: true }, 'month'), [input, range])
+  const fm = useMemo(() => fundMonthly(bal.funds, input.types, year), [bal.funds, input.types, year])
   const inn = months.reduce((a, x) => a + x.inTotal, 0), out = months.reduce((a, x) => a + x.outTotal, 0)
-  const allIn = monthsAll.reduce((a, x) => a + x.inTotal, 0), allOut = monthsAll.reduce((a, x) => a + x.outTotal, 0)
-  const tot = yearTotals(inn, out, allIn, allOut)
-  const fundIn = allIn - inn, fundOut = allOut - out
-  const story = yearStory(tot, (n) => m(n))
+  const fundIn = fm.reduce((a, x) => a + x.inn, 0), fundOut = fm.reduce((a, x) => a + x.out, 0)
+  const circNet = inn - out
+  const story = yearStory({ circNet, fundBalance: bal.fundTotal, total: bal.total }, (n) => m(n))
   const church = settings.churchName.split(' ')[0]
   return (
     <div>
@@ -41,15 +39,15 @@ export default function YearBoard({ year, onBack }: { year: number; onBack?: () 
         </div>
         <div style={{ border: '2.5px solid #1a2b4c', borderRadius: 10, background: '#f4f7fd', padding: '6px 10px' }}>
           <b style={{ color: '#1a2b4c' }}>■ 1) เงินหมุนเวียน</b> <small className="muted">เงินที่คริสตจักรบริหารจัดการ ใช้จ่ายประจำ</small>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับ</span><span className="num">{m(inn)}</span><span>จ่าย</span><span className="num">{m(out)}</span><b>ผลต่าง (รับ − จ่าย)</b><b className="num" style={{ color: { n: tot.circNet, t: m(tot.circNet) }.n < 0 ? '#b3261e' : '#1b7f4b' }}>{{ n: tot.circNet, t: m(tot.circNet) }.t}</b></div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับในปีนี้</span><span className="num">{m(inn)}</span><span>จ่ายในปีนี้</span><span className="num">{m(out)}</span><b>ผลต่างในปีนี้ (รับ − จ่าย)</b><b className="num" style={{ color: circNet < 0 ? '#b3261e' : '#1b7f4b' }}>{m(circNet)}</b></div>
         </div>
         <div style={{ border: '2.5px solid #b8860b', borderRadius: 10, background: '#fff8e6', padding: '6px 10px' }}>
-          <b style={{ color: '#b8860b' }}>▲ 2) เงินกองทุน</b> <small className="muted">เงินวัตถุประสงค์ที่คริสตจักรเก็บรักษาไว้ ใช้ได้ตามวัตถุประสงค์ของกองทุน</small>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับเข้ากองทุน</span><span className="num">{m(fundIn)}</span><span>จ่ายออกจากกองทุน</span><span className="num">{m(fundOut)}</span><b>ผลต่าง (รับ − จ่าย)</b><b className="num" style={{ color: { n: tot.fundNet, t: m(tot.fundNet) }.n < 0 ? '#b3261e' : '#1b7f4b' }}>{{ n: tot.fundNet, t: m(tot.fundNet) }.t}</b></div>
+          <b style={{ color: '#b8860b' }}>▲ 2) เงินกองทุน</b> <small className="muted">เงินวัตถุประสงค์ที่คริสตจักรเก็บรักษาไว้</small>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับถวายเข้ากองทุนในปีนี้</span><span className="num">{m(fundIn)}</span><span>จ่ายออกจากกองทุนในปีนี้</span><span className="num">{m(fundOut)}</span><b>เงินกองทุนคงเหลือจริง ณ วันนี้</b><b className="num" style={{ color: bal.fundTotal < 0 ? '#b3261e' : '#1b7f4b' }}>{m(bal.fundTotal)}</b></div>
         </div>
         <div style={{ border: '2.5px solid #1b7f4b', borderRadius: 10, background: '#eef9f1', padding: '6px 10px' }}>
-          <b style={{ color: '#1b7f4b' }}>● ภาพรวมทั้งหมด (1 + 2)</b> <small className="muted">เงินหมุนเวียน + เงินกองทุน</small>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รวมรับ</span><span className="num">{m(allIn)}</span><span>รวมจ่าย</span><span className="num">{m(allOut)}</span><b>ผลต่างภาพรวม</b><b className="num" style={{ color: { n: tot.allNet, t: m(tot.allNet) }.n < 0 ? '#b3261e' : '#1b7f4b' }}>{{ n: tot.allNet, t: m(tot.allNet) }.t}</b></div>
+          <b style={{ color: '#1b7f4b' }}>● ภาพรวมเงินสดทั้งหมด ณ วันนี้</b> <small className="muted">เงินหมุนเวียน + เงินกองทุน</small>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>เงินหมุนเวียนคงเหลือ</span><span className="num">{m(bal.own.balance)}</span><span>เงินกองทุนคงเหลือ</span><span className="num">{m(bal.fundTotal)}</span><b>รวมเงินสดทั้งหมด</b><b className="num" style={{ color: bal.total < 0 ? '#b3261e' : '#1b7f4b' }}>{m(bal.total)}</b></div>
         </div>
         <p style={{ margin: 0, padding: '6px 10px', border: '1.5px solid #1a2b4c', borderRadius: 8, background: '#fffbea', fontSize: 14, fontWeight: 700 }} role="status">💬 {story}</p>
         <section aria-label="กราฟรายเดือน">
@@ -57,19 +55,17 @@ export default function YearBoard({ year, onBack }: { year: number; onBack?: () 
           <Legend /><GroupedBars buckets={months} height={200} />
         </section>
         <section aria-label="กราฟสะสมรายสัปดาห์">
-          <b>ยอดสุทธิสะสมรายสัปดาห์ · เฉพาะเงินหมุนเวียน</b>
-          <CumLine buckets={weeks} height={120} />
-          <b>ยอดสุทธิสะสมรายสัปดาห์ · ภาพรวม (รวมกองทุน)</b>
-          <CumLine buckets={weeksAll} height={120} />
+          <b>ยอดสุทธิสะสมรายสัปดาห์ในปีนี้ · เฉพาะเงินหมุนเวียน</b>
+          <CumLine buckets={weeks} height={130} />
         </section>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }} aria-label="ตารางรายเดือน">
-          <thead><tr>{['เดือน', 'หมุนเวียน รับ', 'หมุนเวียน จ่าย', 'หมุนเวียน สุทธิ', 'กองทุน สุทธิ', 'ภาพรวม'].map((h) => <th key={h} style={{ border: '1px solid #9aa6bd', background: '#e8eef9', padding: 3 }}>{h}</th>)}</tr></thead>
+          <thead><tr>{['เดือน', 'หมุนเวียน รับ', 'หมุนเวียน จ่าย', 'หมุนเวียน สุทธิ', 'กองทุน รับถวาย', 'กองทุน จ่ายออก'].map((h) => <th key={h} style={{ border: '1px solid #9aa6bd', background: '#e8eef9', padding: 3 }}>{h}</th>)}</tr></thead>
           <tbody>
-            {months.map((x, i) => { const a = monthsAll[i], fn = (a.inTotal - a.outTotal) - x.balance; const c = (v: number, bold = false) => <td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right', fontWeight: bold ? 700 : 400, color: v < 0 ? '#b3261e' : undefined }}>{m(v)}</td>; return <tr key={x.from}><td style={{ border: '1px solid #9aa6bd', padding: '2px 4px' }}>{x.label}</td>{c(x.inTotal)}{c(x.outTotal)}{c(x.balance, true)}{c(fn)}{c(a.inTotal - a.outTotal, true)}</tr> })}
-            <tr style={{ fontWeight: 800 }}><td style={{ border: '1px solid #9aa6bd', padding: '2px 4px' }}>รวม</td><td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right' }}>{m(inn)}</td><td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right' }}>{m(out)}</td><td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right' }}>{m(tot.circNet)}</td><td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right' }}>{m(tot.fundNet)}</td><td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right' }}>{m(tot.allNet)}</td></tr>
+            {months.map((x, i) => { const c = (v: number, bold = false) => <td className="num" style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: 'right', fontWeight: bold ? 700 : 400, color: v < 0 ? '#b3261e' : undefined }}>{m(v)}</td>; return <tr key={x.from}><td style={{ border: '1px solid #9aa6bd', padding: '2px 4px' }}>{x.label}</td>{c(x.inTotal)}{c(x.outTotal)}{c(x.balance, true)}{c(fm[i].inn)}{c(fm[i].out)}</tr> })}
+            <tr style={{ fontWeight: 800 }}>{[['รวม', 0], [m(inn), 1], [m(out), 1], [m(circNet), 1], [m(fundIn), 1], [m(fundOut), 1]].map(([v, r], i) => <td key={i} className={r ? 'num' : undefined} style={{ border: '1px solid #9aa6bd', padding: '2px 4px', textAlign: r ? 'right' : undefined }}>{v}</td>)}</tr>
           </tbody>
         </table>
-        <p className="muted small" style={{ margin: 0 }}>เงินหมุนเวียนนับตามใบรับ-จ่ายรายสัปดาห์เดียวกับหน้า “สรุป” · เงินกองทุน = ส่วนต่างเมื่อรวมกองทุน · ไม่รวมเงินกิจกรรม ซึ่งแยกต่างหาก</p>
+        <p className="muted small" style={{ margin: 0 }}>เงินคงเหลือตรงกับช่อง หมุนเวียน/กองทุน/รวมเงินสด หน้าแรก · เงินกองทุนในตารางไม่นับยอดยกมา เงินยืมระหว่างกอง และเงินกิจกรรม (แยกต่างหาก)</p>
       </div>
     </div>
   )
