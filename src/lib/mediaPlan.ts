@@ -2,8 +2,8 @@ import { addDays } from './money'
 import { sundaysOf } from './sundays'
 export { sundaysOf }
 
-/** แผนงานมีเดีย: ทุกงานมี 4 ขั้นตามลำดับ */
-export const MEDIA_STEPS = ['ประชุม', 'ถ่ายทำ', 'ตัดต่อ', 'โพสต์'] as const
+/** แผนงานมีเดีย: ทุกงานมี 4 ขั้นตามลำดับ (ประชุม → จัดเตรียม → ส่งงาน → โพสต์) */
+export const MEDIA_STEPS = ['ประชุม', 'จัดเตรียม', 'ส่งงาน', 'โพสต์'] as const
 
 /** กดขั้นที่ i (1–4): ติ๊กได้เฉพาะขั้นถัดไปตามลำดับ · กดขั้นที่ทำแล้ว = ยกเลิกขั้นนั้นและขั้นหลังจากนั้น · ไม่ได้ตามลำดับ = null */
 export function tapStep(steps: number, i: number): number | null {
