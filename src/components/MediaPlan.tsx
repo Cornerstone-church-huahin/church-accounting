@@ -16,8 +16,8 @@ const FIX_MON = (week: string) => `mj-mon-${week}` // โพสต์ข้อ�
 const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 /** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
-/** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): โพสต์จันทร์ = ประชุม+จัดเตรียม · ตารางรับใช้/เก็บข้อมูล = ประชุม */
-const lockOf = (j: { id: string }) => (j.id.startsWith('mj-mon-') ? 2 : isFixed(j) ? 1 : 0)
+/** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): ทุกแถวประจำ (โพสต์จันทร์ · ตารางรับใช้ · เก็บข้อมูล) = ประชุม */
+const lockOf = (j: { id: string }) => (isFixed(j) ? 1 : 0)
 const DEF_MON_NOTE = 'ของอาทิตย์ก่อนหน้า'
 const noteOf = (j: { id: string; note?: string }) => j.note ?? (j.id.startsWith('mj-mon-') ? DEF_MON_NOTE : '')
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
