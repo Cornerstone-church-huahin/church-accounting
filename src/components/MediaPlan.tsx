@@ -19,6 +19,8 @@ const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคา�
 /** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
 /** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): ทุกแถวประจำ (โพสต์จันทร์ · ตารางรับใช้ · เก็บข้อมูล) = ประชุม */
 const lockOf = (j: { id: string }) => (isFixed(j) ? 1 : 0)
+/** ขนาดตัวอักษรของคอลัมน์ชื่องาน: ให้ “โพสต์การนมัสการ” พอดี 1 บรรทัด แล้วใช้ขนาดเดียวกันทั้งคอลัมน์ */
+const COL2_FS = 11
 const DEF_MON_NOTE = 'ของอาทิตย์ก่อนหน้า'
 const noteOf = (j: { id: string; note?: string }) => j.note ?? (j.id.startsWith('mj-mon-') ? DEF_MON_NOTE : '')
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
@@ -43,7 +45,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์การนมัสการ', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
@@ -62,9 +64,9 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <tr key={j.id} style={{ background: j.steps >= MEDIA_STEPS.length ? '#eaf7ee' : undefined }}>
             <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = j.due < today && j.steps < MEDIA_STEPS.length; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
             <td style={td}>
-              <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= MEDIA_STEPS.length ? 'line-through' : 'none' }}>
-                <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: 10, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
+              <button type="button" onClick={() => setForm(j)} style={{ display: 'block', width: '100%', background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= MEDIA_STEPS.length ? 'line-through' : 'none' }}>
+                <b style={{ display: 'block', fontSize: COL2_FS, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
+                {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: COL2_FS, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
