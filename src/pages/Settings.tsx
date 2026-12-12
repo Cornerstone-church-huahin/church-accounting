@@ -143,6 +143,11 @@ function Members() {
     setFixing(false)
   }
   const share = () => send(buildInviteMessage({ forName: inviteFor, installUrl, inviteUrl: link, level: inviteWork ? `${WORK_LEVEL_LABEL[inviteLevel]} ของ${MEETING_TABS.find((t) => t.n === inviteWork)?.name} — ${workLevelHelp(inviteLevel, inviteWork)}` : 'ผู้ดู (ดูข้อมูลทั่วไป ยังไม่ได้ระบุงาน)' }), 'เข้าร่วมแอปบัญชีคริสตจักร', 'คัดลอกข้อความเชิญแล้ว วางในแชตส่วนตัวได้เลย (อย่าโพสต์ในกลุ่ม)')
+  /** คัดลอกชุดเชิญใหม่ของสมาชิกคนนี้ (ลิงก์เดิม ใส่ชื่อผู้รับ) ส่งซ้ำได้ทุกเมื่อ */
+  const copyInviteFor = async (name: string) => {
+    const url = link.replace(/&for=[^&]*$/, '') + `&for=${encodeURIComponent(name.trim())}`
+    try { await navigator.clipboard.writeText(buildInviteMessage({ forName: name, installUrl, inviteUrl: url, level: 'ผู้ดู (ดูข้อมูลทั่วไป · แอดมินจะตั้งห้องงานให้หลังเข้าร่วม)' })); flash(`คัดลอกลิงก์เชิญของ ${name} แล้ว วางในแชตส่วนตัวได้เลย (อย่าโพสต์ในกลุ่ม)`) } catch { flash('คัดลอกไม่สำเร็จ ลองใหม่') }
+  }
   const shareInstall = () => send(buildInstallOnlyMessage(installUrl), 'ติดตั้งแอปบัญชีคริสตจักร', 'คัดลอกลิงก์ติดตั้งแล้ว')
   return (
     <Fold id="h-mem" open={m.isAdmin && m.pending.length > 0} title={<>👤 ผู้ใช้ร่วมและสิทธิ์ {m.isAdmin && m.pending.length > 0 && <span className="badge badge--gold">รออนุมัติ {m.pending.length}</span>}</>}>
@@ -264,6 +269,7 @@ function Members() {
                       </div>
                     )
                   })()}
+                  {x.id !== m.meId && <button type="button" className="mini" title="คัดลอกลิงก์เชิญส่งให้คนนี้ใหม่" aria-label={`คัดลอกลิงก์เชิญ ${x.name}`} onClick={() => copyInviteFor(x.name)}>🔗 คัดลอกลิงก์</button>}
                   {x.status !== 'pending' && !x.paused && <button type="button" className="mini" title="จำลองดูตามสิทธิ์ของคนนี้" aria-label={`จำลองดูตามสิทธิ์ ${x.name}`} onClick={() => { setViewAs(x.id); window.location.hash = '#/' }}>👁</button>}
                   {!rolesOf(x).includes('admin') && <button type="button" className="mini" onClick={() => m.setPaused(x.id, !x.paused)} aria-label={`${x.paused ? 'เปิดสิทธิ์คืน' : 'พักสิทธิ์'} ${x.name}`}>{x.paused ? '▶ เปิดคืน' : '⏸ พัก'}</button>}
                   {delId === x.id ? (
