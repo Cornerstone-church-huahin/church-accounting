@@ -3,10 +3,16 @@ import PdfTools from './PdfTools'
 import Sheet from './Sheet'
 import { useMediaJobs } from '../lib/data'
 import { MEDIA_STEPS, progress, standardJobs, sundaysOf, tapStep } from '../lib/mediaPlan'
-import { be, fmtDate, monthName, newId, todayISO } from '../lib/money'
+import { addDays, be, fmtDate, monthName, newId, todayISO } from '../lib/money'
 import type { MediaJob } from '../lib/types'
 
 const NAVY = '#1a2b4c', GOLD = '#c9a227'
+/** ช่วงสัปดาห์ จันทร์–อาทิตย์ (จบที่วันอาทิตย์) */
+const range = (sun: string) => `จ. ${fmtDate(addDays(sun, -6))} – อา. ${fmtDate(sun)}`
+/** งานประจำทุกสัปดาห์ที่ตายตัว: ตารางรับใช้ (ต้องทำทุกอาทิตย์ · กำหนดวันพุธ) */
+export const FIXED_TITLE = 'ตารางรับใช้'
+const fixedId = (week: string) => `mj-fixed-${week}`
+const isFixed = (j: { id: string }) => j.id.startsWith('mj-fixed-')
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
 const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px', verticalAlign: 'middle' }
 
@@ -25,7 +31,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const sum = progress(jobs)
+  const sum = progress([...jobs, ...weeks.filter((w) => !jobs.some((j) => j.id === fixedId(w))).map(() => ({ steps: 0 }))]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
     if (!canEdit) return
@@ -45,7 +51,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
                 <b>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
+                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{isFixed(j) ? '📌 ประจำทุกสัปดาห์ · ' : ''}{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
               </button>
             </td>
             {MEDIA_STEPS.map((s, i) => {
@@ -62,7 +68,9 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     </table>
   )
   const Block = ({ title, week, icon }: { title: string; week: string; icon: string }) => {
-    const rows = jobs.filter((j) => j.week === week), p = progress(rows)
+    const mine = jobs.filter((j) => j.week === week && !isFixed(j))
+    const fixed: MediaJob[] = week ? [jobs.find((j) => j.id === fixedId(week)) ?? ({ id: fixedId(week), month, week, title: FIXED_TITLE, due: addDays(week, -4), steps: 0, updated: 0 } as MediaJob)] : []
+    const rows = [...fixed, ...mine], p = progress(rows)
     return (
       <div style={{ border: `1.5px solid ${NAVY}`, borderRadius: 10, padding: 6, background: '#fff' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -92,12 +100,12 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกสัปดาห์ (จันทร์–อาทิตย์) มี “📌 ตารางรับใช้” ตายตัว กำหนดวันพุธ · ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
-        {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${fmtDate(w)}`} week={w} />)}
+        {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
       </div>
-      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (store.put([j])) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
+      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (store.put([j])) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
     </section>
   )
 }
@@ -106,10 +114,10 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
   const [t, setT] = useState(job)
   return (
     <Sheet title={isNew ? 'เพิ่มงานมีเดีย' : 'แก้งานมีเดีย'} onClose={onClose}>
-      <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" /></div>
+      <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit || isFixed(t)} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" /></div>
       <div className="field"><label htmlFor="mj-w">ช่วงเวลา</label>
-        <select id="mj-w" className="input" value={t.week} disabled={!canEdit} onChange={(e) => setT({ ...t, week: e.target.value })}>
-          {weeks.map((w, i) => <option key={w} value={w}>อาทิตย์ที่ {i + 1} · {fmtDate(w)}</option>)}
+        <select id="mj-w" className="input" value={t.week} disabled={!canEdit || isFixed(t)} onChange={(e) => setT({ ...t, week: e.target.value })}>
+          {weeks.map((w, i) => <option key={w} value={w}>อาทิตย์ที่ {i + 1} · {range(w)}</option>)}
           <option value="">🎞️ งานตัดต่อใหญ่ประจำเดือน</option>
         </select></div>
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
@@ -117,7 +125,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-n">หมายเหตุ</label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม ถ่ายทำ ตัดต่อ โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
-      {canEdit && !isNew && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
+      {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
     </Sheet>
   )
 }
