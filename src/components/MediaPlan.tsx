@@ -13,6 +13,7 @@ const range = (sun: string) => `จ. ${fmtDate(addDays(sun, -6))} – อา. ${
 const FIX_SERVE = (week: string) => `mj-fixed-${week}` // ตารางรับใช้ (ส่งก่อนอาทิตย์แรกของเดือน)
 const FIX_SUN = (week: string) => `mj-sun-${week}` // เก็บข้อมูลวันอาทิตย์ (เตรียมโพสต์)
 const isFixed = (j: { id: string }) => j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
+const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
 const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px', verticalAlign: 'middle' }
 
@@ -42,16 +43,16 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   }
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
-      <colgroup><col style={{ width: 22 }} /><col /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /></colgroup>
-      <thead><tr><th style={th}>#</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ · กำหนด</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={th}>{i + 1}<br />{s}</th>)}</tr></thead>
+      <colgroup><col style={{ width: 54 }} /><col /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /></colgroup>
+      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={th}>{i + 1}<br />{s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
           <tr key={j.id} style={{ background: j.steps >= 4 ? '#eaf7ee' : undefined }}>
-            <td style={{ ...td, textAlign: 'center', fontWeight: 700 }}>{r + 1}</td>
+            <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = j.due < today && j.steps < 4; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
                 <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
+                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}</span>
               </button>
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
@@ -121,7 +122,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
           <option value="">🎞️ งานตัดต่อใหญ่ประจำเดือน</option>
         </select></div>
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
-      <div className="field"><label htmlFor="mj-d">กำหนดเสร็จ</label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
+      <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
       <div className="field"><label htmlFor="mj-n">หมายเหตุ</label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม ถ่ายทำ ตัดต่อ โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
