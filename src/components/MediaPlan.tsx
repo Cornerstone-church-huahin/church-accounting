@@ -45,7 +45,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์การนมัสการ', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์การนมัสการ', addDays(week, -6)], [FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
@@ -115,7 +115,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์การนมัสการ” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
