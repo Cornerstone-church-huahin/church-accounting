@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import PdfTools from './PdfTools'
 import Sheet from './Sheet'
-import { useMediaJobs } from '../lib/data'
-import { MEDIA_STEPS, prepWednesday, progress, sundaysOf, tapStep } from '../lib/mediaPlan'
+import { useMediaJobs, useMediaLines } from '../lib/data'
+import { useRole } from '../lib/members'
+import { isLineUrl, MEDIA_STEPS, prepWednesday, progress, sundaysOf, tapStep } from '../lib/mediaPlan'
 import { addDays, be, fmtDate, monthName, newId, todayISO } from '../lib/money'
-import type { MediaJob } from '../lib/types'
+import type { MediaJob, MediaLine } from '../lib/types'
 
 const NAVY = '#1a2b4c', GOLD = '#c9a227'
 /** ช่วงสัปดาห์ จันทร์–อาทิตย์ (จบที่วันอาทิตย์) */
@@ -29,6 +30,10 @@ const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px
  */
 export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const store = useMediaJobs()
+  const lines = useMediaLines()
+  const isAdmin = useRole() === 'admin'
+  const [roomsOpen, setRoomsOpen] = useState(false)
+  const rooms = lines.items.filter((x) => !x.deleted && isLineUrl(x.url))
   const today = todayISO()
   const [cur, setCur] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }))
   const [form, setForm] = useState<MediaJob | null>(null)
@@ -113,6 +118,16 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
       </div>
+      {rooms.length > 0 && (
+        <div style={{ display: 'grid', gap: 8 }} className="no-print">
+          {rooms.map((r) => (
+            <a key={r.id} href={r.url.trim()} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#06C755', color: '#fff', borderRadius: 14, padding: '14px 10px', fontWeight: 800, fontSize: '1.1rem', textDecoration: 'none' }}>
+              <LineLogo />เข้ากลุ่มไลน์ · {r.name}
+            </a>))}
+          <span className="small muted" style={{ textAlign: 'center' }}>แตะเพื่อเข้ากลุ่มไลน์สำหรับส่งงานและประสานงาน</span>
+        </div>)}
+      {isAdmin && <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}><button type="button" className="mini" aria-label="ตั้งค่าห้องไลน์ (แอดมิน)" onClick={() => setRoomsOpen(true)} style={{ borderRadius: 999, width: 40, height: 40, fontSize: 20 }}>⚙️</button></div>}
+      {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (store.put([j])) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
     </section>
   )
@@ -134,6 +149,32 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดเตรียม ส่งงาน โพสต์ภายใน โพสต์ภายนอก) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
+    </Sheet>
+  )
+}
+
+const LineLogo = () => (
+  <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#fff" /><ellipse cx="24" cy="22" rx="17" ry="13.5" fill="#06C755" /><polygon points="17,33 22,35 15,41" fill="#06C755" /><text x="24" y="26.500" textAnchor="middle" fontSize="9.500" fontWeight="900" fill="#fff" fontFamily="Arial, sans-serif">LINE</text></svg>
+)
+
+/** แอดมิน: เพิ่ม/แก้/ลบห้องไลน์ (วางลิงก์เชิญของกลุ่ม) */
+function RoomsSheet({ items, onClose, onSave }: { items: MediaLine[]; onClose: () => void; onSave: (list: MediaLine[], removed: string[]) => void }) {
+  const [rows, setRows] = useState<MediaLine[]>(() => (items.length ? items : [{ id: newId('ml'), name: '', url: '', updated: 0 } as MediaLine]))
+  const removedRef = useRef<string[]>([])
+  const bad = rows.some((r) => (r.url.trim() || r.name.trim()) && !isLineUrl(r.url))
+  const set = (id: string, patch: Partial<MediaLine>) => setRows((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+  return (
+    <Sheet title="⚙️ ห้องไลน์งานมีเดีย (แอดมิน)" onClose={onClose}>
+      <p className="small muted" style={{ margin: 0 }}>วางลิงก์เชิญเข้ากลุ่มไลน์ (ขึ้นต้น https://line.me/… หรือ https://lin.ee/…) สมาชิกกดปุ่มเขียวหน้าแผนงานแล้วจะเข้ากลุ่มทันที · เพิ่มห้อง เปลี่ยนลิงก์ หรือลบห้องได้ตลอด</p>
+      {rows.map((r, i) => (
+        <div key={r.id} style={{ border: '1.5px solid #c3cbdb', borderRadius: 10, padding: 8, display: 'grid', gap: 6 }}>
+          <div className="field"><label htmlFor={`ml-n${i}`}>ชื่อห้อง</label><input id={`ml-n${i}`} className="input" value={r.name} onChange={(e) => set(r.id, { name: e.target.value })} placeholder="เช่น ทีมมีเดีย" /></div>
+          <div className="field"><label htmlFor={`ml-u${i}`}>ลิงก์กลุ่มไลน์</label><input id={`ml-u${i}`} className="input" inputMode="url" value={r.url} onChange={(e) => set(r.id, { url: e.target.value })} placeholder="วางลิงก์ที่นี่" />
+            {r.url.trim() && !isLineUrl(r.url) && <span className="error small" role="alert">ลิงก์ต้องขึ้นต้น https://line.me/ หรือ https://lin.ee/</span>}</div>
+          <button type="button" className="btn btn--danger" onClick={() => { if (items.some((x) => x.id === r.id)) removedRef.current.push(r.id); setRows((xs) => xs.filter((x) => x.id !== r.id)) }}>🗑 ลบห้องนี้</button>
+        </div>))}
+      <button type="button" className="btn btn--block" onClick={() => setRows((xs) => [...xs, { id: newId('ml'), name: '', url: '', updated: 0 } as MediaLine])}>＋ เพิ่มห้องไลน์</button>
+      <button type="button" className="btn btn--gold btn--block" disabled={bad} onClick={() => onSave(rows.filter((r) => r.url.trim()).map((r) => ({ ...r, name: r.name.trim() || 'กลุ่มไลน์', url: r.url.trim(), updated: 0 })), removedRef.current)}>✓ บันทึก</button>
     </Sheet>
   )
 }

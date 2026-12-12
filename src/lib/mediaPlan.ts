@@ -18,3 +18,6 @@ export const progress = (jobs: { steps: number }[]) => {
   const total = jobs.length * MEDIA_STEPS.length, done = jobs.reduce((n, j) => n + Math.min(j.steps, MEDIA_STEPS.length), 0)
   return { jobs: jobs.length, finished: jobs.filter((j) => j.steps >= MEDIA_STEPS.length).length, pct: total ? Math.round((done / total) * 100) : 0 }
 }
+
+/** ลิงก์ห้องไลน์ที่ใช้ได้: ต้องเป็น https และโดเมนของไลน์ (line.me / lin.ee) */
+export const isLineUrl = (u: string) => /^https:\/\/(line\.me|lin\.ee|[a-z0-9-]+\.line\.me)\//i.test(u.trim())
