@@ -131,6 +131,7 @@ export default function NoticePaper({ church, sunday, n: full, pagesRef, variant
                   <span>รวมรายรับเงินหมุนเวียน</span><span className="num">{m(n.totalInc)}</span>
                   <span>หัก รวมรายจ่ายเงินหมุนเวียน</span><span className="num">{m(n.totalOut)}</span>
                   <b style={{ fontSize: 17 }}>{n.net >= 0 ? 'รับมากกว่าจ่าย' : 'จ่ายมากกว่ารับ'}</b><b className="num" style={{ fontSize: 17 }}>{n.net < 0 ? '−' : ''}{m(Math.abs(n.net))} บาท</b>
+                  <span style={{ gridColumn: '1 / -1', fontSize: 12.5, color: '#444', borderTop: '1px dashed #9aa6bd', paddingTop: 3, marginTop: 2 }}>ℹ️ ยอดนี้นับ<b>เฉพาะเงินหมุนเวียน</b>ของคริสตจักร ไม่เกี่ยวกับเงินกองทุน/เงินวัตถุประสงค์ ซึ่งแยกกันต่างหาก (ส่วนที่ 2)</span>
                 </div>
               </div>
             ) : (
