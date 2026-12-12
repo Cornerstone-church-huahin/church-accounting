@@ -16,6 +16,8 @@ const FIX_MON = (week: string) => `mj-mon-${week}` // โพสต์ข้อ�
 const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 /** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
+/** ขั้นที่ติ๊กไว้ล่วงหน้าตายตัวของแถวประจำ (ไม่ต้องทำ / ยกเลิกไม่ได้): โพสต์จันทร์ = ประชุม+จัดเตรียม · ตารางรับใช้/เก็บข้อมูล = ประชุม */
+const lockOf = (j: { id: string }) => (j.id.startsWith('mj-mon-') ? 2 : isFixed(j) ? 1 : 0)
 const DEF_MON_NOTE = 'ของอาทิตย์ก่อนหน้า'
 const noteOf = (j: { id: string; note?: string }) => j.note ?? (j.id.startsWith('mj-mon-') ? DEF_MON_NOTE : '')
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
@@ -23,7 +25,7 @@ const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px
 
 /**
  * แผนงานมีเดีย (กระดาษ 1 แผ่น/เดือน): อาทิตย์ละ ~2 งาน + งานตัดต่อใหญ่ประจำเดือน 1 งาน
- * ทุกงานมี 4 ขั้นเรียงลำดับ ① ประชุม ② ถ่ายทำ ③ ตัดต่อ ④ โพสต์ — ติ๊กทำแล้วได้ทีละขั้นตามลำดับ
+ * ทุกงานมี 4 ขั้นเรียงลำดับ ① ประชุม ② จัดเตรียม ③ ส่งงาน ④ โพสต์ — ติ๊กทำแล้วได้ทีละขั้นตามลำดับ
  */
 export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const store = useMediaJobs()
@@ -36,19 +38,20 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => ({ ...(jobs.find((j) => j.id === id) ?? { id, month, week, steps: 0, updated: 0 }), title, due } as MediaJob)) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_MON(week), 'โพสต์', addDays(week, -6)], [FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
     if (!canEdit) return
     const n = tapStep(j.steps, i)
+    if (n !== null && n < lockOf(j)) { setMsg('ขั้นนี้ติ๊กไว้ให้แล้วตามระบบ ยกเลิกไม่ได้'); return }
     if (n === null) { setMsg(`ทำตามลำดับ: ต้องติ๊กขั้น ${j.steps + 1} “${MEDIA_STEPS[j.steps]}” ก่อน`); return }
     setMsg(''); store.put([{ ...j, steps: n, updated: 0 }])
   }
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
       <colgroup><col style={{ width: 54 }} /><col /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /></colgroup>
-      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={th}>{i + 1}<br />{s}</th>)}</tr></thead>
+      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 11 }}>{i + 1}<br />{s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
           <tr key={j.id} style={{ background: j.steps >= 4 ? '#eaf7ee' : undefined }}>
@@ -61,11 +64,11 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
             {MEDIA_STEPS.map((s, i) => {
-              const done = j.steps > i, next = j.steps === i
+              const done = j.steps > i, next = j.steps === i, locked = i < lockOf(j)
               return (
                 <td key={s} style={{ ...td, padding: 2, textAlign: 'center', background: next ? '#fff6d6' : undefined }}>
-                  <button type="button" role="checkbox" aria-checked={done} aria-label={`${j.title} ขั้น ${i + 1} ${s}`} disabled={!canEdit} onClick={() => tap(j, i + 1)}
-                    style={{ width: 32, height: 32, borderRadius: 8, border: done ? '2px solid #1b7f4b' : next ? `2px solid ${GOLD}` : '2px solid #c3cbdb', background: done ? '#1b7f4b' : '#fff', color: '#fff', fontSize: 18, fontWeight: 800, lineHeight: 1, opacity: !done && !next ? 0.45 : 1 }}>{done ? '✓' : ''}</button>
+                  <button type="button" role="checkbox" aria-checked={done} aria-label={`${j.title} ขั้น ${i + 1} ${s}${locked ? " (ติ๊กไว้ให้แล้ว)" : ""}`} disabled={!canEdit || i < lockOf(j)} onClick={() => tap(j, i + 1)}
+                    style={{ width: 32, height: 32, borderRadius: 8, border: done ? '2px solid #1b7f4b' : next ? `2px solid ${GOLD}` : '2px solid #c3cbdb', background: done ? '#1b7f4b' : '#fff', color: '#fff', fontSize: 18, fontWeight: 800, lineHeight: 1, cursor: locked ? 'default' : 'pointer', opacity: !done && !next ? 0.45 : 1 }}>{done ? '✓' : ''}</button>
                 </td>)
             })}
           </tr>))}
@@ -105,7 +108,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดเตรียม → ③ ส่งงาน → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -128,7 +131,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
       <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
       <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
-      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม ถ่ายทำ ตัดต่อ โพสต์) ที่ตารางโดยตรง</p>
+      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดเตรียม ส่งงาน โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
     </Sheet>
