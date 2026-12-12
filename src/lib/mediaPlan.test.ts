@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prepWednesday, progress, sundaysOf, tapStep } from './mediaPlan'
+import { isLineUrl, prepWednesday, progress, sundaysOf, tapStep } from './mediaPlan'
 
 describe('mediaPlan', () => {
   it('วันอาทิตย์ของเดือน', () => { expect(sundaysOf(2027, 1)).toEqual(['2027-01-03', '2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31']) })
@@ -15,4 +15,10 @@ describe('mediaPlan', () => {
     expect(prepWednesday(2027, 8)).toBe('2027-07-28') // อาทิตย์แรก 1 ส.ค. → พุธของเดือนก่อน
   })
   it('ความคืบหน้า', () => { expect(progress([{ steps: 5 }, { steps: 0 }])).toEqual({ jobs: 2, finished: 1, pct: 50 }); expect(progress([]).pct).toBe(0) })
+  it('ลิงก์ไลน์', () => {
+    expect(isLineUrl('https://line.me/ti/g/abc')).toBe(true)
+    expect(isLineUrl('https://lin.ee/xyz')).toBe(true)
+    expect(isLineUrl('http://line.me/ti/g/abc')).toBe(false)
+    expect(isLineUrl('https://example.com/line.me/')).toBe(false)
+  })
 })
