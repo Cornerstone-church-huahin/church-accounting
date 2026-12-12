@@ -1,3 +1,4 @@
+import { addDays } from './money'
 import { sundaysOf } from './sundays'
 export { sundaysOf }
 
@@ -11,15 +12,8 @@ export function tapStep(steps: number, i: number): number | null {
   return i === steps + 1 ? i : null
 }
 
-/** แผนมาตรฐานของเดือน: อาทิตย์ละ 2 งาน + งานตัดต่อใหญ่ 1 งาน */
-export function standardJobs(y: number, m: number): { week: string; title: string }[] {
-  const out: { week: string; title: string }[] = []
-  for (const w of sundaysOf(y, m)) {
-    out.push({ week: w, title: 'ภาพ/คลิปสั้นกิจกรรมประจำสัปดาห์' }, { week: w, title: 'คลิปเทศนา/ไลฟ์วันนมัสการ' })
-  }
-  out.push({ week: '', title: 'วิดีโอสรุปประจำเดือน (งานตัดต่อใหญ่)' })
-  return out
-}
+/** วันพุธก่อนวันอาทิตย์แรกของเดือน (ถ้าอาทิตย์แรกคือวันที่ 1 = วันพุธของเดือนก่อน) — กำหนดส่ง “ตารางรับใช้” ของทั้งเดือน */
+export function prepWednesday(y: number, m: number): string { return addDays(sundaysOf(y, m)[0], -4) }
 export const progress = (jobs: { steps: number }[]) => {
   const total = jobs.length * MEDIA_STEPS.length, done = jobs.reduce((n, j) => n + Math.min(j.steps, MEDIA_STEPS.length), 0)
   return { jobs: jobs.length, finished: jobs.filter((j) => j.steps >= MEDIA_STEPS.length).length, pct: total ? Math.round((done / total) * 100) : 0 }
