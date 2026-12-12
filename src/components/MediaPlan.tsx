@@ -15,6 +15,9 @@ const FIX_SUN = (week: string) => `mj-sun-${week}` // เก็บข้อม�
 const FIX_MON = (week: string) => `mj-mon-${week}` // โพสต์ข้อมูลของอาทิตย์ก่อนหน้า (วันจันทร์ต้นการ์ด)
 const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-')
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
+/** บรรทัดที่ 2 ของแถว = หมายเหตุ (แถวจันทร์มีค่าเริ่มต้น “ของอาทิตย์ก่อนหน้า” แก้ได้) */
+const DEF_MON_NOTE = 'ของอาทิตย์ก่อนหน้า'
+const noteOf = (j: { id: string; note?: string }) => j.note ?? (j.id.startsWith('mj-mon-') ? DEF_MON_NOTE : '')
 const th: React.CSSProperties = { border: '1px solid #9aa6bd', background: '#e8eef9', fontSize: 12, padding: '3px 2px', textAlign: 'center' }
 const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px', verticalAlign: 'middle' }
 
@@ -53,7 +56,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
                 <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                {(j.id.startsWith('mj-mon-') || j.who) && <span style={{ display: 'block', fontSize: j.id.startsWith('mj-mon-') ? 10 : 12, color: '#555', whiteSpace: j.id.startsWith('mj-mon-') ? 'nowrap' : undefined }}>{j.id.startsWith('mj-mon-') ? 'ของอาทิตย์ก่อนหน้า' : ''}{j.who ? `${j.id.startsWith('mj-mon-') ? ' · ' : ''}👤 ${j.who}` : ''}</span>}
+                {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: 10, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
@@ -113,7 +116,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
 }
 
 function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { job: MediaJob; isNew: boolean; weeks: string[]; canEdit: boolean; onClose: () => void; onSave: (j: MediaJob) => void; onDelete: (id: string) => void }) {
-  const [t, setT] = useState(job)
+  const [t, setT] = useState<MediaJob>(() => ({ ...job, note: noteOf(job) || undefined }))
   return (
     <Sheet title={isNew ? 'เพิ่มงานมีเดีย' : 'แก้งานมีเดีย'} onClose={onClose}>
       <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit || isFixed(t)} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" /></div>
@@ -124,7 +127,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
         </select></div>
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
       <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
-      <div className="field"><label htmlFor="mj-n">หมายเหตุ</label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
+      <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม ถ่ายทำ ตัดต่อ โพสต์) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
