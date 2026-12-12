@@ -20,12 +20,13 @@ import { sheetSunday, sundaysOf, todayISO } from '../lib/money'
  * ใบสรุปรายรับ-รายจ่ายประจำสัปดาห์ สำหรับติดบอร์ดประกาศ — คำนวณสดจากรายการรับ/จ่ายของสัปดาห์ที่เลือก (ตัวเดียวกับหน้า “สรุป/ภาพรวม”)
  * บันทึกรายการในใบรับ/ใบจ่ายด้านบน ใบนี้เปลี่ยนตามทันที
  */
-function BoardNotice({ year, sunday, byCategory, noTools }: { /** ดูอย่างเดียว: ไม่มีแถบดาวน์โหลด/แชร์/พิมพ์ */ noTools?: boolean; year: number; sunday: string; /** ฉบับติดบอร์ด: รายจ่ายแสดงเป็นหมวด ไม่แสดงรายการละเอียด */ byCategory?: boolean }) {
+export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /** ให้หน้าที่ครอบ (บอร์ดรายเดือน) เก็บหน้ากระดาษไว้พิมพ์รวม */ pagesRef?: { current: HTMLDivElement[] }; /** ดูอย่างเดียว: ไม่มีแถบดาวน์โหลด/แชร์/พิมพ์ */ noTools?: boolean; year: number; sunday: string; /** ฉบับติดบอร์ด: รายจ่ายแสดงเป็นหมวด ไม่แสดงรายการละเอียด */ byCategory?: boolean }) {
   const { settings } = useSettings()
   const { input: full } = useBalances(year)
   const input = useMemo(() => ({ ...full, income: full.income.filter((x) => !isFundZone(x)) }), [full])
   const church = settings.churchName.split(' ')[0]
-  const paper = useRef<HTMLDivElement[]>([])
+  const own = useRef<HTMLDivElement[]>([])
+  const paper = (pagesRef ?? own) as React.MutableRefObject<HTMLDivElement[]>
   const role = useRole()
   const itypes = useIncomeTypes()
   const [pick, setPick] = useState<Record<string, string>>({})
