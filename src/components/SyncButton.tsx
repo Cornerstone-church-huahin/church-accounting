@@ -28,7 +28,7 @@ export default function SyncButton() {
   return (
     <>
       <button type="button" className={`topbar__sync${g.syncing > 0 ? ' topbar__sync--spin' : ''}${warn ? ' topbar__sync--warn' : ''}`} onClick={() => setOpen(true)} aria-label={bad ? 'ซิงก์ผิดพลาด แตะดูสาเหตุ' : g.connected ? 'รีเฟรชข้อมูล' : 'ยังไม่ได้เชื่อมต่อออนไลน์'} title="รีเฟรชข้อมูล">
-        <IconRefresh /><span className="topbar__synchint" aria-hidden="true">กดรีเฟรชเพื่ออัปเดต</span>
+        <IconRefresh /><span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}><span className="topbar__synchint" aria-hidden="true">กดรีเฟรชเพื่ออัปเดต</span>{__VER__ ? <span aria-label={`เวอร์ชัน ${__VER__}`} style={{ fontSize: '0.7rem', lineHeight: 1, opacity: 0.85, fontWeight: 700 }}>v{__VER__}</span> : null}</span>
       </button>
       {open && (
         <Sheet title="สถานะข้อมูลออนไลน์" onClose={() => setOpen(false)}>
