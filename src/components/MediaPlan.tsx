@@ -35,6 +35,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const lines = useMediaLines()
   const isAdmin = useRole() === 'admin'
   const [roomsOpen, setRoomsOpen] = useState(false)
+  const [pick, setPick] = useState(false) // มีหลายห้องไลน์: ให้เลือกห้องหลังติ๊กส่งงาน
   const rooms = lines.items.filter((x) => !x.deleted && isLineUrl(x.url))
   const today = todayISO()
   const [cur, setCur] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }))
@@ -54,6 +55,10 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     if (n !== null && n < lockOf(j)) { setMsg('ขั้นนี้ติ๊กไว้ให้แล้วตามระบบ ยกเลิกไม่ได้'); return }
     if (n === null) { setMsg(`ทำตามลำดับ: ต้องติ๊กขั้น ${j.steps + 1} “${MEDIA_STEPS[j.steps]}” ก่อน`); return }
     setMsg(''); store.put([{ ...j, steps: n, updated: 0 }])
+    if (i === 3 && n === 3) { // ติ๊ก “ส่งงาน” → เปิดกลุ่มไลน์ทันที (เฉพาะขั้นนี้ · ติ๊กออกไม่เปิด)
+      if (rooms.length === 1) window.open(rooms[0].url.trim(), '_blank', 'noopener,noreferrer')
+      else if (rooms.length > 1) setPick(true)
+    }
   }
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
@@ -115,7 +120,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์การนมัสการ” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์การนมัสการ” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 โพสต์ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดทำ → ③ ส่งงาน → ④ อนุมัติ → ⑤ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป) · ติ๊ก “ส่งงาน” แล้วระบบเปิดกลุ่มไลน์ให้ทันที
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -129,6 +134,10 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <span className="small muted" style={{ textAlign: 'center' }}>แตะเพื่อเข้ากลุ่มไลน์สำหรับส่งงานและประสานงาน</span>
         </div>)}
       {isAdmin && <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}><button type="button" className="mini" aria-label="ตั้งค่าห้องไลน์ (แอดมิน)" onClick={() => setRoomsOpen(true)} style={{ borderRadius: 999, width: 40, height: 40, fontSize: 20 }}>⚙️</button></div>}
+      {pick && (
+        <Sheet title="💬 ส่งงานที่กลุ่มไลน์ไหน?" onClose={() => setPick(false)}>
+          {rooms.map((r) => <a key={r.id} href={r.url.trim()} target="_blank" rel="noopener noreferrer" onClick={() => setPick(false)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#06C755', color: '#fff', borderRadius: 14, padding: '14px 10px', fontWeight: 800, fontSize: '1.1rem', textDecoration: 'none' }}><LineLogo />{r.name}</a>)}
+        </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (store.put([j])) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
     </section>
