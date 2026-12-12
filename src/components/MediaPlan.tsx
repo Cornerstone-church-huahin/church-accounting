@@ -31,7 +31,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูลวันอาทิตย์ (เตรียมโพสต์)', week]].map(([id, title, due]) => ({ ...(jobs.find((j) => j.id === id) ?? { id, month, week, steps: 0, updated: 0 }), title, due } as MediaJob)) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'เก็บข้อมูล', week]].map(([id, title, due]) => ({ ...(jobs.find((j) => j.id === id) ?? { id, month, week, steps: 0, updated: 0 }), title, due } as MediaJob)) // กำหนดเสร็จคำนวณใหม่เสมอ
   const sum = progress([...jobs.filter((j) => !isFixed(j)), ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
@@ -50,8 +50,8 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <td style={{ ...td, textAlign: 'center', fontWeight: 700 }}>{r + 1}</td>
             <td style={td}>
               <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
-                <b>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
-                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{isFixed(j) ? '📌 ประจำทุกสัปดาห์ · ' : ''}{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
+                <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
+                <span style={{ display: 'block', fontSize: 12, color: '#555' }}>{j.who ? `👤 ${j.who}` : '👤 —'}{j.due ? <> · <span style={{ color: j.due < today && j.steps < 4 ? '#c0261b' : undefined, fontWeight: j.due < today && j.steps < 4 ? 800 : 400 }}>⏰ {fmtDate(j.due)}</span></> : ''}</span>
               </button>
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
@@ -100,7 +100,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 2 งานตายตัว: “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูลวันอาทิตย์” · ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 2 งานตายตัว: “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② ถ่ายทำ → ③ ตัดต่อ → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
