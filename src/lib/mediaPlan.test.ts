@@ -7,12 +7,12 @@ describe('mediaPlan', () => {
     expect(tapStep(0, 1)).toBe(1)
     expect(tapStep(0, 2)).toBeNull()
     expect(tapStep(2, 3)).toBe(3)
-    expect(tapStep(2, 4)).toBeNull()
+    expect(tapStep(2, 4)).toBeNull(); expect(tapStep(4, 5)).toBe(5)
   })
   it('กดขั้นที่ทำแล้ว = ยกเลิกขั้นนั้นและหลังจากนั้น', () => { expect(tapStep(3, 2)).toBe(1); expect(tapStep(4, 4)).toBe(3); expect(tapStep(1, 1)).toBe(0) })
   it('วันพุธก่อนอาทิตย์แรกของเดือน', () => {
     expect(prepWednesday(2026, 12)).toBe('2026-12-02') // อาทิตย์แรก 6 ธ.ค.
     expect(prepWednesday(2027, 8)).toBe('2027-07-28') // อาทิตย์แรก 1 ส.ค. → พุธของเดือนก่อน
   })
-  it('ความคืบหน้า', () => { expect(progress([{ steps: 4 }, { steps: 0 }])).toEqual({ jobs: 2, finished: 1, pct: 50 }); expect(progress([]).pct).toBe(0) })
+  it('ความคืบหน้า', () => { expect(progress([{ steps: 5 }, { steps: 0 }])).toEqual({ jobs: 2, finished: 1, pct: 50 }); expect(progress([]).pct).toBe(0) })
 })

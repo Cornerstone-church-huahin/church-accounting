@@ -25,7 +25,7 @@ const td: React.CSSProperties = { border: '1px solid #9aa6bd', padding: '4px 5px
 
 /**
  * แผนงานมีเดีย (กระดาษ 1 แผ่น/เดือน): อาทิตย์ละ ~2 งาน + งานตัดต่อใหญ่ประจำเดือน 1 งาน
- * ทุกงานมี 4 ขั้นเรียงลำดับ ① ประชุม ② จัดเตรียม ③ ส่งงาน ④ โพสต์ — ติ๊กทำแล้วได้ทีละขั้นตามลำดับ
+ * ทุกงานมี 5 ขั้นเรียงลำดับ ① ประชุม ② จัดเตรียม ③ ส่งงาน ④ โพสต์ — ติ๊กทำแล้วได้ทีละขั้นตามลำดับ
  */
 export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const store = useMediaJobs()
@@ -50,14 +50,14 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   }
   const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
-      <colgroup><col style={{ width: 54 }} /><col /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /><col style={{ width: 40 }} /></colgroup>
-      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 11 }}>{i + 1}<br />{s}</th>)}</tr></thead>
+      <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 33 }} />)}</colgroup>
+      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
-          <tr key={j.id} style={{ background: j.steps >= 4 ? '#eaf7ee' : undefined }}>
-            <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = j.due < today && j.steps < 4; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
+          <tr key={j.id} style={{ background: j.steps >= MEDIA_STEPS.length ? '#eaf7ee' : undefined }}>
+            <td style={{ ...td, textAlign: 'center', padding: '2px 1px', lineHeight: 1.25 }}>{j.due ? (() => { const late = j.due < today && j.steps < MEDIA_STEPS.length; return <><b style={{ display: 'block', fontSize: 14, color: late ? '#c0261b' : NAVY }}>{DAY_TH[new Date(`${j.due}T00:00:00Z`).getUTCDay()]}</b><span style={{ fontSize: 11, color: late ? '#c0261b' : '#555', fontWeight: late ? 800 : 400 }}>{fmtDate(j.due).replace(/ \d+$/, '')}</span></> })() : <span style={{ color: '#999' }}>{r + 1}</span>}</td>
             <td style={td}>
-              <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= 4 ? 'line-through' : 'none' }}>
+              <button type="button" onClick={() => setForm(j)} style={{ background: 'none', border: 0, font: 'inherit', padding: 0, textAlign: 'left', cursor: 'pointer', color: '#111', textDecoration: j.steps >= MEDIA_STEPS.length ? 'line-through' : 'none' }}>
                 <b style={{ fontSize: 13 }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
                 {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: 10, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
@@ -68,11 +68,11 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
               return (
                 <td key={s} style={{ ...td, padding: 2, textAlign: 'center', background: next ? '#fff6d6' : undefined }}>
                   <button type="button" role="checkbox" aria-checked={done} aria-label={`${j.title} ขั้น ${i + 1} ${s}${locked ? " (ติ๊กไว้ให้แล้ว)" : ""}`} disabled={!canEdit || i < lockOf(j)} onClick={() => tap(j, i + 1)}
-                    style={{ width: 32, height: 32, borderRadius: 8, border: done ? '2px solid #1b7f4b' : next ? `2px solid ${GOLD}` : '2px solid #c3cbdb', background: done ? '#1b7f4b' : '#fff', color: '#fff', fontSize: 18, fontWeight: 800, lineHeight: 1, cursor: locked ? 'default' : 'pointer', opacity: !done && !next ? 0.45 : 1 }}>{done ? '✓' : ''}</button>
+                    style={{ width: 27, height: 27, borderRadius: 7, border: done ? '2px solid #1b7f4b' : next ? `2px solid ${GOLD}` : '2px solid #c3cbdb', background: done ? '#1b7f4b' : '#fff', color: '#fff', fontSize: 16, fontWeight: 800, lineHeight: 1, cursor: locked ? 'default' : 'pointer', opacity: !done && !next ? 0.45 : 1 }}>{done ? '✓' : ''}</button>
                 </td>)
             })}
           </tr>))}
-        {rows.length === 0 && <tr><td style={td} colSpan={6}><span className="small" style={{ color: '#777' }}>ยังไม่มีงาน</span></td></tr>}
+        {rows.length === 0 && <tr><td style={td} colSpan={2 + MEDIA_STEPS.length}><span className="small" style={{ color: '#777' }}>ยังไม่มีงาน</span></td></tr>}
       </tbody>
     </table>
   )
@@ -108,7 +108,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         <div style={{ fontSize: 12, border: '1px dashed #a8924a', borderRadius: 8, padding: '4px 8px', background: '#fffbea' }}>
-          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดเตรียม → ③ ส่งงาน → ④ โพสต์</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
+          ทุกการ์ด (จันทร์–อาทิตย์) มี 3 งานตายตัว: “📌 โพสต์” (วันจันทร์ · โพสต์ข้อมูลที่เก็บไว้เมื่ออาทิตย์ก่อนหน้า) · “📌 ตารางรับใช้” (ส่งภายในวันพุธก่อนอาทิตย์แรกของเดือน) และ “📌 เก็บข้อมูล” (วันอาทิตย์ เตรียมโพสต์) · ลำดับของทุกงาน: <b>① ประชุม → ② จัดเตรียม → ③ ส่งงาน → ④ โพสต์ภายใน → ⑤ โพสต์ภายนอก</b> · ติ๊กเมื่อทำแล้วตามลำดับ (ช่องสีเหลือง = ขั้นที่ต้องทำต่อไป)
         </div>
         {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
         <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
@@ -131,7 +131,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <div className="field"><label htmlFor="mj-who">ผู้รับผิดชอบ</label><input id="mj-who" className="input" value={t.who ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, who: e.target.value })} placeholder="พิมพ์ชื่อ" /></div>
       <div className="field"><label htmlFor="mj-d">วันที่ทำ/กำหนดเสร็จ <span className="muted small">(จะแสดงชื่อวันในคอลัมน์แรก)</span></label><input id="mj-d" type="date" className="input" value={t.due ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, due: e.target.value || undefined })} /></div>
       <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
-      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดเตรียม ส่งงาน โพสต์) ที่ตารางโดยตรง</p>
+      <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ประชุม จัดเตรียม ส่งงาน โพสต์ภายใน โพสต์ภายนอก) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
     </Sheet>
