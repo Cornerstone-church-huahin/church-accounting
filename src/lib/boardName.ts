@@ -9,6 +9,6 @@ export function weekSpanTh(sunday: string): string {
   return `${d1}–${d2} ${monthShort(m2)} ${be(y2)}`
 }
 /** ชื่อไฟล์ที่อ่านออกเมื่อแชร์ในไลน์ — บอกชัดว่าแผ่นไหน ช่วงวันที่ไหน */
-export const weekFileName = (sunday: string, kind: 'board' | 'detail' = 'board') => `${kind === 'board' ? 'บอร์ดรายสัปดาห์' : 'ข้อมูลก่อนติดบอร์ด'} ${weekSpanTh(sunday)}.pdf`
+export const weekFileName = (sunday: string, kind: 'board' | 'detail' = 'board') => `รายงานประจำสัปดาห์${kind === 'board' ? '' : ' (ข้อมูลก่อนติดบอร์ด)'} ${weekSpanTh(sunday)}.pdf`
 export const monthFileName = (year: number, month: number) => `บอร์ดรายเดือน ${monthName(month)} ${be(year)}.pdf`
 export const yearFileName = (year: number) => `บอร์ดรายปี ${be(year)}.pdf`
