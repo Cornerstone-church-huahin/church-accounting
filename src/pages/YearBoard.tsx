@@ -6,7 +6,7 @@ import { useSettings } from '../lib/data'
 import { computeSeries } from '../lib/seriesLedger'
 import { rangeOf } from '../lib/weekLedger'
 import { be, fmtBaht } from '../lib/money'
-import { fundMonthly, yearStory } from '../lib/yearBoard'
+import { fundYear, yearStory } from '../lib/yearBoard'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
 
@@ -21,9 +21,10 @@ export default function YearBoard({ year, onBack }: { year: number; onBack?: () 
   const range = useMemo(() => rangeOf('year', year), [year])
   const months = useMemo(() => computeSeries({ ...input, range }, 'year'), [input, range])
   const weeks = useMemo(() => computeSeries({ ...input, range }, 'month'), [input, range])
-  const fm = useMemo(() => fundMonthly(bal.funds, input.types, year), [bal.funds, input.types, year])
+  const fy = useMemo(() => fundYear(bal.funds, input.types, year), [bal.funds, input.types, year])
+  const fm = fy.monthly
   const inn = months.reduce((a, x) => a + x.inTotal, 0), out = months.reduce((a, x) => a + x.outTotal, 0)
-  const fundIn = fm.reduce((a, x) => a + x.inn, 0), fundOut = fm.reduce((a, x) => a + x.out, 0)
+  const fundIn = fy.total.inn, fundOut = fy.total.out
   const circNet = inn - out
   const story = yearStory({ circNet, fundBalance: bal.fundTotal, total: bal.total }, (n) => m(n))
   const church = settings.churchName.split(' ')[0]
@@ -42,8 +43,12 @@ export default function YearBoard({ year, onBack }: { year: number; onBack?: () 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับในปีนี้</span><span className="num">{m(inn)}</span><span>จ่ายในปีนี้</span><span className="num">{m(out)}</span><b>ผลต่างในปีนี้ (รับ − จ่าย)</b><b className="num" style={{ color: circNet < 0 ? '#b3261e' : '#1b7f4b' }}>{m(circNet)}</b></div>
         </div>
         <div style={{ border: '2.5px solid #b8860b', borderRadius: 10, background: '#fff8e6', padding: '6px 10px' }}>
-          <b style={{ color: '#b8860b' }}>▲ 2) เงินกองทุน</b> <small className="muted">เงินวัตถุประสงค์ที่คริสตจักรเก็บรักษาไว้</small>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>รับถวายเข้ากองทุนในปีนี้</span><span className="num">{m(fundIn)}</span><span>จ่ายออกจากกองทุนในปีนี้</span><span className="num">{m(fundOut)}</span><b>เงินกองทุนคงเหลือจริง ณ วันนี้</b><b className="num" style={{ color: bal.fundTotal < 0 ? '#b3261e' : '#1b7f4b' }}>{m(bal.fundTotal)}</b></div>
+          <b style={{ color: '#b8860b' }}>▲ 2) เงินกองทุน</b> <small className="muted">เงินวัตถุประสงค์ที่คริสตจักรเก็บรักษาไว้ (เก็บสะสมมาตั้งแต่ก่อนปีนี้)</small>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '1px 12px', fontSize: 14 }}><span>เงินกองทุนยกมาต้นปี</span><span className="num">{m(fy.total.start)}</span><span>+ รับถวายเข้ากองทุนในปีนี้</span><span className="num">{m(fundIn)}</span><span>− จ่ายออกจากกองทุนในปีนี้</span><span className="num">{m(fundOut)}</span>{fy.total.other !== 0 && <><span>± เงินยืมระหว่างกอง/รายการอื่น</span><span className="num">{m(fy.total.other)}</span></>}<b>= เงินกองทุนคงเหลือจริง ณ วันนี้</b><b className="num" style={{ color: bal.fundTotal < 0 ? '#b3261e' : '#1b7f4b' }}>{m(bal.fundTotal)}</b></div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11, marginTop: 6 }} aria-label="เงินกองทุนแยกรายกองทุน">
+            <thead><tr>{['กองทุน', 'ยกมาต้นปี', 'รับ', 'จ่าย', 'คงเหลือ'].map((h) => <th key={h} style={{ border: '1px solid #c9b46a', background: '#f6e3b0', padding: 2 }}>{h}</th>)}</tr></thead>
+            <tbody>{fy.rows.filter((r) => r.start || r.inn || r.out || r.other || r.end).map((r) => <tr key={r.id}><td style={{ border: '1px solid #c9b46a', padding: '1px 4px' }}>{r.name}</td>{[r.start, r.inn, r.out, r.end].map((v, i) => <td key={i} className="num" style={{ border: '1px solid #c9b46a', padding: '1px 4px', textAlign: 'right', fontWeight: i === 3 ? 700 : 400, color: v < 0 ? '#b3261e' : undefined }}>{m(v)}</td>)}</tr>)}</tbody>
+          </table>
         </div>
         <div style={{ border: '2.5px solid #1b7f4b', borderRadius: 10, background: '#eef9f1', padding: '6px 10px' }}>
           <b style={{ color: '#1b7f4b' }}>● ภาพรวมเงินสดทั้งหมด ณ วันนี้</b> <small className="muted">เงินหมุนเวียน + เงินกองทุน</small>
