@@ -7,6 +7,7 @@ import { loanBalance } from '../lib/loans'
 import { computeSeries } from '../lib/seriesLedger'
 import { rangeOf } from '../lib/weekLedger'
 import { be, fmtBaht } from '../lib/money'
+import { yearFileName } from '../lib/boardName'
 import { fundYear, yearStory } from '../lib/yearBoard'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
@@ -47,7 +48,7 @@ export default function YearBoard({ year, onBack }: { year: number; onBack?: () 
   return (
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
-      <PdfTools els={() => (paper.current ? [paper.current] : [])} file={`board-year-${year}.pdf`} title={`บอร์ดรายปี ${be(year)}`} label="บอร์ดรายปี" />
+      <PdfTools els={() => (paper.current ? [paper.current] : [])} file={yearFileName(year)} title={`บอร์ดรายปี ${be(year)}`} label="บอร์ดรายปี" />
       <div ref={paper} style={{ background: '#fff', color: '#111', border: '1px solid #c3cbdb', borderRadius: 8, padding: 10, display: 'grid', gap: 10, marginTop: 8 }}>
         <div style={{ textAlign: 'center', background: '#1a2b4c', color: '#fff', borderRadius: 10, padding: '8px 6px', borderBottom: '5px solid #d4af37' }}>
           <div style={{ fontSize: 13 }}>{church}</div>
