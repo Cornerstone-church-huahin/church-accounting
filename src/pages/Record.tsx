@@ -8,6 +8,7 @@ import PdfTools from '../components/PdfTools'
 import PickDock, { SheetTick } from '../components/PickDock'
 import { useIncomeTypes, useLoans, useSettings } from '../lib/data'
 import { computeBalances } from '../lib/balances'
+import { weekFileName } from '../lib/boardName'
 import { fundRange } from '../lib/yearBoard'
 import { can } from '../lib/access'
 import { useRole } from '../lib/members'
@@ -60,7 +61,7 @@ export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /
     const L = computeLedger({ range, ...input, withFunds: false })
     return L.incRows.filter((r) => !r.key.startsWith('__') && boardLabel(r.key, r.label, input.types) === BOARD_OTHER)
   }, [byCategory, noTools, role, input, year, sunday])
-  const file = `${byCategory ? 'board' : 'notice-detail'}-${sunday}.pdf`
+  const file = weekFileName(sunday, byCategory ? 'board' : 'detail')
   return (
     <>
       <NoticePaper pagesRef={paper} church={church} sunday={sunday} n={n} closing={closing} variant={byCategory ? 'category' : undefined} />
