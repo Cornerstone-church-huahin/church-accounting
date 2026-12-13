@@ -44,3 +44,19 @@ export function yearStory(s: YearStory, fmt: (n: number) => string): string {
   }
   return `ปีนี้เงินหมุนเวียนรับมากกว่าจ่าย ${abs(s.circNet)} บาท เงินกองทุนคงเหลือ ${abs(s.fundBalance)} บาท ภาพรวมเงินสดทั้งหมด ${abs(s.total)} บาท`
 }
+
+/** ความเคลื่อนไหวเงินกองทุนในช่วงวันที่ (เช่น 1 สัปดาห์): รับ/จ่าย (ไม่นับเงินยืมระหว่างกอง/เงินกิจกรรม) และผลของเงินยืม */
+export function fundRange(funds: FundAccount[], types: IncomeType[], from: string, to: string): { inn: number; out: number; loan: number } {
+  const subs = activitySubIds(types)
+  let inn = 0, out = 0, loan = 0
+  for (const f of funds) {
+    const act = subs.get(f.id)
+    for (const mv of f.moves) {
+      if ((mv.subId && act?.has(mv.subId)) || mv.date < from || mv.date > to) continue
+      if (LOAN.test(mv.key)) loan += mv.amount
+      else if (mv.amount > 0) inn += mv.amount
+      else out -= mv.amount
+    }
+  }
+  return { inn, out, loan }
+}

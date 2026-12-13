@@ -6,7 +6,9 @@ import { BOARD_OTHER, STANDARD_BOARD, boardLabel, groupBoard, splitByChannel } f
 import NoticePaper from '../components/NoticePaper'
 import PdfTools from '../components/PdfTools'
 import PickDock, { SheetTick } from '../components/PickDock'
-import { useIncomeTypes, useSettings } from '../lib/data'
+import { useIncomeTypes, useLoans, useSettings } from '../lib/data'
+import { computeBalances } from '../lib/balances'
+import { fundRange } from '../lib/yearBoard'
 import { can } from '../lib/access'
 import { useRole } from '../lib/members'
 import { useBalances } from '../lib/useBalances'
@@ -14,7 +16,7 @@ import { computeLedger, rangeOf } from '../lib/weekLedger'
 import { expenseLines, weekNotice } from '../lib/notice'
 import { outLinesOf } from '../lib/report'
 import { isFundZone } from '../lib/funds'
-import { sheetSunday, sundaysOf, todayISO } from '../lib/money'
+import { addDays, sheetSunday, sundaysOf, todayISO } from '../lib/money'
 
 /**
  * ใบสรุปรายรับ-รายจ่ายประจำสัปดาห์ สำหรับติดบอร์ดประกาศ — คำนวณสดจากรายการรับ/จ่ายของสัปดาห์ที่เลือก (ตัวเดียวกับหน้า “สรุป/ภาพรวม”)
@@ -22,9 +24,16 @@ import { sheetSunday, sundaysOf, todayISO } from '../lib/money'
  */
 export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /** ให้หน้าที่ครอบ (บอร์ดรายเดือน) เก็บหน้ากระดาษไว้พิมพ์รวม */ pagesRef?: { current: HTMLDivElement[] }; /** ดูอย่างเดียว: ไม่มีแถบดาวน์โหลด/แชร์/พิมพ์ */ noTools?: boolean; year: number; sunday: string; /** ฉบับติดบอร์ด: รายจ่ายแสดงเป็นหมวด ไม่แสดงรายการละเอียด */ byCategory?: boolean }) {
   const { settings } = useSettings()
-  const { input: full } = useBalances(year)
+  const { input: full, opening } = useBalances(year)
+  const loans = useLoans()
   const input = useMemo(() => ({ ...full, income: full.income.filter((x) => !isFundZone(x)) }), [full])
   const church = settings.churchName.split(' ')[0]
+  const closing = useMemo(() => {
+    const ls = loans.items.filter((l) => !l.deleted && l.date <= sunday).map((l) => ({ ...l, repayments: l.repayments.filter((r) => r.date <= sunday) }))
+    const b = computeBalances({ ...full, opening, today: sunday, loans: ls })
+    const r = fundRange(b.funds, full.types, addDays(sunday, -6), sunday)
+    return { own: b.own.balance, fund: b.fundTotal, total: b.total, fundIn: r.inn, fundOut: r.out, loan: r.loan }
+  }, [full, opening, loans.items, sunday])
   const own = useRef<HTMLDivElement[]>([])
   const paper = (pagesRef ?? own) as React.MutableRefObject<HTMLDivElement[]>
   const role = useRole()
@@ -54,7 +63,7 @@ export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /
   const file = `${byCategory ? 'board' : 'notice-detail'}-${sunday}.pdf`
   return (
     <>
-      <NoticePaper pagesRef={paper} church={church} sunday={sunday} n={n} variant={byCategory ? 'category' : undefined} />
+      <NoticePaper pagesRef={paper} church={church} sunday={sunday} n={n} closing={closing} variant={byCategory ? 'category' : undefined} />
       {customs.length > 0 && (
         <section className="card no-print" aria-label="จัดหมวดรายรับที่เพิ่มเอง">
           <b className="small">🏷️ รายการที่เพิ่มเองในสัปดาห์นี้ (บนบอร์ดรวมเป็น “{BOARD_OTHER}”)</b>
