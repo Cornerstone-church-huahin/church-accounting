@@ -23,10 +23,11 @@ export default function MonthBoard({ year, onBack }: { year: number; onBack?: ()
       </div>
       {weeks.length === 0 ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
         <PdfTools els={els} file={`board-month-${year}-${String(m).padStart(2, '0')}.pdf`} title={`บอร์ด ${monthName(m)} ${be(year)}`} label={`บอร์ดรายเดือน ${monthName(m)}`} />
-        <p className="muted small no-print" style={{ margin: '0.2rem 0' }}>มี {weeks.length} สัปดาห์ในเดือนนี้ — ปุ่มด้านบนจะรวมทุกแผ่นเป็นไฟล์เดียว</p>
+        <p className="muted small no-print" style={{ margin: '0.2rem 0' }}>มี {weeks.length} สัปดาห์ในเดือนนี้ — ปุ่มด้านบนรวมทุกแผ่นเป็นไฟล์เดียว · แต่ละแผ่นมีปุ่มของตัวเองให้ส่งทีละแผ่น</p>
         {weeks.map((d, i) => (
           <section key={d} aria-label={`สัปดาห์ที่ ${i + 1}`} style={{ marginBottom: 12 }}>
             <b className="no-print">📅 สัปดาห์ที่ {i + 1}</b>
+            <PdfTools compact els={() => get(d).current.filter(Boolean)} file={`board-${d}.pdf`} title={`บอร์ดสัปดาห์ที่ ${i + 1} ${monthName(m)} ${be(year)}`} label={`บอร์ดสัปดาห์ที่ ${i + 1}`} />
             <BoardNotice year={year} sunday={d} byCategory noTools pagesRef={get(d)} />
           </section>))}
       </>}
