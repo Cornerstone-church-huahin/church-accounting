@@ -107,15 +107,17 @@ function OutTable({ p, noNames, catMode }: { p: Extract<Piece, { t: 'out' }>; no
 /** ใบสรุปรับ-จ่ายรายสัปดาห์สำหรับติดประกาศ — A4 แนวตั้งแบบเดียวกับใบ PDF (ขาว-ดำ พิมพ์ได้) · รายการจริงครบ เกินหน้าต่อแผ่นถัดไป */
 /** variant: 'evidence' = ฉบับเก็บเป็นหลักฐาน (ชื่อ/เงินเดือนรายคนครบ ทั้งตอนพิมพ์/PDF) · 'public' = ฉบับติดประกาศ/แชร์สมาชิก (ไม่มีชื่อบุคคล เงินเดือนรวมแถวเดียว) · ไม่ระบุ = ตามสิทธิ์ผู้ใช้ */
 /** รายงานเสนอที่ประชุม (ฉบับมีชื่อ): ใบสรุปเดียวกัน + เงินคริสตจักร ณ สิ้นสัปดาห์ + ต้องเบิก + เรื่องต้องติดตาม + ช่องลงนาม */
+/** เงินคงเหลือ ณ สิ้นสัปดาห์ + ความเคลื่อนไหวกองทุนของสัปดาห์ (สตางค์) */
+export interface Closing { own: number; fund: number; total: number; fundIn: number; fundOut: number; loan: number }
 export interface MeetingExtra { tiles: [string, string][]; withdraw: { totalC: number; totalF: number; total: number }; follow: string[] }
-export default function NoticePaper({ church, sunday, n: full, pagesRef, variant, meeting, tools }: { church: string; sunday: string; n: Notice; pagesRef: MutableRefObject<HTMLDivElement[]>; variant?: 'evidence' | 'public' | 'category'; meeting?: MeetingExtra; tools?: PaperTools }) {
+export default function NoticePaper({ church, sunday, n: full, pagesRef, variant, meeting, tools, closing }: { closing?: Closing; church: string; sunday: string; n: Notice; pagesRef: MutableRefObject<HTMLDivElement[]>; variant?: 'evidence' | 'public' | 'category'; meeting?: MeetingExtra; tools?: PaperTools }) {
   const detail = can(useRole(), 'detail')
   const cat = variant === 'category' // ฉบับติดบอร์ด: รายจ่ายเป็นหมวด (แถวใน n.out เป็นหมวดอยู่แล้ว)
   const evidence = variant === 'evidence'
   const pub = variant === 'public'
   const n = cat || evidence || (!pub && detail) ? full : { ...full, out: maskNoticeOut(full.out) } // ผู้นำ/สมาชิกเห็นเงินเดือนเป็นแถวรวม · แอดมิน/ผู้บันทึก/ผู้ตรวจเห็นรายคน
   const pcs = piecesOf(n)
-  const sig = `${n.inc.length}:${n.out.length}:${n.fund.length}:${meeting ? meeting.follow.length : -1}`
+  const sig = `${closing ? 1 : 0}:${n.inc.length}:${n.out.length}:${n.fund.length}:${meeting ? meeting.follow.length : -1}`
   pagesRef.current = []
   return (
     <div>
@@ -131,7 +133,7 @@ export default function NoticePaper({ church, sunday, n: full, pagesRef, variant
                   <span>รวมรายรับเงินหมุนเวียน</span><span className="num">{m(n.totalInc)}</span>
                   <span>หัก รวมรายจ่ายเงินหมุนเวียน</span><span className="num">{m(n.totalOut)}</span>
                   <b style={{ fontSize: 17 }}>{n.net >= 0 ? 'รับมากกว่าจ่าย' : 'จ่ายมากกว่ารับ'}</b><b className="num" style={{ fontSize: 17 }}>{n.net < 0 ? '−' : ''}{m(Math.abs(n.net))} บาท</b>
-                  <span style={{ gridColumn: '1 / -1', fontSize: 12.5, color: '#444', borderTop: '1px dashed #9aa6bd', paddingTop: 3, marginTop: 2 }}>ℹ️ ยอดนี้นับ<b>เฉพาะเงินหมุนเวียน</b>ของคริสตจักร ไม่เกี่ยวกับเงินกองทุน/เงินวัตถุประสงค์ ซึ่งแยกกันต่างหาก (ส่วนที่ 2)</span>
+                  <span style={{ gridColumn: '1 / -1', fontSize: 12.5, color: '#444', borderTop: '1px dashed #9aa6bd', paddingTop: 3, marginTop: 2 }}>ℹ️ สรุป<b>เงินหมุนเวียน</b>ของสัปดาห์นี้ <b>ยังไม่รวมเงินกองทุน</b> ซึ่งเป็นอีกส่วนหนึ่งต่างหาก (ดูส่วนที่ 2 และตารางรวมด้านล่าง)</span>
                 </div>
               </div>
             ) : (
@@ -139,7 +141,15 @@ export default function NoticePaper({ church, sunday, n: full, pagesRef, variant
                 <div className="zone__head" style={{ background: g.zone === 'circ' ? '#1a2b4c' : '#b8860b' }}>{g.zone === 'circ' ? `■ ส่วนที่ 1 · เงินหมุนเวียน (เงินที่คริสตจักรบริหารจัดการ)` : `▲ ส่วนที่ 2 · เงินกองทุน (เงินของแต่ละกองทุน คริสตจักรเก็บรักษาไว้ ไม่ใช่รายรับ-รายจ่ายของคริสตจักร)`}{g.cont ? ' · (ต่อ)' : ''}</div>
                 {g.pieces.map((p, i) => p.t === 'inc' ? <IncTable key={i} p={p} /> : p.t === 'out' ? <OutTable key={i} p={p} noNames={pub} catMode={cat} /> : null)}
               </div>
-            ))}{n.totalFund > 0 && <div aria-label="สรุปเงินถวายกองทุน" style={{ border: '2.5px dashed #b8860b', borderRadius: 6, background: '#fff8e6', padding: '8px 12px', marginTop: 10, display: 'grid', gridTemplateColumns: '1fr auto', gap: '2px 16px', fontWeight: 800, fontSize: 16 }}><span>รวมเงินถวายเข้ากองทุนตามวัตถุประสงค์ (รายงานให้ทราบ ไม่รวมในยอดเงินหมุนเวียน)</span><span className="num">{m(n.totalFund)}</span></div>}{meeting && <>
+            ))}{n.totalFund > 0 && <div aria-label="สรุปเงินถวายกองทุน" style={{ border: '2.5px dashed #b8860b', borderRadius: 6, background: '#fff8e6', padding: '8px 12px', marginTop: 10, display: 'grid', gridTemplateColumns: '1fr auto', gap: '2px 16px', fontWeight: 800, fontSize: 16 }}><span>รวมเงินถวายเข้ากองทุนตามวัตถุประสงค์ (รายงานให้ทราบ ไม่รวมในยอดเงินหมุนเวียน)</span><span className="num">{m(n.totalFund)}</span></div>}{closing && <div aria-label="เงินคงเหลือทั้งสิ้น" style={{ border: '2.5px solid #1b7f4b', borderRadius: 6, background: '#eef9f1', padding: '8px 12px', marginTop: 10, fontSize: 15 }}>
+              <b>เงินคงเหลือ ณ สิ้นสัปดาห์ (วันอาทิตย์ที่ {fmtDate(sunday)})</b>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '2px 16px', marginTop: 3 }}>
+                <span>เงินหมุนเวียนที่มี</span><span className="num">{m(closing.own)}</span>
+                <span>+ เงินกองทุนที่มี</span><span className="num">{m(closing.fund)}</span>
+                <b style={{ fontSize: 17, borderTop: '1.5px solid #1b7f4b', paddingTop: 2 }}>= คงเหลือเงินทั้งสิ้น</b><b className="num" style={{ fontSize: 17, borderTop: '1.5px solid #1b7f4b', paddingTop: 2 }}>{m(closing.total)}</b>
+              </div>
+              <div style={{ fontSize: 12.5, color: '#444', marginTop: 3 }}>เงินกองทุนสัปดาห์นี้: รับเข้า {m(closing.fundIn)} · จ่ายออก {m(closing.fundOut)}{closing.loan !== 0 ? ` · มีเงินยืมระหว่างกองทุน/ภายนอกที่เปลี่ยนยอดกองทุน ${closing.loan < 0 ? '−' : '+'}${m(Math.abs(closing.loan))}` : ''} (ไม่รวมเงินกิจกรรม)</div>
+            </div>}{meeting && <>
               <div aria-label="ต้องเบิกประจำสัปดาห์" style={{ border: '2px solid #5b3a8c', borderRadius: 6, background: '#f6f1fc', padding: '6px 12px', marginTop: 8, fontSize: 14, display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><b>ต้องเบิกสัปดาห์นี้ {m(meeting.withdraw.total)} บาท</b><span>หมุนเวียน {m(meeting.withdraw.totalC)} + กองทุน (เตรียมนำฝาก) {m(meeting.withdraw.totalF)}</span></div>
               <div aria-label="เรื่องต้องติดตาม" style={{ border: '1.5px solid #555', borderRadius: 6, padding: '4px 10px', marginTop: 8, fontSize: 12.5 }}><b>เรื่องต้องติดตาม</b>{meeting.follow.length === 0 ? <div>ไม่พบรายการค้างตามสถานะที่ระบบบันทึกไว้</div> : meeting.follow.map((f, i) => <div key={i}>• {f}</div>)}</div>
             </>}</FitBox>
