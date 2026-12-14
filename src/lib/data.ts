@@ -20,7 +20,7 @@ import { normCfg } from './schoolTimetable'
 import { planDoc, type PlanDoc } from './visitPlan'
 import { LETTER_KINDS, type LetterKindId } from './letterKinds'
 import { DEFAULT_EXPENSE_CATS, isLegacyCatId } from './expenseCats'
-import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, GravePerson, GravePay, GraveDonor, GraveGift, GraveAdvance, MediaJob, MediaLine, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
+import type { DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, GravePerson, GravePay, GraveDonor, GraveGift, GraveAdvance, MediaJob, MediaLine, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, CashDeposit, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
 
 const k = (n: string) => `acct.${n}.v1`
 
@@ -82,6 +82,7 @@ export const useExpenses = (year: number) => useSharedStore<ExpenseEntry>({ loca
 
 export const usePassbook = (year: number) => useSharedStore<PassbookLine>({ localKey: k(`passbook.${year}`), file: `passbook-${year}.json`, label: `สมุดบัญชี ${year}`, write: 'statement' })
 export const usePassbookScans = (year: number) => useSharedStore<PassbookScan>({ localKey: k(`passbookscans.${year}`), file: `passbook-scans-${year}.json`, label: `รูปสมุดบัญชี ${year}`, write: 'statement' })
+export const useCashDeposits = () => useSharedStore<CashDeposit>({ localKey: k('cashdeposits'), file: 'cash-deposits.json', label: 'เงินสดหมุนเวียนที่นำฝากแล้ว', write: 'statement' })
 export const useFundDeposits = () => useSharedStore<FundDeposit>({ localKey: k('funddeposits'), file: 'fund-deposits.json', label: 'เงินกองทุนที่นำฝากแล้ว', write: 'statement' })
 export const useWeekCloses = (year: number) => useSharedStore<WeekClose>({ localKey: k(`weekcloses.${year}`), file: `week-closes-${year}.json`, label: `ปิดยอดสัปดาห์ ${year}`, write: 'statement' })
 

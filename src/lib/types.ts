@@ -298,6 +298,8 @@ export interface FundDeposit extends SharedItem {
   /** วันที่นำฝากจริง */
   on: string
 }
+/** เงินสดหมุนเวียนของสัปดาห์ที่นำฝากเข้าบัญชีแล้ว (id = `สัปดาห์:own`) — บันทึกประวัติเท่านั้น ไม่มีผลต่อยอดบัญชี */
+export interface CashDeposit extends SharedItem { week: string; amount: number; on: string }
 /** ปิดยอดสัปดาห์ (id = วันอาทิตย์ของสัปดาห์) หลังตรวจกับสมุดบัญชีแล้ว */
 export interface WeekClose extends SharedItem {
   sunday: string

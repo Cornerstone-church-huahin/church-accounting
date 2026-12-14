@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import WeekBar from './WeekBar'
 import { can } from '../lib/access'
-import { useExpenses, useFuelPaid } from '../lib/data'
+import { useCashDeposits, useExpenses, useFuelPaid } from '../lib/data'
+import { useBalances } from '../lib/useBalances'
+import { useFundPending } from '../lib/useFundPending'
 import { useRole } from '../lib/members'
 import { fmtBaht, fmtDate, sheetSunday, sundaysOf, todayISO, weekRange } from '../lib/money'
 import { maskPending } from '../lib/maskPay'
@@ -28,6 +30,21 @@ export default function WithdrawPrep({ year }: { year: number }) {
   const done = detail ? w.paid : maskPending(w.paid)
   const rows = useMemo(() => groupByPerson([...circ, ...done].map((x) => ({ ...x, person: x.person }))), [circ, done])
   const [msg, setMsg] = useState('')
+  // ฝากแล้ว: หมุนเวียน = บันทึกประวัติรายสัปดาห์ · กองทุน = ใช้ชุดเดียวกับแท็บ “เตรียมนำฝาก” (ยอดเข้ากองทุนตั้งแต่ตอนบันทึกรับแล้ว ปุ่มนี้ไม่บวกลบซ้ำ)
+  const bal = useBalances(year)
+  const fp = useFundPending(bal.balances.funds)
+  const cash = useCashDeposits()
+  const canDep = can(role, 'statement')
+  const cid = `${sunday}:own`
+  const cdep = cash.items.find((x) => x.id === cid && !x.deleted)
+  const circLeft = cdep ? Math.max(0, w.depositCirc - cdep.amount) : w.depositCirc
+  const wkRows = fp.sum.rows.filter((r) => r.week === sunday && r.kind !== 'direct-unwithdrawn')
+  const fundRec = wkRows.reduce((a, r) => a + r.recorded, 0)
+  const fundLeft = wkRows.reduce((a, r) => a + r.pending, 0)
+  const olderRows = fp.sum.waiting.filter((r) => r.week < sunday)
+  const olderTotal = olderRows.reduce((a, r) => a + r.pending, 0)
+  const depRec = (r: { key: string; week: string; fundId: string; recorded: number }) => ({ id: r.key, updated: 0, week: r.week, fundId: r.fundId, amount: r.recorded, on: todayISO() })
+  const depDone = (ok: boolean, t: string) => setMsg(ok ? t : 'บันทึกไม่ได้ (ไม่มีสิทธิ์)')
 
   const setPaid = (it: WithdrawItem, paid: boolean) => {
     if (!it.id) return
@@ -53,9 +70,25 @@ export default function WithdrawPrep({ year }: { year: number }) {
       <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />
       <div className="prep__hero" role="status" aria-label="ต้องฝาก" style={{ background: '#1f6b4a' }}>
         <span>💚 ต้องฝากสัปดาห์นี้ (เงินสดรายรับ)</span>
-        <b className="num">{fmtBaht(w.depositTotal)} <small>บาท</small></b>
-        <div className="prep__split"><span className="prep__chip prep__chip--circ">■ หมุนเวียน {fmtBaht(w.depositCirc)}</span><span className="prep__chip prep__chip--fund">▲ กองทุน {fmtBaht(w.depositFund)}</span></div>
-        <span className="small">เงินโอนเข้าบัญชีแล้ว ไม่ต้องฝาก</span>
+        <b className="num">{fmtBaht(circLeft + fundLeft)} <small>บาท</small></b>
+        <div className="prep__split"><span className="prep__chip prep__chip--circ">■ หมุนเวียน {fmtBaht(circLeft)}</span><span className="prep__chip prep__chip--fund">▲ กองทุน {fmtBaht(fundLeft)}</span></div>
+        <span className="small">เงินโอนเข้าบัญชีแล้ว ไม่ต้องฝาก · ยอดที่เห็น = ที่ยังไม่ได้กด “ฝากแล้ว”</span>
+        <div style={{ display: 'grid', gap: 6, marginTop: 6, textAlign: 'left', fontSize: 14 }}>
+          {w.depositCirc > 0 && (
+            <div role="group" aria-label="สถานะฝาก เงินหมุนเวียน" style={{ background: '#fff', color: '#1a2b4c', borderRadius: 10, padding: '6px 10px' }}>
+              <b>■ เงินหมุนเวียน</b> {cdep
+                ? <>✅ ฝากแล้ว <b>{fmtBaht(cdep.amount)}</b> บาท เมื่อ {fmtDate(cdep.on)}{canDep && <> <button type="button" className="mini" onClick={() => cash.remove(cid)}>↩ ยกเลิก</button></>}{circLeft > 0 && <> · ยังไม่ได้ฝากเพิ่ม {fmtBaht(circLeft)}</>}</>
+                : <>⏳ รอฝาก <b>{fmtBaht(w.depositCirc)}</b> บาท{canDep && <> <button type="button" className="mini" aria-label="ฝากแล้ว เงินหมุนเวียน" onClick={() => depDone(cash.put([{ id: cid, updated: 0, week: sunday, amount: w.depositCirc, on: todayISO() }]), `✓ บันทึกว่าฝากเงินหมุนเวียน ${fmtBaht(w.depositCirc)} บาทแล้ว`)}>✓ ฝากแล้ว</button></>}</>}
+            </div>)}
+          {(wkRows.length > 0 || olderTotal > 0) && (
+            <div role="group" aria-label="สถานะฝาก เงินกองทุน" style={{ background: '#fff8e6', color: '#5a4300', borderRadius: 10, padding: '6px 10px' }}>
+              <b>▲ เงินกองทุน</b> {wkRows.length > 0 && (fundLeft === 0
+                ? <>✅ ฝากแล้ว <b>{fmtBaht(fundRec)}</b> บาท{wkRows[0].depositedOn ? ` เมื่อ ${fmtDate(wkRows[0].depositedOn)}` : ''}{canDep && <> <button type="button" className="mini" onClick={() => { wkRows.forEach((r) => fp.deposits.remove(r.key)) }}>↩ ยกเลิก</button></>}</>
+                : <>⏳ เตรียมฝาก <b>{fmtBaht(fundLeft)}</b> บาท (ถือเงินสดไว้ · ยอดเข้ากองทุนแล้ว)</>)}
+              {canDep && fundLeft > 0 && <> <button type="button" className="mini" aria-label="ฝากแล้ว เงินกองทุนสัปดาห์นี้" onClick={() => depDone(fp.deposits.put(wkRows.filter((r) => r.pending > 0).map(depRec)), `✓ บันทึกว่าฝากเงินกองทุนสัปดาห์นี้ ${fmtBaht(fundLeft)} บาทแล้ว`)}>✓ ฝากแล้ว สัปดาห์นี้</button></>}
+              {canDep && olderTotal > 0 && <div style={{ marginTop: 4 }}>ยังมีกองทุนค้างฝากจากสัปดาห์ก่อน {fmtBaht(olderTotal)} บาท ({olderRows.length} รายการ) <button type="button" className="mini" aria-label="ฝากแล้ว ทุกสัปดาห์ที่ค้าง" onClick={() => { if (window.confirm(`ทำเครื่องหมายว่าฝากแล้วทุกสัปดาห์ที่ค้างถึงสัปดาห์นี้ รวม ${fmtBaht(olderTotal + fundLeft)} บาท?`)) depDone(fp.deposits.put([...olderRows, ...wkRows.filter((r) => r.pending > 0)].map(depRec)), `✓ บันทึกว่าฝากเงินกองทุนที่ค้างทั้งหมด ${fmtBaht(olderTotal + fundLeft)} บาทแล้ว`) }}>✓ ฝากแล้ว ทั้งหมดที่ค้าง</button></div>}
+            </div>)}
+        </div>
       </div>
       <div className="prep__hero" role="status" aria-label="รวมต้องเบิก">
         <span>📋 ยังต้องเบิกสัปดาห์นี้ (ยังไม่จ่าย)</span>
