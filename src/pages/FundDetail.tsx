@@ -104,8 +104,14 @@ export default function FundDetailPage({ forceId }: { forceId?: string } = {}) {
   const lockedIds = lockedSubIds(t)
   const pickSubs = actMode ? activeSubs(t).filter((q) => !lockedIds.includes(q.id) && (!keeperOnly || keeperOnly.includes(q.id))) : undefined
   const formActs = actMode ? acts.filter((a) => !a.closed && (!keeperOnly || (pickSubs ?? []).some((q) => q.actId === a.id))) : []
+  const itemOps = (key: 'inItems' | 'outItems', noun: string): CatalogOps | undefined => canManage && t ? {
+    add: (name) => { const n = name.trim(); if (!n) return { error: 'ใส่ชื่อรายการ' }; const cur = t[key] ?? []; if (cur.some((x) => x.name === n)) return { error: 'มีชื่อนี้แล้ว' }; const id = newId('fi'); types.put([{ ...t, [key]: [...cur, { id, name: n }] }]); return { id } },
+    rename: (id, cur) => { const n = prompt(`แก้ชื่อรายการ${noun}`, cur)?.trim(); if (n && n !== cur) types.put([{ ...t, [key]: (t[key] ?? []).map((x) => (x.id === id ? { ...x, name: n } : x)) }]) },
+    remove: (id, nm) => { if (confirm(`ลบรายการ${noun} “${nm}” ของกองทุนนี้?\n(รายการที่บันทึกไว้แล้วยังอยู่ตามเดิม)`)) types.put([{ ...t, [key]: (t[key] ?? []).filter((x) => x.id !== id) }]) },
+  } : undefined
   const fund: FundScope = {
     id: f.id, name: f.name, balance: acct.balance,
+    inItems: t?.inItems ?? [], outItems: t?.outItems ?? [], inOps: itemOps('inItems', 'รับ'), outOps: itemOps('outItems', 'จ่าย'),
     loanMoves: sub === 'all' || sub === '' ? f.moves.filter(isLoanMove) : [],
     ...(actMode && formActs.length ? { acts: formActs, pickSubs } : {}),
     ...(subs.length || subOps ? { subs, subOps, lockedSubs: lockedSubIds(t), subsOnly: !!only, sub, subLabel: subName, subBal: { '': sum.central.balance, ...Object.fromEntries(sum.rows.map((r) => [r.id, r.acc.balance])) } } : {}),

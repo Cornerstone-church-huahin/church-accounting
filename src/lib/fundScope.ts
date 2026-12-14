@@ -1,4 +1,4 @@
-import type { ExpenseEntry, FundActivity, FundSub, IncomeEntry } from './types'
+import type { ExpenseEntry, FundActivity, FundItem, FundSub, IncomeEntry } from './types'
 import type { FundMove } from './fundAccounts'
 import type { CatalogOps } from '../components/CatalogManager'
 
@@ -7,6 +7,8 @@ export interface FundScope {
   id: string
   name: string
   balance: number
+  /** รายการรับ/จ่ายที่ตั้งเองของกองทุนนี้ + ปุ่มเพิ่ม/แก้ชื่อ/ลบ (เฉพาะผู้มีสิทธิ์ตั้งค่า) */
+  inItems?: FundItem[]; outItems?: FundItem[]; inOps?: CatalogOps; outOps?: CatalogOps
   /** รายการเงินยืม/คืน ของกองทุนนี้ (จาก fundAccounts: key ขึ้นต้น ln: lr: lb: lq:) — + เข้า · − ออก */
   loanMoves?: FundMove[]
   /** หมวดย่อยของกองทุน (ถ้ามี) · sub = หมวดที่กำลังดู/บันทึก (all = ทุกหมวด · '' = ส่วนกลาง) · subBal = ยอดคงเหลือแต่ละหมวด ('' = ส่วนกลาง) · subLabel = ชื่อหมวดที่แสดงบนหัวใบ */
