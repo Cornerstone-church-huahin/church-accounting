@@ -7,7 +7,7 @@ import StoredImage, { LocalImage } from './StoredImage'
 import CatalogManager, { type CatalogOps } from './CatalogManager'
 import { fmtDate, newId } from '../lib/money'
 import { expFiles, filesField } from '../lib/expFiles'
-import type { ExpenseCat, ExpenseEntry, FundActivity, FundSub, IncomeEntry, IncomeType } from '../lib/types'
+import type { ExpenseCat, ExpenseEntry, FundActivity, FundItem, FundSub, IncomeEntry, IncomeType } from '../lib/types'
 
 /**
  * ช่องเลือกหมวดของกองทุน (ต่อจากช่อง "รายการ") + เพิ่ม/แก้ชื่อ/ลบหมวดได้ในฟอร์ม — ว่าง = ส่วนกลาง
@@ -44,7 +44,8 @@ export function SubField({ id, subs, value, onChange, ops, noCentral, acts }: { 
 const intOrNull = (s: string) => { const n = parseInt(s.replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : null }
 
 /** แตะแถวในใบบันทึกการถวายเพื่อแก้ไข (หรือแตะแถวว่างเพื่อเพิ่ม) — ตารางในใบเปลี่ยนทันทีหลังบันทึก */
-export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, onClose, onManage, noteMode, onUpload, onDropPhoto, subs, defaultSub, subOps, subsOnly, acts }: {
+export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, onClose, onManage, noteMode, fundItems, itemOps, onUpload, onDropPhoto, subs, defaultSub, subOps, subsOnly, acts }: {
+  /** หน้ากองทุน: รายการรับที่ตั้งเองของกองทุนนี้ (เลือกแล้วใส่ในช่องรายละเอียด) + ปุ่มเพิ่ม/แก้/ลบ */ fundItems?: FundItem[]; itemOps?: CatalogOps
   subsOnly?: boolean; /** โหมดกิจกรรม: เลือกกิจกรรม → หมวด */ acts?: FundActivity[]
   /** กองทุนที่มีหมวด: ตัวเลือกหมวด + หมวดเริ่มต้น + เพิ่ม/ลบหมวด */ subs?: FundSub[]; defaultSub?: string; subOps?: CatalogOps
   /** แนบรูปหลักฐานได้หลายรูป: อัปโหลดทีละรูปแล้วคืนที่อยู่ไฟล์ · onDropPhoto = ลบไฟล์ที่เอาออกจาก repo */ onUpload?: (f: File) => Promise<{ path: string; name: string }>; onDropPhoto?: (path: string) => void
@@ -61,6 +62,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
   const [count, setCount] = useState(entry?.count ? String(entry.count) : '')
   const [amount, setAmount] = useState<number | null>(entry?.amount ?? null)
   const [err, setErr] = useState('')
+  const [itemSel, setItemSel] = useState(() => fundItems?.find((x) => x.name === (entry?.note ?? ''))?.id ?? '')
   const [subId, setSubId] = useState(entry?.subId ?? defaultSub ?? '')
   const [kept, setKept] = useState(entry?.photos ?? [])
   const [picks, setPicks] = useState<File[]>([])
@@ -109,6 +111,13 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
       <div className="field"><label htmlFor="ire-type">รายการ</label><select id="ire-type" className="input" value={typeId} onChange={(e) => { const prev = nameOf(typeId); setTypeId(e.target.value); if (!label.trim() || label.trim() === prev) setLabel(nameOf(e.target.value)) }}>{opts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
         {onManage && <CatalogManager noun="รายการรับ" items={opts} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setLabel(n.trim()); return r } }} onAdded={setTypeId} />}</div>
       {(subs?.length || subOps) && <SubField id="ire-sub" subs={subs ?? []} value={subId} onChange={setSubId} ops={subOps} noCentral={subsOnly} acts={acts} />}
+      {fundItems && (
+        <div className="field"><label htmlFor="ire-item">รายการรับของกองทุนนี้</label>
+          <select id="ire-item" className="input" value={itemSel} onChange={(e) => { setItemSel(e.target.value); const it = fundItems.find((x) => x.id === e.target.value); if (it) setLabel(it.name) }}>
+            <option value="">— พิมพ์เองด้านล่าง —</option>{fundItems.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          {itemOps && <CatalogManager noun="รายการรับของกองทุน" items={fundItems} ops={{ ...itemOps, add: (n) => { const r = itemOps.add(n); if (!('error' in r)) setLabel(n.trim()); return r } }} onAdded={setItemSel} />}</div>
+      )}
       <div className="field"><label htmlFor="ire-label">{noteMode ? 'รายละเอียด (พิมพ์อะไรก็ได้ เช่น ยกยอดมา)' : 'ชื่อรายการ (แก้ข้อความได้ — พิมพ์ชื่อใหม่ถ้าไม่มีในตัวเลือก)'}</label><input id="ire-label" className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={noteMode ? 'เช่น ยกยอดมา' : 'เช่น ถวายค่าไฟ'} />
         {!noteMode && typeId && label.trim() && label.trim() !== nameOf(typeId) && (
           <p className="small muted" role="note" style={{ margin: '0.25rem 0 0' }}>ข้อความนี้เก็บเป็นชื่อของแถวนี้ — ยังนับเป็นหมวด “{nameOf(typeId)}” (ไม่สร้างรายการใหม่ · ใบติดบอร์ดไม่แสดงชื่อ)</p>
@@ -133,7 +142,8 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
 }
 
 /** แตะแถวในใบเบิก-จ่ายเงินสดเพื่อแก้ไข (หรือแตะแถวว่างเพื่อเพิ่ม) */
-export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, onClose, onManage, onUpload, onDropFile, subs, defaultSub, subOps, subsOnly, acts }: {
+export function ExpenseRowEditor({ fundItems, entry, cats, defaultDate, onSave, onDelete, onClose, onManage, onUpload, onDropFile, subs, defaultSub, subOps, subsOnly, acts }: {
+  /** หน้ากองทุน: รายการจ่ายที่ตั้งเองของกองทุนนี้ (แทนรายการจ่ายของเงินหมุนเวียน) */ fundItems?: FundItem[]
   subsOnly?: boolean; /** โหมดกิจกรรม: เลือกกิจกรรม → หมวด */ acts?: FundActivity[]
   /** กองทุนที่มีหมวด: ตัวเลือกหมวด + หมวดเริ่มต้น + เพิ่ม/ลบหมวด */ subs?: FundSub[]; defaultSub?: string; subOps?: CatalogOps
   /** แนบรูปบิล/สลิปเป็นหลักฐาน (อัปโหลดแล้วคืนที่เก็บรูป) · แนบได้หลายไฟล์ */ onUpload?: (f: File) => Promise<{ path: string; name: string }>
@@ -142,10 +152,10 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
 
   entry: ExpenseEntry | null; cats: ExpenseCat[]; defaultDate: string; onSave: (e: ExpenseEntry) => string | null; onDelete?: (e: ExpenseEntry) => void; onClose: () => void
 }) {
-  const items = cats.filter((c) => c.kind === 'group' && (c.active || c.id === entry?.catId))
+  const items: { id: string; name: string }[] = fundItems ?? cats.filter((c) => c.kind === 'group' && (c.active || c.id === entry?.catId))
   const [date, setDate] = useState(entry?.date ?? defaultDate)
-  const [catId, setCatId] = useState(entry?.catId ?? (entry ? '' : items[0]?.id ?? ''))
-  const [desc, setDesc] = useState(entry?.desc ?? items[0]?.name ?? '')
+  const [catId, setCatId] = useState(fundItems ? (items.find((x) => x.name === entry?.desc)?.id ?? '') : entry?.catId ?? (entry ? '' : items[0]?.id ?? ''))
+  const [desc, setDesc] = useState(entry?.desc ?? (fundItems ? '' : items[0]?.name ?? ''))
   const [amount, setAmount] = useState<number | null>(entry?.amount ?? null)
   const [note, setNote] = useState(entry?.requester ?? entry?.note ?? '')
   const [payee, setPayee] = useState(entry?.who ?? '')
@@ -167,7 +177,7 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
     const { requester: _r, who: _w, catId: _c, biller: _b, subId: _s, file: _f, files: _fs, ...rest } = entry ?? ({} as ExpenseEntry)
     void _r; void _w; void _c; void _b; void _s; void _f; void _fs
     const e = { ...rest, id: entry?.id ?? newId('ex'), updated: 0, channel: entry?.channel ?? 'manual', date, amount, desc: desc.trim(), status: entry?.status ?? 'paid', paidDate: entry?.paidDate ?? date, method: entry?.method ?? 'cash',
-      ...(catId ? { catId } : {}), ...(note.trim() ? { requester: note.trim() } : {}), ...(payee.trim() ? { who: payee.trim() } : {}), ...(biller ? { biller } : {}), ...filesField(files), ...(subs?.length ? { subId } : {}) } as ExpenseEntry
+      ...(catId && !fundItems ? { catId } : {}), ...(note.trim() ? { requester: note.trim() } : {}), ...(payee.trim() ? { who: payee.trim() } : {}), ...(biller ? { biller } : {}), ...filesField(files), ...(subs?.length ? { subId } : {}) } as ExpenseEntry
     const r = onSave(e)
     if (r) return setErr(r)
     for (const p of expFiles(entry)) if (!kept.some((k) => k.path === p.path)) onDropFile?.(p.path)
@@ -176,11 +186,11 @@ export function ExpenseRowEditor({ entry, cats, defaultDate, onSave, onDelete, o
   return (
     <Sheet title={entry ? 'แก้ไขรายการในใบเบิก-จ่ายเงินสด' : 'เพิ่มรายการในใบเบิก-จ่ายเงินสด'} onClose={onClose}>
       <div className="field"><label htmlFor="ere-date">วันที่</label><input id="ere-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div className="field"><label htmlFor="ere-item">หมวด/รายการที่ตั้งไว้</label>
+      <div className="field"><label htmlFor="ere-item">{fundItems ? 'รายการจ่ายของกองทุนนี้' : 'หมวด/รายการที่ตั้งไว้'}</label>
         <select id="ere-item" className="input" value={catId} onChange={(e) => { setCatId(e.target.value); const c = items.find((x) => x.id === e.target.value); if (c) setDesc(c.name) }}>
-          <option value="">— ไม่ระบุหมวด —</option>{items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="">{fundItems ? '— พิมพ์เองด้านล่าง —' : '— ไม่ระบุหมวด —'}</option>{items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        {onManage && <CatalogManager noun="รายการจ่าย" items={items} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setDesc(n.trim()); return r } }} onAdded={setCatId} />}</div>
+        {onManage && <CatalogManager noun={fundItems ? 'รายการจ่ายของกองทุน' : 'รายการจ่าย'} items={items} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setDesc(n.trim()); return r } }} onAdded={setCatId} />}</div>
       {(subs?.length || subOps) && <SubField id="ere-sub" subs={subs ?? []} value={subId} onChange={setSubId} ops={subOps} noCentral={subsOnly} acts={acts} />}
       <div className="field"><label htmlFor="ere-desc">รายการ (แก้ข้อความได้)</label><input id="ere-desc" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       <div className="field"><label>จำนวนเงิน (บาท)</label><MoneyInput value={amount} onChange={setAmount} /></div>
