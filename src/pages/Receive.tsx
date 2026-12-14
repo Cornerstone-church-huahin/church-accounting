@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom'
 import SheetEntryList from '../components/SheetEntryList'
 import { IncomeRowEditor } from '../components/RowEditors'
 import AttachViewer from '../components/AttachViewer'
-import { IncomeSheetPaper } from '../components/PaperSheets'
+import { IncomeSheetPaper, monthHeading } from '../components/PaperSheets'
 import { IncomeScan } from '../components/PaperScan'
 import ManualIncome from '../components/ManualIncome'
 import { downloadPdf } from '../lib/pdf'
@@ -45,7 +45,7 @@ const kindOf = (x: IncomeEntry): 'sheet' | 'slip' | 'unknown' | 'manual' =>
 const byDateDesc = (a: IncomeEntry, b: IncomeEntry) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.updated - a.updated)
 
 /** โหมด "รับ": ช่อง 1 บันทึกด้วยมือ · 2 บันทึกสลิป · 3 ใบบันทึกการถวาย → รวมเป็นใบสรุปรายสัปดาห์ (4) ใบเดียว */
-export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบบันทึกการถวายรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: รับของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) */ fund?: FundScope }) {
+export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; /** หน้ากองทุน: ใบรายเดือน “YYYY-MM” (แทนรายสัปดาห์) */ month?: string; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบบันทึกการถวายรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: รับของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) */ fund?: FundScope }) {
   const role = useRole()
   const inc = useIncome(year)
   const passbook = usePassbook(year)
@@ -94,7 +94,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
   }
   const allEnt = useMemo(() => inc.items.filter((x) => !x.roundId && (fid ? x.typeId === fid && inSub(x) : !isFundZone(x))).sort(byDateDesc), [inc.items, fid, fcat])
   const scopeTypes = useMemo(() => (fid ? types.list.filter((t) => t.id === fid) : types.list), [types.list, fid])
-  const week = useMemo(() => allEnt.filter((x) => sheetSunday(x.date) === sunday), [allEnt, sunday])
+  const week = useMemo(() => allEnt.filter((x) => (month ? x.date.startsWith(month) : sheetSunday(x.date) === sunday)), [allEnt, sunday, month])
   const byDateF = (a: SheetFile, b: SheetFile) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.updated - a.updated)
   const weekFiles = files.items.filter((f) => sheetSunday(f.date) === sunday).sort(byDateF)
   const allFiles = [...files.items].sort(byDateF)
@@ -112,7 +112,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
   } : undefined
   const loanList = useLoans().items
   const loanLines = useMemo(() => (fund || fid ? [] : weekLoanLines(loanList, (d) => sheetSunday(d) === sunday, (id) => types.byId(id ?? '')?.name ?? 'กองทุนที่ถูกลบ')), [loanList, types.list, sunday, fund, fid])
-  const loanRows = useMemo(() => (fund && (fcat === 'all' || fcat === '') ? loanIncomeRows(fund).filter((x) => sheetSunday(x.date) === sunday) : []), [fund, sunday, fcat])
+  const loanRows = useMemo(() => (fund && (fcat === 'all' || fcat === '') ? loanIncomeRows(fund).filter((x) => (month ? x.date.startsWith(month) : sheetSunday(x.date) === sunday)) : []), [fund, sunday, fcat, month])
   // ใบบันทึกการถวายรายสัปดาห์: รายการบันทึกมือ + สลิปโอนที่สแกนเข้าระบบ (แสดงเป็น “ประเภท + รหัสสมาชิก” ไม่แสดงชื่อ)
   const weekSheet = week.filter((x) => kindOf(x) === 'manual' || kindOf(x) === 'slip')
   const slips = lst.filter((x) => kindOf(x) === 'slip' || kindOf(x) === 'unknown')
@@ -203,7 +203,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
     <>
       {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
       <div className="no-print">
-        <IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={[...weekSheet, ...loanRows]} loanLines={loanLines} types={scopeTypes} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} sunday={sunday} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onRowClick={canWrite ? (x) => { if (x?.id.startsWith('l')) return; if (x && kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) } : undefined} />
+        <IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={[...weekSheet, ...loanRows]} loanLines={loanLines} types={scopeTypes} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} sunday={sunday} headingText={month ? monthHeading(month) : undefined} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onRowClick={canWrite ? (x) => { if (x?.id.startsWith('l')) return; if (x && kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) } : undefined} />
         {canWrite && !fid && !compact && <p className="muted small sheethint">แตะแถวในใบเพื่อแก้ไข หรือแตะแถวว่างเพื่อเพิ่มรายการ · เปลี่ยนสัปดาห์ด้วยลูกศรด้านบน ใบจะเปลี่ยนตาม</p>}
         {!fid && !compact && <SheetEntryList title="รายการในใบนี้ (เรียงตามวันที่)" canWrite={canWrite} items={weekSheet.map((x) => ({ id: x.id, date: x.date, updated: x.updated, title: typeName(x.typeId) + (fid && x.note ? ` · ${x.note}` : ''), sub: `${x.method === 'transfer' ? 'โอน' : 'เงินสด'}${x.count ? ` · ${x.count} ${x.method === 'transfer' ? 'ครั้ง' : 'ซอง'}` : ''}${x.photos?.length ? ` · 📎 ${x.photos.length} รูป` : ''}`, amount: x.amount }))}
           onEdit={(id) => { const x = weekSheet.find((e) => e.id === id); if (!x) return; if (kindOf(x) === 'slip') setForm({ entry: x, preset: 'slip' }); else setRowEdit({ entry: x }) }} onDelete={(id) => { const x = weekSheet.find((e) => e.id === id); if (x) delEntry(x) }} />}
@@ -224,7 +224,7 @@ export default function Receive({ year, fund, view, weekCtl, hideWeekBar, compac
       {slipList && <SlipSharePicker entries={allEnt.filter((x) => kindOf(x) === 'slip' && !!x.slip)} sunday={sunday} typeName={typeName} donorOf={donorOf} onOpen={(x) => { setSlipList(false); setMaskFor(x) }} onClose={() => setSlipList(false)} />}
       {scanFiles && <IncomeScan files={scanFiles} from={addDays(sunday, -6)} to={sunday} sunday={sunday} year={year} types={scopeTypes} existing={inc.items} onClose={() => setScanFiles(null)} onSave={(es) => { const ok = putInc(es); if (ok) goWeek(es[0].date); return ok }} />}
       {viewAtt && <AttachViewer title={`${viewAtt.note || fmtDate(viewAtt.date)} · ${fmtBaht(viewAtt.amount)} บาท`} files={[...(viewAtt.slip ? [viewAtt.slip] : []), ...(viewAtt.photos ?? [])]} onClose={() => setViewAtt(null)} />}
-      {rowEdit && <IncomeRowEditor subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onUpload={canWrite ? uploadPic : undefined} onDropPhoto={(p) => void dropFile(p)} onManage={incomeOps} noteMode={!!fid} entry={rowEdit.entry} types={scopeTypes} defaultDate={(() => { const t = todayISO(); return sheetSunday(t) === sunday ? t : sunday })()} onClose={() => setRowEdit(null)} onDelete={delEntry}
+      {rowEdit && <IncomeRowEditor subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onUpload={canWrite ? uploadPic : undefined} onDropPhoto={(p) => void dropFile(p)} onManage={incomeOps} noteMode={!!fid} entry={rowEdit.entry} types={scopeTypes} defaultDate={(() => { const t = todayISO(); if (month) return t.startsWith(month) ? t : `${month}-01`; return sheetSunday(t) === sunday ? t : sunday })()} onClose={() => setRowEdit(null)} onDelete={delEntry}
         onSave={(e) => { if (yearOf(e.date) !== year) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!putInc([e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; goWeek(e.date); return null }} />}
 
       {!fid && !compact && <div className="subtabs no-print" role="tablist" aria-label="ช่องบันทึกเงินรับ">

@@ -9,7 +9,7 @@ import CatOptions from '../components/CatOptions'
 import CaptureBar from '../components/CaptureBar'
 import SheetEntryList from '../components/SheetEntryList'
 import { ExpenseRowEditor } from '../components/RowEditors'
-import { VoucherPaper } from '../components/PaperSheets'
+import { VoucherPaper, monthHeading } from '../components/PaperSheets'
 import { VoucherScan } from '../components/PaperScan'
 import ManualExpense from '../components/ManualExpense'
 import StoredImage, { LocalImage } from '../components/StoredImage'
@@ -55,7 +55,7 @@ const effDate = (x: ExpenseEntry) => (x.channel === 'manual' || x.derived === 'f
 const byDateDesc = (a: ExpenseEntry, b: ExpenseEntry) => (effDate(a) < effDate(b) ? 1 : effDate(a) > effDate(b) ? -1 : b.updated - a.updated)
 
 /** โหมด "จ่าย": 1 บันทึกด้วยมือ · 2 วางบิล · 3 สำรองจ่าย · 4 รวมจ่าย (หักลบกับรายรับในแท็บสรุป) */
-export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบเบิก-จ่ายเงินสดรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: จ่ายของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) — balance = ยอดคงเหลือกองทุน */ fund?: FundScope }) {
+export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; /** หน้ากองทุน: ใบรายเดือน “YYYY-MM” (แทนรายสัปดาห์) */ month?: string; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบเบิก-จ่ายเงินสดรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: จ่ายของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) — balance = ยอดคงเหลือกองทุน */ fund?: FundScope }) {
   const role = useRole()
   const expRaw = useExpenses(year)
   const fuelItems = useFuelExpenses(year) // ค่าน้ำมันรถส่วนตัวที่ระบบคำนวณให้ (ค้างจ่าย/รอคืนเงิน) — แก้ไม่ได้ ทำได้แค่กดจ่ายคืนแล้ว
@@ -125,10 +125,10 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     : { range, income: income.items.filter((x) => !isFundZone(x)), rounds: rounds.items, vouchers: vouchers.items, lines: lines.items, funds: funds.items, entries: entries.items, types: types.list, cats: cats.list, expenses: exp.items, passbook: passbook.items }
   // สรุป 3 กรอบใต้ใบ: รับ/จ่ายของสัปดาห์ (ทุกช่องทาง เฉพาะเงินหมุนเวียน) + เงินหมุนเวียนคงเหลือ ณ สิ้นสัปดาห์ (ไม่เกินวันนี้)
   const dataKey = [passbook.items, income.items, rounds.items, vouchers.items, lines.items, funds.items, entries.items, types.list, cats.list, exp.items]
-  const weekL = useMemo(() => computeLedger(ledgerArgs(rangeOf('week', year, { sunday }))), [year, sunday, fid, ...dataKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const weekL = useMemo(() => computeLedger(ledgerArgs(month ? rangeOf('month', year, { month: Number(month.slice(5, 7)) }) : rangeOf('week', year, { sunday }))), [year, sunday, month, fid, ...dataKey]) // eslint-disable-line react-hooks/exhaustive-deps
   // สรุปสุทธิ (รับ − จ่าย เงินหมุนเวียน) ของเดือนและปีที่สัปดาห์นี้อยู่
   const monthNo = Number(sunday.slice(5, 7))
-  const weekRange = rangeOf('week', year, { sunday })
+  const weekRange = month ? rangeOf('month', year, { month: Number(month.slice(5, 7)) }) : rangeOf('week', year, { sunday })
   // เงินยืม/คืนของกองทุนนี้ (ถ้ามี) นับเป็นเงินเข้า/ออกของช่วงนั้นด้วย — ให้ตรงกับแถวในใบและยอดคงเหลือกองทุน
   const netOf = (L: typeof weekL, r: { from: string; to: string }) => { const lf = loanFlows(fund, r.from, r.to); return L.inSum.cash + L.inSum.transfer - L.outSum.cash - L.outSum.transfer - L.outSum.pending + lf.inn - lf.out }
   const ledgerOf = (range: { from: string; to: string }) => computeLedger(ledgerArgs(range))
@@ -142,7 +142,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
   const wd = useMemo(() => fid ? null : computeWeekWithdraw({ expenses: exp.items, income: income.items, rounds: rounds.items, passbook: passbook.items, types: types.list, cats: cats.list, loans: loansAll.items, fundWd: fundWd.items }, year, sunday), [fid, fundWd.items, exp.items, income.items, rounds.items, passbook.items, types.list, cats.list, loansAll.items, year, sunday]) // ชุดคำนวณเดียวกับหน้า เตรียมเบิก
   const fundOut = wd ? wd.fund : []
   const fundRowsE: ExpenseEntry[] = fundOut.map((f, i) => ({ id: `fx:${i}`, channel: 'manual', date: sunday, amount: f.amount, desc: f.name, status: 'paid', updated: 1e15 + i }) as ExpenseEntry)
-  const inWeek = (x: ExpenseEntry) => sheetSunday(effDate(x)) === sunday
+  const inWeek = (x: ExpenseEntry) => (month ? effDate(x).startsWith(month) : sheetSunday(effDate(x)) === sunday)
   const of = (c: Channel) => all.filter((x) => x.channel === c && (allWeeks || inWeek(x)))
   const ofAll = (c: Channel) => all.filter((x) => x.channel === c)
   // แถวในใบเบิก-จ่ายเงินสด: รายการบันทึกด้วยมือ + วางบิล/สำรองจ่าย (หมายเหตุขึ้นว่า วางบิล/สำรองจ่าย · ชื่อผู้นำบิลมาเบิก/ผู้สำรอง · รอเบิก)
@@ -185,7 +185,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
   }
   const del = (x: ExpenseEntry) => { if (confirm(`ลบรายการ ${x.desc || catName(x.catId)} ${fmtBaht(x.amount)} ?`) && exp.remove(x.id)) for (const f of expFiles(x)) void dropFile(f.path) }
 
-  const weekDefaultDate = (() => { const t = todayISO(); return sheetSunday(t) === sunday ? t : sunday })()
+  const weekDefaultDate = (() => { const t = todayISO(); if (month) return t.startsWith(month) ? t : `${month}-01`; return sheetSunday(t) === sunday ? t : sunday })()
   const card = (x: ExpenseEntry) => (
     <li key={x.id} style={{ display: 'block', padding: '0.4rem 0', borderBottom: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
@@ -260,7 +260,7 @@ export default function Pay({ year, fund, view, weekCtl, hideWeekBar, compact, f
     <>
       {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
       <div className="no-print">
-        <VoucherPaper church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} entries={[...weekAll.map(sheetOf), ...(fund && (fcat === 'all' || fcat === '') ? loanExpenseRows(fund).filter((x) => sheetSunday(x.date) === sunday) : [])]} sunday={sunday} summary={weekSummary} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onFileClick={(x) => expFiles(x).length > 0 && setViewer({ files: expFiles(x), title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} onRowClick={canWrite ? (x) => { if (x && /^(fx:|l[nrbq]:)/.test(x.id)) return; const o = x && all.find((e) => e.id === x.id); if (o?.derived) { if (o.status === 'open') setPayFor(o); return } if (o && o.channel !== 'manual') setForm({ entry: o, channel: o.channel }); else setRowEdit({ entry: o ?? null }) } : undefined} />
+        <VoucherPaper church={settings.churchName.split(' ')[0]} fundRows={fundRowsE} scope={fund ? `${fund.name}${fund.subLabel ? ` · ${fund.subLabel}` : ''}` : undefined} entries={[...weekAll.map(sheetOf), ...(fund && (fcat === 'all' || fcat === '') ? loanExpenseRows(fund).filter((x) => (month ? x.date.startsWith(month) : sheetSunday(x.date) === sunday)) : [])]} sunday={sunday} headingText={month ? monthHeading(month) : undefined} summary={month ? { ...weekSummary, period: 'month' as const } : weekSummary} withShare={compact} fourTools={fourTools} onScan={canWrite && !fid && !compact ? setScanFiles : undefined} onFileClick={(x) => expFiles(x).length > 0 && setViewer({ files: expFiles(x), title: [x.desc, x.biller || x.who].filter(Boolean).join(' · ') })} onRowClick={canWrite ? (x) => { if (x && /^(fx:|l[nrbq]:)/.test(x.id)) return; const o = x && all.find((e) => e.id === x.id); if (o?.derived) { if (o.status === 'open') setPayFor(o); return } if (o && o.channel !== 'manual') setForm({ entry: o, channel: o.channel }); else setRowEdit({ entry: o ?? null }) } : undefined} />
         {canWrite && !fid && !compact && <p className="muted small sheethint">แตะแถวในใบเพื่อแก้ไข หรือแตะแถวว่างเพื่อเพิ่มรายการ · เปลี่ยนสัปดาห์ด้วยลูกศรด้านบน ใบจะเปลี่ยนตาม</p>}
         {!fid && !compact && <SheetEntryList title="รายการในใบนี้ (เรียงตามวันที่)" canWrite={canWrite} items={weekAll.map(sheetOf).map((x) => ({ id: x.id, date: x.date, updated: x.updated, title: x.desc || catName(x.catId), sub: [x.requester || x.note, x.biller ? `ผู้วางบิล ${x.biller}` : '', x.who ? `ผู้รับเงิน ${x.who}` : '', expFiles(x).length ? '📎' : ''].filter(Boolean).join(' · '), amount: x.amount }))}
           onEdit={(id) => { const x = all.find((e) => e.id === id); if (!x || x.derived) return; if (x.channel === 'manual') setRowEdit({ entry: x }); else setForm({ entry: x, channel: x.channel }) }} onDelete={(id) => { const x = all.find((e) => e.id === id); if (x && !x.derived) del(x) }} />}
