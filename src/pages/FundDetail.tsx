@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { fmtBaht, fmtDate, newId, sheetSunday, sundaysOf, todayISO } from '../lib/money'
-import WeekBar from '../components/WeekBar'
+import { be, fmtBaht, fmtDate, monthName, newId, todayISO } from '../lib/money'
 import PickDock, { SheetTick } from '../components/PickDock'
 import { useYear } from '../lib/year'
 import DebtBanner from '../components/DebtBanner'
@@ -39,11 +38,10 @@ export default function FundDetailPage({ forceId }: { forceId?: string } = {}) {
   const [catOpen, setCatOpen] = useState(false) // เปิด/ปิดส่วนจัดการหมวด (ปิดไว้ก่อนให้หน้าไม่ยาว)
   const [picked, setPicked] = useState<string[]>([]) // แผ่นงานที่ติ๊กไว้ (in · out · fin · fout)
   const sheetsBox = useRef<HTMLDivElement>(null)
-  const sundays = useMemo(() => sundaysOf(year), [year])
-  const [sunday, setSunday] = useState(() => {
-    const d = sheetSunday(todayISO())
-    return sundays.includes(d) ? d : (sundays.filter((x) => x <= todayISO()).pop() ?? sundays[0])
-  })
+  // ใบของกองทุนเป็นรายเดือน (กองทุนมีรายการไม่มาก ไม่ต้องแยกรายสัปดาห์)
+  const [mo, setMo] = useState(() => { const t = todayISO(); return t.startsWith(`${year}-`) ? Number(t.slice(5, 7)) : 1 })
+  const month = `${year}-${String(mo).padStart(2, '0')}`
+  const sunday = month + '-01'
   const { settings } = useSettings()
   const role = useRole()
   const [pick, setPick] = useState<string | null>(null)
@@ -268,14 +266,19 @@ export default function FundDetailPage({ forceId }: { forceId?: string } = {}) {
       )}
       {act && subs.length === 0 && <p className="empty no-print" role="status">กิจกรรมนี้ยังไม่มีหมวด{canManage ? ' — เพิ่มหมวด (เช่น พืชผัก โต๊ะจีน) ที่ช่องด้านบนก่อนจึงจะบันทึกรับ-จ่ายได้' : ' — แจ้งแอดมินให้เพิ่มหมวดก่อน'}</p>}
       {!(act && subs.length === 0) && <div className="fullmode fundsheets" ref={sheetsBox}>
-        <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />
+        <div className="no-print weekbar" style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <button type="button" className="mini" aria-label="เดือนก่อน" disabled={mo <= 1} onClick={() => setMo(mo - 1)}>‹</button>
+          <div className="weekbar__title" style={{ textAlign: 'center', lineHeight: 1.25 }}><b>เดือน{monthName(mo)} {be(year)}</b><br /><span className="small">ใบบันทึกรายเดือน</span></div>
+          <select className="mini" aria-label="เลือกเดือน" value={mo} onChange={(e) => setMo(Number(e.target.value))}>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</select>
+          <button type="button" className="mini" aria-label="เดือนถัดไป" disabled={mo >= 12} onClick={() => setMo(mo + 1)}>›</button>
+        </div>
         <section className="record__sec record__sec--in" aria-label="รายรับ" data-sheet="in" data-sel={on('in') ? '1' : undefined}>
           <h2 className="record__h record__h--in">รายรับ <small>ใบบันทึกการถวาย</small><SheetTick on={on('in')} onChange={(v) => tick('in', v)} label="รายรับ" /></h2>
-          <Receive key={`${year}-${f.id}-in-${sub}`} year={year} fund={fund} weekCtl={{ sunday, set: setSunday }} hideWeekBar fourTools />
+          <Receive key={`${year}-${f.id}-in-${sub}`} year={year} fund={fund} month={month} weekCtl={{ sunday, set: () => {} }} hideWeekBar fourTools />
         </section>
         <section className="record__sec record__sec--out" aria-label="รายจ่าย" data-sheet="out" data-sel={on('out') ? '1' : undefined}>
           <h2 className="record__h record__h--out">รายจ่าย <small>ใบเบิก-จ่ายเงินสด</small><SheetTick on={on('out')} onChange={(v) => tick('out', v)} label="รายจ่าย" /></h2>
-          <Pay key={`${year}-${f.id}-out-${sub}`} year={year} fund={fund} weekCtl={{ sunday, set: setSunday }} hideWeekBar fourTools />
+          <Pay key={`${year}-${f.id}-out-${sub}`} year={year} fund={fund} month={month} weekCtl={{ sunday, set: () => {} }} hideWeekBar fourTools />
         </section>
         <section className="record__sec record__sec--fund" aria-label="สรุป ใบกองทุน">
           {(() => {

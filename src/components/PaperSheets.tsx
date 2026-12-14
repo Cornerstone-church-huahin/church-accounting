@@ -16,6 +16,9 @@ const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const chunk = <T,>(xs: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out.length ? out : [[]] }
 
 /** "ประจำวันอาทิตย์ที่ 3 ของเดือนตุลาคม · ระหว่างวันที่ 12–18 ตุลาคม พ.ศ. 2569" — นับว่าเป็นวันอาทิตย์ที่เท่าไรของเดือนและช่วงวันที่จริง (จันทร์–อาทิตย์) */
+/** หัวใบรายเดือน (หน้ากองทุน) */
+export const monthHeading = (month: string): string => `ประจำเดือน${monthName(Number(month.slice(5, 7)))} พ.ศ. ${be(Number(month.slice(0, 4)))}`
+
 export function weekHeading(sunday: string): string {
   const [y, mo, d] = sunday.split('-').map(Number)
   const mon = addDays(sunday, -6)
@@ -147,7 +150,7 @@ function LoanRef({ lines, donated }: { lines: LoanLine[]; donated: number }) {
     </div>
   )
 }
-export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, onFileClick, scope, onScan, blank, noDownload, withShare, fourTools, loanLines }: { /** เงินยืม/ใช้คืนของเงินหมุนเวียนในสัปดาห์นี้ (บรรทัดอ้างอิง ไม่นับเป็นรายรับ) */ loanLines?: LoanLine[]; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** แตะ 📎 ในช่องไฟล์แนบ = เปิดดูรูปที่แนบ */ onFileClick?: (x: IncomeEntry) => void; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string; entries: IncomeEntry[]; types: IncomeType[]; sunday?: string; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: IncomeEntry | null) => void }) {
+export function IncomeSheetPaper({ headingText, church, entries, types, sunday, onRowClick, onFileClick, scope, onScan, blank, noDownload, withShare, fourTools, loanLines }: { /** เงินยืม/ใช้คืนของเงินหมุนเวียนในสัปดาห์นี้ (บรรทัดอ้างอิง ไม่นับเป็นรายรับ) */ loanLines?: LoanLine[]; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** แตะ 📎 ในช่องไฟล์แนบ = เปิดดูรูปที่แนบ */ onFileClick?: (x: IncomeEntry) => void; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string; entries: IncomeEntry[]; types: IncomeType[]; sunday?: string; /** หัวใบแทนหัวรายสัปดาห์ (ใบรายเดือน) */ headingText?: string; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: IncomeEntry | null) => void }) {
   const ROWS = 20
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const all = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated)
@@ -159,7 +162,7 @@ export function IncomeSheetPaper({ church, entries, types, sunday, onRowClick, o
   const label = (x: IncomeEntry) => name(x.typeId) + (x.memberNo && /^\d{2,6}$/.test(x.memberNo.trim()) ? ` ${x.memberNo.trim()}` : '')
   const sum = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k).reduce((s, x) => s + x.amount, 0)
   const cnt = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k).reduce((s, x) => s + (x.count ?? 1), 0)
-  const heading = blank ? BLANK_HEADING : (scope ? `${scope} · ` : '') + (sunday ? weekHeading(sunday) : 'รวมทุกสัปดาห์')
+  const heading = blank ? BLANK_HEADING : (scope ? `${scope} · ` : '') + (headingText ?? (sunday ? weekHeading(sunday) : 'รวมทุกสัปดาห์'))
   if (split) {
     const CR = 24, FR = 7
     const circ = all.filter((x) => !isFund(x)), fund = all.filter(isFund)
@@ -285,7 +288,7 @@ const withdrawLayout = (summary?: WeekSummary) => {
   const rows = rC + rF + 1 + (nF ? 1 : 0) // + แถบป้ายโซน
   return { n, cols, rows, rC, rF, own: rows <= 11 }
 }
-export function VoucherPaper({ hideFundSheet, church, entries, fundRows, sunday, onRowClick, onFileClick, summary, scope, onScan, blank, noDownload, noBalance, withShare, fourTools }: { /** ไม่แสดงแผ่นสีม่วง “เตรียมนำฝาก” (ผู้ดูอย่างเดียวของห้องงานทั่วไป) */ hideFundSheet?: boolean; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** เงินกองทุนที่เบิกพร้อมเงินหมุนเวียน เตรียมนำฝาก — ตารางแยกอีกแผ่น ไม่รวมในรายจ่ายหมุนเวียน */ fundRows?: ExpenseEntry[]; /** ซ่อนกรอบยอดเงินหมุนเวียนคงเหลือ (ผู้ที่ไม่มีสิทธิ์ดูยอดเงิน) */ noBalance?: boolean; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; entries: ExpenseEntry[]; sunday?: string; /** สรุปประจำสัปดาห์ 3 กรอบใต้ตาราง (เงินหมุนเวียนเท่านั้น ไม่รวมกองทุน) — ไม่ใส่ = ใบเปล่า ช่องว่างไว้เขียนมือ */ summary?: WeekSummary; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: ExpenseEntry | null) => void; /** แตะ 📎 ในช่องหมายเหตุ = เปิดดูรูปบิล/สลิปเต็มจอ */ onFileClick?: (x: ExpenseEntry) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string }) {
+export function VoucherPaper({ headingText, hideFundSheet, church, entries, fundRows, sunday, onRowClick, onFileClick, summary, scope, onScan, blank, noDownload, noBalance, withShare, fourTools }: { /** ไม่แสดงแผ่นสีม่วง “เตรียมนำฝาก” (ผู้ดูอย่างเดียวของห้องงานทั่วไป) */ hideFundSheet?: boolean; /** แถบไอคอนเล็ก 4 ปุ่ม (ดาวน์โหลด PDF · แชร์ PDF · แชร์เป็นรูป · พิมพ์) ใต้ใบ — สร้างจากข้อมูลจริงของใบที่แสดงอยู่ */ fourTools?: boolean; /** เพิ่มปุ่มแชร์/พิมพ์ในแถวดาวน์โหลด */ withShare?: boolean; /** เงินกองทุนที่เบิกพร้อมเงินหมุนเวียน เตรียมนำฝาก — ตารางแยกอีกแผ่น ไม่รวมในรายจ่ายหมุนเวียน */ fundRows?: ExpenseEntry[]; /** ซ่อนกรอบยอดเงินหมุนเวียนคงเหลือ (ผู้ที่ไม่มีสิทธิ์ดูยอดเงิน) */ noBalance?: boolean; /** ดูอย่างเดียว: ไม่มีปุ่มดาวน์โหลด */ noDownload?: boolean; /** ใบเปล่าสำหรับดาวน์โหลด: หัวใบเว้นวันที่ไว้เขียนมือ */ blank?: boolean; church: string; onScan?: (files: File[]) => void; entries: ExpenseEntry[]; sunday?: string; /** หัวใบแทนหัวรายสัปดาห์ (ใบรายเดือน) */ headingText?: string; /** สรุปประจำสัปดาห์ 3 กรอบใต้ตาราง (เงินหมุนเวียนเท่านั้น ไม่รวมกองทุน) — ไม่ใส่ = ใบเปล่า ช่องว่างไว้เขียนมือ */ summary?: WeekSummary; /** แตะแถวเพื่อแก้ไข (แถวว่าง = เพิ่มใหม่) */ onRowClick?: (x: ExpenseEntry | null) => void; /** แตะ 📎 ในช่องหมายเหตุ = เปิดดูรูปบิล/สลิปเต็มจอ */ onFileClick?: (x: ExpenseEntry) => void; /** หน้ากองทุน: ชื่อกองทุน — ขึ้นหัวใบ */ scope?: string }) {
   // แถวในตารางลดลงตามความสูงของช่องต้องเบิก (ใบเดียวต้องพอดี A4 เห็นครบถึงยอดรวมต้องเบิก)
   const wl0 = withdrawLayout(summary)
   const refs = useRef<(HTMLDivElement | null)[]>([])
@@ -316,7 +319,7 @@ export function VoucherPaper({ hideFundSheet, church, entries, fundRows, sunday,
   })
   const all = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated)
   const pages = chunk(all, ROWS)
-  const heading = blank ? BLANK_HEADING.replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : (scope ? `${scope} · ` : '') + (sunday ? weekHeading(sunday).replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : 'รวมทุกสัปดาห์')
+  const heading = blank ? BLANK_HEADING.replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : (scope ? `${scope} · ` : '') + (headingText ?? (sunday ? weekHeading(sunday).replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : 'รวมทุกสัปดาห์'))
   const sumOf = (xs: ExpenseEntry[]) => xs.reduce((s, x) => s + x.amount, 0)
   return (
     <div>
@@ -497,6 +500,8 @@ export function ExpenseSummaryPaper({ church, rows, heading, pagesRef, children,
 }
 
 export interface WeekSummary {
+  /** 'month' = ใบรายเดือน (หน้ากองทุน): ป้ายสรุปเป็น “ประจำเดือน” */
+  period?: 'month'
   inn: { cash: number; transfer: number }
   /** เงินเข้ากองทุนในสัปดาห์ (แยกจากเงินหมุนเวียน) — แต่ละกองทุนมีรายจ่ายโอนออกเท่ากันในตารางทันที */
   funds: { name: string; amount: number }[]
@@ -525,9 +530,9 @@ function WeekSummaryBoxes({ summary, noBalance }: { summary?: WeekSummary; noBal
   return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', margin: '8px 0' }}>
       <div style={{ display: 'flex', gap: 10, width: '100%' }} aria-label="สรุปประจำสัปดาห์">
-        <div style={box}><div style={head}>① สรุปรับประจำสัปดาห์</div>{summary?.scopeName ? row(`เงินรับ ${summary.scopeName}`, v(circIn), true) : <>{row('รวมรับเงินหมุนเวียน', v(circIn), true)}</>}</div>
-        <div style={box}><div style={head}>② สรุปจ่ายประจำสัปดาห์</div>{summary?.scopeName ? row(`เงินจ่าย ${summary.scopeName}`, v(circOut), true) : <>{row('รวมจ่ายเงินหมุนเวียน', v(circOut), true)}</>}</div>
-        {!noBalance && <div style={{ ...box, justifyContent: 'center' }} aria-label="ยอดเงินหมุนเวียน">{row(summary?.scopeName ? 'เงินกองทุนคงเหลือปัจจุบัน' : 'เงินหมุนเวียนทั้งหมดปัจจุบัน', v(summary?.balance), true)}{row('สรุปสัปดาห์นี้', v(summary?.net.week))}{row('สรุปเดือนนี้', v(summary?.net.month))}{row('สรุปปีนี้', v(summary?.net.year))}{summary?.lent ? row('หัก ให้กองทุนยืมค้าง', `−${m(summary.lent)}`) : null}</div>}
+        <div style={box}><div style={head}>① สรุปรับประจำ{summary?.period === 'month' ? 'เดือน' : 'สัปดาห์'}</div>{summary?.scopeName ? row(`เงินรับ ${summary.scopeName}`, v(circIn), true) : <>{row('รวมรับเงินหมุนเวียน', v(circIn), true)}</>}</div>
+        <div style={box}><div style={head}>② สรุปจ่ายประจำ{summary?.period === 'month' ? 'เดือน' : 'สัปดาห์'}</div>{summary?.scopeName ? row(`เงินจ่าย ${summary.scopeName}`, v(circOut), true) : <>{row('รวมจ่ายเงินหมุนเวียน', v(circOut), true)}</>}</div>
+        {!noBalance && <div style={{ ...box, justifyContent: 'center' }} aria-label="ยอดเงินหมุนเวียน">{row(summary?.scopeName ? 'เงินกองทุนคงเหลือปัจจุบัน' : 'เงินหมุนเวียนทั้งหมดปัจจุบัน', v(summary?.balance), true)}{summary?.period === 'month' ? row('สรุปเดือนนี้', v(summary?.net.week)) : <>{row('สรุปสัปดาห์นี้', v(summary?.net.week))}{row('สรุปเดือนนี้', v(summary?.net.month))}</>}{row('สรุปปีนี้', v(summary?.net.year))}{summary?.lent ? row('หัก ให้กองทุนยืมค้าง', `−${m(summary.lent)}`) : null}</div>}
       </div>
     </div>
   )
