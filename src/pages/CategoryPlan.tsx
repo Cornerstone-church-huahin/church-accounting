@@ -27,7 +27,6 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const cfg = settings.catPlan?.length ? settings.catPlan : DEFAULT_PLAN_CFG
   const [edit, setEdit] = useState<PlanCfg[] | null>(null)
   const rows = useMemo(() => planRows(outLinesOf(rangeOf('year', year), input), cfg), [input, year, cfg])
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual, avgOf(cfg.find((c) => c.id === r.id)))))
   const totPlan = rows.reduce((a, r) => a + (r.plan ?? 0), 0)
   const totAct = rows.reduce((a, r) => a + r.actual, 0)
   // รายรับจริงของปี (เงินหมุนเวียน อัปเดตตามข้อมูลล่าสุดในแอป) + เฉลี่ยต่อเดือน → คาดทั้งปี เทียบกับงบรวม
@@ -50,6 +49,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   }, [input, bal.funds, year])
   const avgOf = (c?: PlanCfg) => { const tot = (c?.inc ?? []).reduce((a, id) => a + (sources.find((x) => x.id === id)?.amount ?? 0), 0); return daysDone ? Math.round((tot / daysDone) * daysYear) : 0 }
   const linked = (c?: PlanCfg) => !!c?.inc?.some((id) => sources.some((x) => x.id === id))
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual, avgOf(cfg.find((c) => c.id === r.id)))))
   const upd = (i: number, patch: Partial<PlanCfg>) => setEdit((e) => (e ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const done = () => {
     const clean = (edit ?? []).map((c) => ({ ...c, name: c.name.trim(), keys: c.keys.map((k) => k.trim()).filter(Boolean) })).filter((c) => c.name)
