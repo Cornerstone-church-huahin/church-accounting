@@ -34,7 +34,7 @@ export interface BankAccount extends SharedItem { name: string; bank: string; la
   /** operating = บัญชีหมุนเวียน · restricted = บัญชีเงินวัตถุประสงค์ */
   role?: 'operating' | 'restricted' }
 /** หมวดในหน้า “แยกประเภท”: งบสมมติ (สตางค์) + คำที่ใช้จัดรายจ่ายจริงเข้าหมวด */
-export interface PlanCfg { id: string; name: string; plan: number; keys: string[] }
+export interface PlanCfg { id: string; name: string; plan: number; keys: string[]; /** รายรับที่ผูกกับหมวดนี้ (c:รหัสประเภทรายรับเงินหมุนเวียน · f:รหัสกองทุน) — ใช้คิดแท่งรายรับเฉลี่ย */ inc?: string[] }
 export interface Settings extends SharedItem {
   /** หมวด+งบของหน้า “แยกประเภท” (แอดมินตั้งเอง · ว่าง = ค่าเริ่มต้น) */
   catPlan?: PlanCfg[]

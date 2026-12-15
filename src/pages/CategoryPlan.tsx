@@ -7,6 +7,8 @@ import { outLinesOf } from '../lib/report'
 import { rangeOf } from '../lib/weekLedger'
 import { be, fmtBaht, newId, todayISO } from '../lib/money'
 import { computeSeries } from '../lib/seriesLedger'
+import { computeLedger } from '../lib/weekLedger'
+import { fundYear } from '../lib/yearBoard'
 import { DEFAULT_PLAN, DEFAULT_PLAN_CFG, planRows } from '../lib/categoryPlan'
 import type { PlanCfg } from '../lib/types'
 
@@ -18,14 +20,14 @@ const baht = (s: string) => Math.max(0, parseInt(s.replace(/\D/g, ''), 10) || 0)
  * แสดงผลอย่างเดียว ไม่บวก/ลบกับยอดเงินใด ๆ · แอดมินตั้งหมวด/งบได้ที่ปุ่ม “ตั้งค่า”
  */
 export default function CategoryPlan({ year, onBack }: { year: number; onBack?: () => void }) {
-  const { input } = useBalances(year)
+  const { input, balances: bal } = useBalances(year)
   const role = useRole()
   const { settings, save } = useSettings()
   const isAdmin = can(role, 'settings')
   const cfg = settings.catPlan?.length ? settings.catPlan : DEFAULT_PLAN_CFG
   const [edit, setEdit] = useState<PlanCfg[] | null>(null)
   const rows = useMemo(() => planRows(outLinesOf(rangeOf('year', year), input), cfg), [input, year, cfg])
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual)))
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual, avgOf(cfg.find((c) => c.id === r.id)))))
   const totPlan = rows.reduce((a, r) => a + (r.plan ?? 0), 0)
   const totAct = rows.reduce((a, r) => a + r.actual, 0)
   // รายรับจริงของปี (เงินหมุนเวียน อัปเดตตามข้อมูลล่าสุดในแอป) + เฉลี่ยต่อเดือน → คาดทั้งปี เทียบกับงบรวม
@@ -36,6 +38,18 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const perMonth = daysDone ? Math.round(incActual / (daysDone / (daysYear / 12))) : 0
   const incYear = daysDone ? Math.round((incActual / daysDone) * daysYear) : 0
   const gap = incYear - totPlan
+  // แหล่งรายรับจริงของปี: เงินหมุนเวียนแยกตามประเภทรายรับ · กองทุนแยกตามกองทุน (รับถวายเข้ากองทุน ไม่รวมเงินยืม)
+  const sources = useMemo(() => {
+    const L = computeLedger({ range: rangeOf('year', year), ...input, withFunds: false })
+    const byKey = new Map(L.incRows.map((r) => [r.key, r.cash.amt + r.transfer.amt]))
+    const fy = fundYear(bal.funds, input.types, year)
+    const fids = new Set(bal.funds.map((f) => f.id))
+    const circ = input.types.filter((t) => !t.standalone && !fids.has(t.id) && (t.active || (byKey.get(t.id) ?? 0) > 0)).map((t) => ({ id: `c:${t.id}`, label: t.name, kind: 'หมุนเวียน', amount: byKey.get(t.id) ?? 0 }))
+    const fnd = fy.rows.map((r) => ({ id: `f:${r.id}`, label: r.name, kind: 'กองทุน', amount: r.inn }))
+    return [...circ, ...fnd]
+  }, [input, bal.funds, year])
+  const avgOf = (c?: PlanCfg) => { const tot = (c?.inc ?? []).reduce((a, id) => a + (sources.find((x) => x.id === id)?.amount ?? 0), 0); return daysDone ? Math.round((tot / daysDone) * daysYear) : 0 }
+  const linked = (c?: PlanCfg) => !!c?.inc?.some((id) => sources.some((x) => x.id === id))
   const upd = (i: number, patch: Partial<PlanCfg>) => setEdit((e) => (e ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const done = () => {
     const clean = (edit ?? []).map((c) => ({ ...c, name: c.name.trim(), keys: c.keys.map((k) => k.trim()).filter(Boolean) })).filter((c) => c.name)
@@ -49,7 +63,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
         <h2 className="dash__h" style={{ margin: 0 }}>🗂️ แยกประเภท · ปี {be(year)}</h2>
         {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(cfg.map((c) => ({ ...c, keys: [...c.keys] })))}>⚙️ ตั้งค่า</button>}
       </div>
-      <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายรับจริง · <b style={{ color: '#2563c9' }}>■ น้ำเงิน</b> = งบสมมติ · <b style={{ color: '#c0392b' }}>■ แดง</b> = จ่ายจริง (ดึงจากข้อมูลในแอป อัปเดตเรื่อย ๆ)</p>
+      <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายรับเฉลี่ยทั้งปี (ดึงจากบัญชีจริง) · <b style={{ color: '#2563c9' }}>■ น้ำเงิน</b> = งบสมมติ · <b style={{ color: '#c0392b' }}>■ แดง</b> = จ่ายจริง (ดึงจากข้อมูลในแอป อัปเดตเรื่อย ๆ)</p>
       {edit ? (
         <section className="card" aria-label="ตั้งค่าหมวดและงบ">
           <p className="small"><b>ตั้งค่าหมวดและงบ</b> (เฉพาะแอดมิน) — ชื่อหมวด · งบ (บาท) · คำที่ใช้จัดรายจ่ายเข้าหมวด (คั่นด้วยเครื่องหมายจุลภาค “,”)</p>
@@ -65,6 +79,9 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
                 <button type="button" className="mini" disabled={i === edit.length - 1} aria-label="ย้ายลง" onClick={() => setEdit((e) => { const a = [...(e ?? [])]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; return a })}>↓</button>
                 <button type="button" className="mini" onClick={() => { if (confirm(`ลบหมวด “${c.name}” ?\n(รายจ่ายหมวดนี้จะไปอยู่ใน “อื่น ๆ”)`)) setEdit((e) => (e ?? []).filter((_, j) => j !== i)) }}>🗑️ ลบ</button>
               </div>
+              <details><summary className="small">รายรับที่ผูกกับหมวดนี้ ({(c.inc ?? []).length} รายการ) — ใช้คิดแท่งรายรับสีเขียว</summary>
+                <div style={{ display: 'grid', gap: 4, padding: '4px 0' }}>{sources.map((x) => <label key={x.id} className="small row" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={(c.inc ?? []).includes(x.id)} onChange={(e) => upd(i, { inc: e.target.checked ? [...(c.inc ?? []), x.id] : (c.inc ?? []).filter((y) => y !== x.id) })} />{x.kind === 'กองทุน' ? '▲ กองทุน' : '■ หมุนเวียน'} · {x.label}</label>)}</div>
+              </details>
               <input className="input" aria-label="คำที่ใช้จัดหมวด" placeholder="คำที่ใช้จัดหมวด เช่น เงินเดือน, ตอบแทน" value={c.keys.join(', ')} onChange={(e) => upd(i, { keys: e.target.value.split(/[,，]/).map((k) => k.replace(/^\s+/, '')) })} />
             </div>))}
           <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -91,12 +108,18 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
         <p className="muted small" style={{ margin: 0 }}>รายรับแบบค่าเฉลี่ย = รายรับจริงเฉลี่ยต่อวัน × ทั้งปี · เปลี่ยนตามรายรับจริงทุกครั้งที่บันทึกใหม่</p>
       </section>
       <div role="img" aria-label="กราฟแท่งแยกประเภท งบสมมติ (น้ำเงิน) เทียบจ่ายจริง (แดง)" style={{ display: 'grid', gap: 10, margin: '10px 0' }}>
-        {rows.map((r) => (
-          <div key={r.id}>
-            <div className="row row--between small"><b>{r.name}</b><span className="muted">จริง {m(r.actual)}{r.plan !== null ? ` / งบ ${m(r.plan)}` : ''}</span></div>
-            {r.plan !== null && <div style={{ height: 14, background: '#e8f0fb', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.plan / max) * 100}%`, height: '100%', background: '#2563c9', borderRadius: 4 }} /></div>}
-            <div style={{ height: 14, background: '#fdecea', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.actual / max) * 100}%`, height: '100%', background: '#d64545', borderRadius: 4 }} /></div>
-          </div>))}
+        {rows.map((r) => {
+          const c = cfg.find((x) => x.id === r.id), avg = avgOf(c), hasInc = linked(c)
+          const bar = (v: number, fg: string, bg: string) => <div style={{ height: 11, background: bg, borderRadius: 3, marginTop: 2 }}><div style={{ width: `${(v / max) * 100}%`, height: '100%', background: fg, borderRadius: 3 }} /></div>
+          return (
+            <div key={r.id}>
+              <div className="small" style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}><b>{r.name}</b><span className="muted">{hasInc ? <span style={{ color: '#1b8a4b' }}>รับ {m(avg)} · </span> : null}{r.plan !== null ? <span style={{ color: '#2563c9' }}>งบ {m(r.plan)} · </span> : null}<span style={{ color: '#c0392b' }}>จ่าย {m(r.actual)}</span></span></div>
+              {hasInc && bar(avg, '#1b8a4b', '#e6f4ea')}
+              {r.plan !== null && bar(r.plan, '#2563c9', '#e8f0fb')}
+              {bar(r.actual, '#d64545', '#fdecea')}
+              {r.plan !== null && !hasInc && <span className="muted small" style={{ fontSize: 11 }}>ยังไม่ผูกรายรับ{isAdmin ? ' (ตั้งค่า)' : ''}</span>}
+            </div>)
+        })}
       </div>
       <p className="small"><b>รวม</b> งบสมมติ {m(totPlan)} · รายจ่ายจริง {m(totAct)} บาท</p>
       <h3 style={{ margin: '14px 0 4px' }}>รายการที่ดึงมาใส่แต่ละหมวด <small className="muted">(ใช้ตรวจว่าจัดหมวดถูกไหม)</small></h3>
