@@ -47,8 +47,16 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
     const fnd = fy.rows.map((r) => ({ id: `f:${r.id}`, label: r.name, kind: 'กองทุน', amount: r.inn }))
     return [...circ, ...fnd]
   }, [input, bal.funds, year])
-  const avgOf = (c?: PlanCfg) => { const tot = (c?.inc ?? []).reduce((a, id) => a + (sources.find((x) => x.id === id)?.amount ?? 0), 0); return daysDone ? Math.round((tot / daysDone) * daysYear) : 0 }
-  const linked = (c?: PlanCfg) => !!c?.inc?.some((id) => sources.some((x) => x.id === id))
+  /** ยังไม่เคยตั้งค่าผูก = ผูกอัตโนมัติ: ชื่อหมวดตรงกับกองทุนไหน (เช่น อาหาร → กองทุน-อาหาร) ดึงจากกองทุนนั้น · ไม่ตรงกองทุนใดเลย = ดึงจากรายรับเงินหมุนเวียนทั้งหมด */
+  const incOf = (c?: PlanCfg): string[] => {
+    if (!c) return []
+    if (c.inc) return c.inc
+    const toks = c.name.replace(/[()/]/g, ' ').split(/\s+/).map((t) => t.replace(/^ค่า/, '')).filter((t) => t.length >= 3 && !/^ศบ/.test(t))
+    const funds = sources.filter((x) => x.kind === 'กองทุน' && toks.some((t) => x.label.includes(t)))
+    return funds.length ? funds.map((x) => x.id) : sources.filter((x) => x.kind !== 'กองทุน').map((x) => x.id)
+  }
+  const avgOf = (c?: PlanCfg) => { const tot = incOf(c).reduce((a, id) => a + (sources.find((x) => x.id === id)?.amount ?? 0), 0); return daysDone ? Math.round((tot / daysDone) * daysYear) : 0 }
+  const linked = (c?: PlanCfg) => incOf(c).some((id) => sources.some((x) => x.id === id))
   const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual, avgOf(cfg.find((c) => c.id === r.id)))))
   const upd = (i: number, patch: Partial<PlanCfg>) => setEdit((e) => (e ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const done = () => {
@@ -61,7 +69,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
       {onBack && <button type="button" className="mini no-print" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
       <div className="row row--between" style={{ alignItems: 'center' }}>
         <h2 className="dash__h" style={{ margin: 0 }}>🗂️ แยกประเภท · ปี {be(year)}</h2>
-        {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(cfg.map((c) => ({ ...c, keys: [...c.keys] })))}>⚙️ ตั้งค่า</button>}
+        {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(cfg.map((c) => ({ ...c, keys: [...c.keys], inc: incOf(c) })))}>⚙️ ตั้งค่า</button>}
       </div>
       <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายรับเฉลี่ยทั้งปี (ดึงจากบัญชีจริง) · <b style={{ color: '#2563c9' }}>■ น้ำเงิน</b> = งบสมมติ · <b style={{ color: '#c0392b' }}>■ แดง</b> = จ่ายจริง (ดึงจากข้อมูลในแอป อัปเดตเรื่อย ๆ)</p>
       {edit ? (
@@ -86,7 +94,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
             </div>))}
           <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn--ghost" onClick={() => setEdit((e) => [...(e ?? []), { id: newId('cp'), name: 'หมวดใหม่', plan: DEFAULT_PLAN, keys: [] }])}>＋ เพิ่มหมวด</button>
-            <button type="button" className="btn btn--ghost" onClick={() => { if (confirm('คืนค่าเริ่มต้น (หมวดตามตารางเดิม งบ 50,000 ทุกหมวด)?')) setEdit(DEFAULT_PLAN_CFG.map((c) => ({ ...c, keys: [...c.keys] }))) }}>↺ คืนค่าเริ่มต้น</button>
+            <button type="button" className="btn btn--ghost" onClick={() => { if (confirm('คืนค่าเริ่มต้น (หมวดตามตารางเดิม งบ 50,000 ทุกหมวด)?')) setEdit(DEFAULT_PLAN_CFG.map((c) => ({ ...c, keys: [...c.keys], inc: incOf(c) }))) }}>↺ คืนค่าเริ่มต้น</button>
             <span className="grow" />
             <button type="button" className="btn" onClick={() => setEdit(null)}>ยกเลิก</button>
             <button type="button" className="btn btn--gold" onClick={done}>บันทึก</button>
