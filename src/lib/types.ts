@@ -33,7 +33,11 @@ export interface IncomeType extends SharedItem { name: string; order: number; ac
 export interface BankAccount extends SharedItem { name: string; bank: string; last4: string
   /** operating = บัญชีหมุนเวียน · restricted = บัญชีเงินวัตถุประสงค์ */
   role?: 'operating' | 'restricted' }
+/** หมวดในหน้า “แยกประเภท”: งบสมมติ (สตางค์) + คำที่ใช้จัดรายจ่ายจริงเข้าหมวด */
+export interface PlanCfg { id: string; name: string; plan: number; keys: string[] }
 export interface Settings extends SharedItem {
+  /** หมวด+งบของหน้า “แยกประเภท” (แอดมินตั้งเอง · ว่าง = ค่าเริ่มต้น) */
+  catPlan?: PlanCfg[]
   churchName: string
   /** พิกัดคริสตจักร (จุดเริ่มต้น-สิ้นสุดของรอบเยี่ยม ใช้วัดระยะไป-กลับ) */
   /** โหมดทดสอบการเยี่ยม (แอดมินเปิด): ไม่บังคับเช็คอิน/รูป ใช้พิกัดบ้านในทะเบียนแทน */
