@@ -5,7 +5,8 @@ import { useRole } from '../lib/members'
 import { can } from '../lib/access'
 import { outLinesOf } from '../lib/report'
 import { rangeOf } from '../lib/weekLedger'
-import { be, fmtBaht, newId } from '../lib/money'
+import { be, fmtBaht, newId, todayISO } from '../lib/money'
+import { computeSeries } from '../lib/seriesLedger'
 import { DEFAULT_PLAN, DEFAULT_PLAN_CFG, planRows } from '../lib/categoryPlan'
 import type { PlanCfg } from '../lib/types'
 
@@ -27,6 +28,14 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual)))
   const totPlan = rows.reduce((a, r) => a + (r.plan ?? 0), 0)
   const totAct = rows.reduce((a, r) => a + r.actual, 0)
+  // รายรับจริงของปี (เงินหมุนเวียน อัปเดตตามข้อมูลล่าสุดในแอป) + เฉลี่ยต่อเดือน → คาดทั้งปี เทียบกับงบรวม
+  const incActual = useMemo(() => computeSeries({ ...input, range: rangeOf('year', year) }, 'year').reduce((a, x) => a + x.inTotal, 0), [input, year])
+  const today = todayISO(), y0 = `${year}-01-01`, y1 = `${year}-12-31`
+  const daysYear = Math.round((Date.parse(y1) - Date.parse(y0)) / 864e5) + 1
+  const daysDone = today > y1 ? daysYear : today < y0 ? 0 : Math.round((Date.parse(today) - Date.parse(y0)) / 864e5) + 1
+  const perMonth = daysDone ? Math.round(incActual / (daysDone / (daysYear / 12))) : 0
+  const incYear = daysDone ? Math.round((incActual / daysDone) * daysYear) : 0
+  const gap = incYear - totPlan
   const upd = (i: number, patch: Partial<PlanCfg>) => setEdit((e) => (e ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const done = () => {
     const clean = (edit ?? []).map((c) => ({ ...c, name: c.name.trim(), keys: c.keys.map((k) => k.trim()).filter(Boolean) })).filter((c) => c.name)
@@ -40,7 +49,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
         <h2 className="dash__h" style={{ margin: 0 }}>🗂️ แยกประเภท · ปี {be(year)}</h2>
         {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(cfg.map((c) => ({ ...c, keys: [...c.keys] })))}>⚙️ ตั้งค่า</button>}
       </div>
-      <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#c0392b' }}>■ แดง</b> = งบสมมติต่อหมวด · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายจ่ายจริงจากข้อมูลในแอป</p>
+      <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายรับจริง · <b style={{ color: '#2563c9' }}>■ น้ำเงิน</b> = งบสมมติ · <b style={{ color: '#c0392b' }}>■ แดง</b> = จ่ายจริง (ดึงจากข้อมูลในแอป อัปเดตเรื่อย ๆ)</p>
       {edit ? (
         <section className="card" aria-label="ตั้งค่าหมวดและงบ">
           <p className="small"><b>ตั้งค่าหมวดและงบ</b> (เฉพาะแอดมิน) — ชื่อหมวด · งบ (บาท) · คำที่ใช้จัดรายจ่ายเข้าหมวด (คั่นด้วยเครื่องหมายจุลภาค “,”)</p>
@@ -67,12 +76,26 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
           </div>
         </section>
       ) : null}
-      <div role="img" aria-label="กราฟแท่งแยกประเภท งบสมมติ (แดง) เทียบรายจ่ายจริง (เขียว)" style={{ display: 'grid', gap: 10, margin: '10px 0' }}>
+      <section className="card" aria-label="รายรับจริงเทียบงบรวม" style={{ margin: '8px 0' }}>
+        <b>ทั้งปี {be(year)}</b>
+        {[
+          { l: 'รายรับจริง (ถึงวันนี้)', v: incActual, c: '#1b8a4b', bg: '#e6f4ea' },
+          { l: 'รายรับแบบค่าเฉลี่ย (เดือนละ ' + m(perMonth) + ' → ทั้งปี)', v: incYear, c: '#7bc79a', bg: '#e6f4ea' },
+          { l: 'งบรวมทุกหมวด', v: totPlan, c: '#2563c9', bg: '#e8f0fb' },
+          { l: 'จ่ายจริงรวม', v: totAct, c: '#d64545', bg: '#fdecea' },
+        ].map((x) => {
+          const mx = Math.max(1, incActual, incYear, totPlan, totAct)
+          return <div key={x.l} style={{ marginTop: 6 }}><div className="row row--between small"><span>{x.l}</span><b>{m(x.v)}</b></div><div style={{ height: 14, background: x.bg, borderRadius: 4, marginTop: 2 }}><div style={{ width: `${(x.v / mx) * 100}%`, height: '100%', background: x.c, borderRadius: 4 }} /></div></div>
+        })}
+        <p className="small" style={{ margin: '8px 0 0' }}>{daysDone === 0 ? 'ยังไม่ถึงปีนี้ จึงยังคาดรายรับไม่ได้' : gap >= 0 ? `✅ งบรวมไม่เกินรายรับที่คาด — เหลือ ${m(gap)} บาท` : `⚠️ งบรวมเกินรายรับที่คาด ${m(-gap)} บาท — ลองลดงบบางหมวด`}</p>
+        <p className="muted small" style={{ margin: 0 }}>รายรับแบบค่าเฉลี่ย = รายรับจริงเฉลี่ยต่อวัน × ทั้งปี · เปลี่ยนตามรายรับจริงทุกครั้งที่บันทึกใหม่</p>
+      </section>
+      <div role="img" aria-label="กราฟแท่งแยกประเภท งบสมมติ (น้ำเงิน) เทียบจ่ายจริง (แดง)" style={{ display: 'grid', gap: 10, margin: '10px 0' }}>
         {rows.map((r) => (
           <div key={r.id}>
             <div className="row row--between small"><b>{r.name}</b><span className="muted">จริง {m(r.actual)}{r.plan !== null ? ` / งบ ${m(r.plan)}` : ''}</span></div>
-            {r.plan !== null && <div style={{ height: 14, background: '#fdecea', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.plan / max) * 100}%`, height: '100%', background: '#d64545', borderRadius: 4 }} /></div>}
-            <div style={{ height: 14, background: '#e6f4ea', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.actual / max) * 100}%`, height: '100%', background: '#1b8a4b', borderRadius: 4 }} /></div>
+            {r.plan !== null && <div style={{ height: 14, background: '#e8f0fb', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.plan / max) * 100}%`, height: '100%', background: '#2563c9', borderRadius: 4 }} /></div>}
+            <div style={{ height: 14, background: '#fdecea', borderRadius: 4, marginTop: 3 }}><div style={{ width: `${(r.actual / max) * 100}%`, height: '100%', background: '#d64545', borderRadius: 4 }} /></div>
           </div>))}
       </div>
       <p className="small"><b>รวม</b> งบสมมติ {m(totPlan)} · รายจ่ายจริง {m(totAct)} บาท</p>
