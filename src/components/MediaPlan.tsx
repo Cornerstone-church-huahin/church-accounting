@@ -1,6 +1,10 @@
 import { Fragment, useMemo, useRef, useState } from 'react'
 import PdfTools from './PdfTools'
 import Sheet from './Sheet'
+import StoredImage from './StoredImage'
+import { getBinary, getSync, putBinary } from '../lib/sync'
+import { compressImage } from '../lib/image'
+import { cacheImage, cachedImage } from '../lib/imageCache'
 import { useMediaJobs, useMediaLines } from '../lib/data'
 import { useRole } from '../lib/members'
 import { isLineUrl, MEDIA_STEPS, prepWednesday, progress, sundaysOf, tapStep } from '../lib/mediaPlan'
@@ -42,6 +46,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const today = todayISO()
   const [cur, setCur] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) }))
   const [form, setForm] = useState<MediaJob | null>(null)
+  const [proof, setProof] = useState<MediaJob | null>(null) // ติ๊ก “โพสต์” → ป๊อปอัพเก็บหลักฐาน (ลิงก์/รูป)
   const [msg, setMsg] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   const month = `${cur.y}-${String(cur.m).padStart(2, '0')}`
@@ -63,6 +68,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     if (n !== null && n < lockOf(j)) { setMsg('ขั้นนี้ติ๊กไว้ให้แล้วตามระบบ ยกเลิกไม่ได้'); return }
     if (n === null) { setMsg(`ทำตามลำดับ: ต้องติ๊กขั้น ${j.steps + 1} “${MEDIA_STEPS[j.steps]}” ก่อน`); return }
     setMsg(''); store.put([{ ...j, steps: n, updated: 0 }])
+    if (i === 4 && n === 5) setProof({ ...j, steps: n }) // ติ๊ก “โพสต์” → ช่องเขียว + ป๊อปอัพเก็บหลักฐานการโพสต์ (ข้ามได้)
     if (i === 3 && n === 3 && rooms.length > 0) setPick(true) // ติ๊ก “ส่งงาน” → ช่องเป็นสีเขียว + ป๊อปอัพเล็ก ถามว่าจะไปห้องส่งงานไหม (ไม่วิ่งออกไปเอง)
   }
   const renderTable = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
@@ -78,6 +84,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
                 <b style={{ display: 'block', fontSize: COL2_FS, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
                 {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: COL2_FS, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
+              {j.steps >= MEDIA_STEPS.length && (canEdit || j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 {j.postFiles?.length || j.postLink ? `หลักฐานโพสต์ (${(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})` : 'แนบหลักฐานโพสต์'}</button>}
               {canEdit && isCt(j) && ctK(j) >= 2 && ctK(j) === slots && <button type="button" className="mini no-print" aria-label={`ลบ ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบ “${j.title}” ออกจากทุกเดือน?`)) store.remove(`mj-cname-${slots}`) }}>🗑 ลบ</button>}
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
@@ -151,6 +158,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <button type="button" className="btn btn--ghost" onClick={() => setPick(false)}>ยังไม่ไป (ปิด)</button>
         </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
+      {proof && <PostProof job={proof} canEdit={canEdit} onClose={() => setProof(null)} onSave={(j) => { if (store.put([{ ...j, updated: 0 }])) setProof(null) }} />}
       {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
     </section>
   )
@@ -199,6 +207,62 @@ function RoomsSheet({ items, onClose, onSave }: { items: MediaLine[]; onClose: (
         </div>))}
       <button type="button" className="btn btn--block" onClick={() => setRows((xs) => [...xs, { id: newId('ml'), name: '', url: '', updated: 0 } as MediaLine])}>＋ เพิ่มห้องไลน์</button>
       <button type="button" className="btn btn--gold btn--block" disabled={bad} onClick={() => onSave(rows.filter((r) => r.url.trim()).map((r) => ({ ...r, name: r.name.trim() || 'กลุ่มไลน์', url: r.url.trim(), updated: 0 })), removedRef.current)}>✓ บันทึก</button>
+    </Sheet>
+  )
+}
+
+/** ป๊อปอัพหลังติ๊ก “โพสต์”: เก็บลิงก์โพสต์ + รูปหลักฐาน (วิดีโอให้ใส่เป็นลิงก์) — ข้ามได้ ภายหลังแนบเพิ่มได้ด้วยปุ่ม 📎 */
+function PostProof({ job, canEdit, onClose, onSave }: { job: MediaJob; canEdit: boolean; onClose: () => void; onSave: (j: MediaJob) => void }) {
+  const [link, setLink] = useState(job.postLink ?? '')
+  const [files, setFiles] = useState(job.postFiles ?? [])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const add = async (list: FileList | null) => {
+    if (!list?.length) return
+    setBusy(true); setErr('')
+    try {
+      const out = [...files]
+      for (const f of [...list]) {
+        const { data, ext } = await compressImage(f)
+        const path = `attachments/media/${job.id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}.${ext}`
+        const cfg = getSync()
+        if (cfg) await putBinary(cfg, path, data, 'หลักฐานโพสต์งานมีเดีย')
+        void cacheImage(path, data)
+        out.push({ path, name: f.name })
+      }
+      setFiles(out)
+    } catch (e) { setErr(e instanceof Error ? e.message : 'แนบรูปไม่สำเร็จ') }
+    setBusy(false)
+  }
+  /** ดาวน์โหลดรูปหลักฐานเก็บเข้าเครื่อง (ไว้ใช้/เทียบกับงานอื่นภายหลัง) */
+  const download = async (k: { path: string; name: string }) => {
+    try {
+      const cfg = getSync()
+      const b = cfg ? await getBinary(cfg, k.path) : await cachedImage(k.path)
+      if (!b) throw new Error('ต้องเชื่อมต่อออนไลน์จึงจะดาวน์โหลดได้')
+      const u = URL.createObjectURL(b)
+      const a = document.createElement('a'); a.href = u; a.download = `${(job.title || 'โพสต์').replace(/[\\/:*?"<>|]/g, '')}-${k.name || 'หลักฐาน.jpg'}`; document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(u), 5000)
+    } catch (e) { setErr(e instanceof Error ? e.message : 'ดาวน์โหลดไม่สำเร็จ') }
+  }
+  return (
+    <Sheet title="✅ โพสต์แล้ว — เก็บหลักฐานไว้ไหม?" onClose={onClose}>
+      <p className="small muted" style={{ margin: 0 }}>{job.title || 'งานนี้'} · ข้ามได้ ภายหลังกดปุ่ม 📎 ใต้ชื่องานเพื่อแนบเพิ่ม</p>
+      {canEdit && <div className="field"><label htmlFor="pp-link">ลิงก์โพสต์ (Facebook / YouTube / อื่น ๆ — วิดีโอใส่ลิงก์ที่นี่)</label><input id="pp-link" className="input" inputMode="url" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} /></div>}
+      {link && <p style={{ margin: '6px 0' }}><a href={link} target="_blank" rel="noopener noreferrer">🔗 เปิดลิงก์โพสต์</a></p>}
+      <div className="field">
+        <label htmlFor="pp-files">รูปหลักฐาน (ภาพหน้าจอโพสต์ ฯลฯ){files.length ? ` — ${files.length} รูป` : ''}</label>
+        {canEdit && <input id="pp-files" className="input" type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const fl = e.target.files; void add(fl); e.target.value = '' }} />}
+        <div style={{ display: 'grid', gap: 8, marginTop: 6 }}>
+          {files.map((k) => <div key={k.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6 }}><StoredImage path={k.path} alt={`หลักฐาน ${k.name}`} /><button type="button" className="mini" onClick={() => void download(k)}>⬇️ ดาวน์โหลด</button> {canEdit && <button type="button" className="mini" onClick={() => setFiles((x) => x.filter((y) => y.path !== k.path))}>🗑 เอาออก</button>}</div>)}
+        </div>
+      </div>
+      {busy && <p className="small muted">กำลังอัปโหลด…</p>}
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="row">
+        <button type="button" className="btn btn--ghost grow" onClick={onClose}>ข้ามไปก่อน</button>
+        {canEdit && <button type="button" className="btn btn--gold grow" disabled={busy} onClick={() => onSave({ ...job, postLink: link.trim() || undefined, postFiles: files.length ? files : undefined })}>บันทึกหลักฐาน</button>}
+      </div>
     </Sheet>
   )
 }
