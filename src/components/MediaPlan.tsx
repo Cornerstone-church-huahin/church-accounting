@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import PdfTools from './PdfTools'
 import Sheet from './Sheet'
 import { useMediaJobs, useMediaLines } from '../lib/data'
@@ -63,12 +63,9 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     if (n !== null && n < lockOf(j)) { setMsg('ขั้นนี้ติ๊กไว้ให้แล้วตามระบบ ยกเลิกไม่ได้'); return }
     if (n === null) { setMsg(`ทำตามลำดับ: ต้องติ๊กขั้น ${j.steps + 1} “${MEDIA_STEPS[j.steps]}” ก่อน`); return }
     setMsg(''); store.put([{ ...j, steps: n, updated: 0 }])
-    if (i === 3 && n === 3) { // ติ๊ก “ส่งงาน” → เปิดกลุ่มไลน์ทันที (เฉพาะขั้นนี้ · ติ๊กออกไม่เปิด)
-      if (rooms.length === 1) window.open(rooms[0].url.trim(), '_blank', 'noopener,noreferrer')
-      else if (rooms.length > 1) setPick(true)
-    }
+    if (i === 3 && n === 3 && rooms.length > 0) setPick(true) // ติ๊ก “ส่งงาน” → ช่องเป็นสีเขียว + ป๊อปอัพเล็ก ถามว่าจะไปห้องส่งงานไหม (ไม่วิ่งออกไปเอง)
   }
-  const Table = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
+  const renderTable = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week === CT ? 'คอนเทนต์ประจำเดือน' : week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
       <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 33 }} />)}</colgroup>
       <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
@@ -97,7 +94,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
       </tbody>
     </table>
   )
-  const Block = ({ title, week, icon }: { title: string; week: string; icon: string }) => {
+  const renderBlock = ({ title, week, icon }: { title: string; week: string; icon: string }) => {
     const mine = jobs.filter((j) => j.week === week && !isFixed(j))
     const fixed: MediaJob[] = week ? fixedOf(week) : []
     const rows = [...fixed, ...mine], p = progress(rows)
@@ -108,7 +105,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <span className="small" style={{ color: '#555' }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
           {canEdit && <button type="button" className="mini" aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่มงาน</button>}
         </div>
-        <Table rows={rows} week={week} />
+        {renderTable({ rows, week })}
       </div>)
   }
   return (
@@ -133,11 +130,11 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <b>📣 คอนเทนต์ประจำเดือน</b>
             <span style={{ fontSize: 12 }}>ทำต้นเดือน</span>
           </div>
-          <Table rows={[...ctRows, ...jobs.filter((j) => j.week === CT && !isFixed(j))]} week={CT} />
+          {renderTable({ rows: [...ctRows, ...jobs.filter((j) => j.week === CT && !isFixed(j))], week: CT })}
           {canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label="เพิ่มคอนเทนต์" onClick={() => store.put([{ id: `mj-cname-${slots + 1}`, month: 'tpl', week: CT, title: `คอนเทนต์ที่ ${slots + 1}`, steps: 0, updated: 0 } as MediaJob])}>＋ เพิ่มคอนเทนต์ที่ {slots + 1} (ถ้าจำเป็น · จะขึ้นทุกเดือน)</button>}
         </div>
-        {weeks.map((w, i) => <Block key={w} icon="📅" title={`อาทิตย์ที่ ${i + 1} · ${range(w)}`} week={w} />)}
-        <Block icon="🎞️" title="งานตัดต่อใหญ่ประจำเดือน" week="" />
+        {weeks.map((w, i) => <Fragment key={w}>{renderBlock({ icon: '📅', title: `อาทิตย์ที่ ${i + 1} · ${range(w)}`, week: w })}</Fragment>)}
+        {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '' })}
       </div>
       {rooms.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }} className="no-print">
@@ -149,8 +146,9 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         </div>)}
       {isAdmin && <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}><button type="button" className="mini" aria-label="ตั้งค่าห้องไลน์ (แอดมิน)" onClick={() => setRoomsOpen(true)} style={{ borderRadius: 999, width: 40, height: 40, fontSize: 20 }}>⚙️</button></div>}
       {pick && (
-        <Sheet title="💬 ส่งงานที่กลุ่มไลน์ไหน?" onClose={() => setPick(false)}>
+        <Sheet title="✅ ติ๊กส่งงานแล้ว — ไปส่งที่กลุ่มไลน์เลยไหม?" onClose={() => setPick(false)}>
           {rooms.map((r) => <a key={r.id} href={r.url.trim()} target="_blank" rel="noopener noreferrer" onClick={() => setPick(false)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#06C755', color: '#fff', borderRadius: 14, padding: '14px 10px', fontWeight: 800, fontSize: '1.1rem', textDecoration: 'none' }}><LineLogo />{r.name}</a>)}
+          <button type="button" className="btn btn--ghost" onClick={() => setPick(false)}>ยังไม่ไป (ปิด)</button>
         </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
