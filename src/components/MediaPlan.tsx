@@ -73,7 +73,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   }
   const renderTable = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week === CT ? 'คอนเทนต์ประจำเดือน' : week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
-      <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 33 }} />)}</colgroup>
+      <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 29 }} />)}</colgroup>
       <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
@@ -84,7 +84,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
                 <b style={{ display: 'block', fontSize: COL2_FS, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
                 {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: COL2_FS, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
-              {j.steps >= MEDIA_STEPS.length && (canEdit || j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 {j.postFiles?.length || j.postLink ? `หลักฐานโพสต์ (${(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})` : 'แนบหลักฐานโพสต์'}</button>}
+              {j.steps >= 5 && (canEdit || j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 {j.postFiles?.length || j.postLink ? `หลักฐานโพสต์ (${(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})` : 'แนบหลักฐานโพสต์'}</button>}
               {canEdit && isCt(j) && ctK(j) >= 2 && ctK(j) === slots && <button type="button" className="mini no-print" aria-label={`ลบ ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบ “${j.title}” ออกจากทุกเดือน?`)) store.remove(`mj-cname-${slots}`) }}>🗑 ลบ</button>}
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>

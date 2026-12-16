@@ -14,7 +14,7 @@ describe('mediaPlan', () => {
     expect(prepWednesday(2026, 12)).toBe('2026-12-02') // อาทิตย์แรก 6 ธ.ค.
     expect(prepWednesday(2027, 8)).toBe('2027-07-28') // อาทิตย์แรก 1 ส.ค. → พุธของเดือนก่อน
   })
-  it('ความคืบหน้า', () => { expect(progress([{ steps: 5 }, { steps: 0 }])).toEqual({ jobs: 2, finished: 1, pct: 50 }); expect(progress([]).pct).toBe(0) })
+  it('ความคืบหน้า', () => { expect(progress([{ steps: 6 }, { steps: 0 }])).toEqual({ jobs: 2, finished: 1, pct: 50 }); expect(progress([]).pct).toBe(0) })
   it('ลิงก์ไลน์', () => {
     expect(isLineUrl('https://line.me/ti/g/abc')).toBe(true)
     expect(isLineUrl('https://lin.ee/xyz')).toBe(true)
