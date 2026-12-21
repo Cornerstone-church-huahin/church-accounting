@@ -14,7 +14,7 @@ const same = (a: ActivityLog, b: ActivityLog) => a.at === b.at && a.by === b.by 
 export function planPinSync(a: { trips: TripLog[]; acts: ActivityLog[]; plans: VisitPlan[]; since: string }) {
   const want = new Map<string, ActivityLog>()
   for (const t of a.trips) {
-    if (!t.qp || t.deleted || t.date < a.since) continue
+    if (!t.qp || t.shareOf || t.deleted || t.date < a.since) continue
     for (const p of ptsOf(t)) {
       const line = activityLines(p.name)[0]
       if (!line) continue
