@@ -2013,3 +2013,8 @@ a.healthact { color: #b3261e; }
 .home--work .stepbtn small { font-size: clamp(0.54rem, 2.4vw, 0.66rem); }
 .mboard__sel { display: flex; gap: 6px; flex-wrap: wrap; margin: 0.3rem 0; }
 .mboard__sel button.on { background: #0f6e66; color: #fff; }
+
+/* ตารางกำหนดการ: บนจอกว้างกว่าหน้าจอ เลื่อนซ้าย-ขวาได้ ให้ตัวอักษรอ่านง่าย · ตอนพิมพ์กลับเป็นพอดีหน้า */
+.actt-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.actt-wide{min-width:1000px}
+@media print{.actt-scroll{overflow:visible}.actt-wide{min-width:0}}

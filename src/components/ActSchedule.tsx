@@ -48,7 +48,7 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
   const [cell, setCell] = useState<{ ri: number; ci: number } | null>(null)
   // ข้อความมาก = ลดขนาดตัวอักษรในช่อง และให้ย่อทั้งตารางได้มากขึ้น เพื่อให้เห็นครบทุกแถว (เช่น วันที่ 21–25) ตอนแชร์เป็นรูป/PDF
   const chars = t.rows.reduce((n, r) => n + r.cells.join('').length, 0)
-  const fs = chars < 350 ? 17 : chars < 600 ? 15 : chars < 900 ? 13.5 : chars < 1300 ? 12 : 10.5
+  const fs = chars < 350 ? 19 : chars < 600 ? 17 : chars < 900 ? 15.5 : chars < 1300 ? 14 : 12.5
   const pad = fs >= 15 ? '6px 8px' : '3px 5px'
   const w = t.cols.length > 1 ? `${(100 - (t.kind === 'stage' ? 14 : t.kind === 'daily' ? 12 : 0)) / (t.cols.length - (t.kind === 'free' ? 0 : 1))}%` : '100%'
   return (
@@ -58,8 +58,11 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
         {canEdit && <span className="row" style={{ gap: 6 }}><button type="button" className="mini" onClick={onEdit}>✎ แก้ตาราง</button><button type="button" className="mini" onClick={onDup}>⧉ ทำสำเนา</button><button type="button" className="mini" aria-label={`ลบตาราง ${t.title}`} onClick={onDelete}>🗑</button></span>}
       </div>
       <PdfTools compact mode="landscape" els={() => (ref.current ? [ref.current] : [])} file={`${t.title}.pdf`} title={t.title} label={t.title} />
+      <p className="small muted no-print" style={{ margin: '2px 0 4px' }}>↔ เลื่อนซ้าย-ขวาดูทั้งตาราง · ตารางขยายใหญ่ให้อ่านง่าย (พิมพ์/แชร์ยังได้ครบหน้า)</p>
+      <div className="actt-scroll">
+      <div className="actt-wide">
       <ScaledPage ref={ref} landscape>
-        <FitBox min={0.35} key={`${t.rows.length}|${t.cols.length}|${t.rows.reduce((n, r) => n + r.cells.join('').length, 0)}`}>
+        <FitBox min={0.5} key={`${t.rows.length}|${t.cols.length}|${t.rows.reduce((n, r) => n + r.cells.join('').length, 0)}`}>
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#111', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties}>
             <div style={{ textAlign: 'center', border: `2px solid ${GOLD}`, borderBottom: `5px solid ${GOLD}`, borderRadius: 12, padding: '8px 12px', color: NAVY }}>
               <div style={{ fontSize: 14 }}>{church} · ✝ {act.name}</div>
@@ -81,6 +84,8 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
           </div>
         </FitBox>
       </ScaledPage>
+      </div>
+      </div>
       {cell && <CellSheet title={`${t.cols[cell.ci]} · ${t.rows[cell.ri].cells[0] && cell.ci !== 0 ? t.rows[cell.ri].cells[0] : `แถว ${cell.ri + 1}`}`} value={t.rows[cell.ri].cells[cell.ci] ?? ''} onClose={() => setCell(null)} onSave={(v) => { onSaveCell(cell.ri, cell.ci, v); setCell(null) }} />}
     </div>
   )
