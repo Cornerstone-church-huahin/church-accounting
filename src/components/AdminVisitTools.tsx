@@ -153,6 +153,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const shift = (n: number) => setAnchor(addDays(sunday, n * 7 + 3))
   const [pickDay, setPickDay] = useState<string | null>(null)
   const [cfg, setCfg] = useState(false)
+  const [focus, setFocus] = useState<number | null>(null) // กดรูปรถ/สาย = ดูเส้นทางเฉพาะสายนั้นบนแผนที่
   const actDays = useLiveActs(ns)
   const checkDays = useMemo(() => new Set([...visits.list.filter((v) => v.checkin && days.includes(v.date)).map((v) => v.date), ...actDays.list.filter((a) => a.checkin && days.includes(a.date)).map((a) => a.date)]), [visits.list, actDays.list, sunday]) // eslint-disable-line react-hooks/exhaustive-deps
   const date = pickDay && days.includes(pickDay) ? pickDay : days.includes(todayISO()) ? todayISO() : days.find((d) => checkDays.has(d)) ?? days[0]
@@ -223,18 +224,20 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const whoName = (w: string) => (byVehicle ? vehicleOf(w)?.name ?? 'ไม่ระบุรถ' : w || 'ไม่ระบุ')
   const lineOf = (t: { who: string }[]) => Math.max(0, whoList.indexOf(t[0].who))
   const multi = whoList.length > 1 || byVehicle
+  const fc = focus !== null && focus < whoList.length ? focus : null
+  const showT = (ti: number) => fc === null || lineOf(trips[ti]) === fc
   // สาย = หัวหน้าทีม (ชื่อแรกที่ลงไว้) · ทีม = ผู้ออกเยี่ยมทุกคนที่ไปกับหัวหน้าคนนั้นในวัน
   const teamOf = (w: string) => [...new Set(trips.filter((t) => t[0].who === w).flatMap((t) => t.flatMap((s) => s.team)))].filter((n) => n !== w)
   const legCount = calcs.reduce((a, c) => a + c.legs.length, 0)
   const roadCount = calcs.reduce((a, c) => a + c.legs.filter((l) => l.road).length, 0)
   const pins = [
     ...(church ? [{ id: 'church', lat: church.lat, lng: church.lng, label: '⛪ คริสตจักร', sub: 'จุดเริ่มต้น/กลับ', color: '#1e9e4a', badge: '⛪', size: 42 }] : []),
-    ...trips.flatMap((t, ti) => t.map((s, i) => ({ id: String(s.at), lat: s.lat, lng: s.lng, label: `${trips.length > 1 ? `รอบ ${ti + 1} · ` : ''}${i + 1}. ${s.names.join(', ')}`, sub: hhmm(s.at), color: LINE_COL[lineOf(t) % LINE_COL.length], badge: String(i + 1) }))),
+    ...trips.flatMap((t, ti) => (showT(ti) ? t : []).map((s, i) => ({ id: String(s.at), lat: s.lat, lng: s.lng, label: `${trips.length > 1 ? `รอบ ${ti + 1} · ` : ''}${i + 1}. ${s.names.join(', ')}`, sub: hhmm(s.at), color: LINE_COL[lineOf(t) % LINE_COL.length], badge: String(i + 1) }))),
   ]
   // เส้นทาง: คริสตจักร → จุด 1 → … → กลับคริสตจักร (สีน้ำเงิน ตามถนนจริงเมื่อคำนวณได้)
-  const segs = calcs.flatMap((c) => c.legs)
-  const segCol = calcs.flatMap((c, ci) => c.legs.map(() => LINE_COL[lineOf(trips[ci]) % LINE_COL.length]))
-  const segW = calcs.flatMap((c) => c.legs.map(() => c.total))
+  const segs = calcs.flatMap((c, ci) => (showT(ci) ? c.legs : []))
+  const segCol = calcs.flatMap((c, ci) => (showT(ci) ? c.legs : []).map(() => LINE_COL[lineOf(trips[ci]) % LINE_COL.length]))
+  const segW = calcs.flatMap((c, ci) => (showT(ci) ? c.legs : []).map(() => c.total))
   const line = segs.length ? { segments: segs.map((l) => l.g), colors: segCol, weights: segW, labels: segs.map((l) => ({ at: l.g[Math.floor(l.g.length / 2)], text: `${km(l.m)}${l.road ? ` · ${mins(l.s)}` : ''}` })) } : undefined
   const roadNote = legCount === 0 ? '' : roadCount === legCount ? '🛣️ ระยะตามถนนจริง' : roadCount === 0 ? '⏳ กำลังคำนวณตามถนน… (ถ้าไม่ขึ้น ใช้เส้นตรงแทนชั่วคราว)' : `⏳ คำนวณตามถนนแล้ว ${roadCount}/${legCount} ช่วง`
   return (
@@ -273,10 +276,11 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
       {trips.length === 0 ? <p className="empty">วันที่ {fmtDate(date)} ไม่มีการเช็คอิน</p> : (
         <>
           <p><b>{trips.length} รอบ · {all.length} จุด</b> · ระยะรวม{church ? 'ไป-กลับ' : ' (ยังไม่นับคริสตจักร)'} <b>{km(grand)}</b> · ⛽ ค่าน้ำมันประมาณ <b>{bahtI(calcs.reduce((x, c, ci) => x + fuelBaht(c.total, rateOf(trips[ci][0].who)), 0))}</b> <small className="muted">({roadNote})</small></p>
-          {multi && <div className="small" style={{ margin: '4px 0' }} aria-label="สรุปแต่ละสาย">{whoList.map((w, i) => { const tot = calcs.reduce((x, c, ci) => (lineOf(trips[ci]) === i ? x + c.total : x), 0); return <div key={w} style={{ color: '#222' }}><b style={{ color: LINE_COL[i % LINE_COL.length] }}>━━ สายที่ {i + 1}</b> · {byVehicle ? (vehicleOf(w) ? <img src={vehicleOf(w)!.img} alt={whoName(w)} style={{ width: 44, height: 28, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 4 }} /> : '🚗') : 'หัวหน้า'} <b>{whoName(w)}</b>{!byVehicle && teamOf(w).length ? <small className="muted"> (ทีม: {teamOf(w).join(', ')})</small> : null} · <b>{km(tot)}</b> · ⛽ {bahtI(calcs.reduce((x, c, ci) => (lineOf(trips[ci]) === i ? x + fuelBaht(c.total, rateOf(w)) : x), 0))} <small className="muted">({rateOf(w)} บ./กม.)</small>{byVehicle && <> {adminEdit && <button type="button" className="mini" onClick={() => setRateSheet(true)} aria-label={`ตั้งค่าน้ำมัน ${whoName(w)}`}>⚙️ ตั้งอัตรา</button>}</>}</div> })}</div>}
+          {multi && <div className="small" style={{ margin: '4px 0' }} aria-label="สรุปแต่ละสาย">{whoList.map((w, i) => { const tot = calcs.reduce((x, c, ci) => (lineOf(trips[ci]) === i ? x + c.total : x), 0); return <div key={w} role="button" tabIndex={0} aria-pressed={fc === i} aria-label={`ดูเส้นทางเฉพาะ ${whoName(w)}`} onClick={() => setFocus(fc === i ? null : i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setFocus(fc === i ? null : i) }} style={{ color: '#222', cursor: 'pointer', padding: '4px 6px', borderRadius: 10, margin: '2px 0', border: fc === i ? `3px solid ${LINE_COL[i % LINE_COL.length]}` : '3px solid transparent', opacity: fc !== null && fc !== i ? 0.45 : 1 }}><b style={{ color: LINE_COL[i % LINE_COL.length] }}>━━ สายที่ {i + 1}</b> · {byVehicle ? (vehicleOf(w) ? <img src={vehicleOf(w)!.img} alt={whoName(w)} style={{ width: 44, height: 28, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 4 }} /> : '🚗') : 'หัวหน้า'} <b>{whoName(w)}</b>{!byVehicle && teamOf(w).length ? <small className="muted"> (ทีม: {teamOf(w).join(', ')})</small> : null} · <b>{km(tot)}</b> · ⛽ {bahtI(calcs.reduce((x, c, ci) => (lineOf(trips[ci]) === i ? x + fuelBaht(c.total, rateOf(w)) : x), 0))} <small className="muted">({rateOf(w)} บ./กม.)</small>{byVehicle && <> {adminEdit && <button type="button" className="mini" onClick={(e) => { e.stopPropagation(); setRateSheet(true) }} aria-label={`ตั้งค่าน้ำมัน ${whoName(w)}`}>⚙️ ตั้งอัตรา</button>}</>}</div> })}{fc !== null && <button type="button" className="mini" onClick={() => setFocus(null)}>แสดงทุกสาย</button>}<div className="muted" style={{ fontSize: '0.8rem' }}>👆 แตะรูปรถ/สาย เพื่อดูเส้นทางเฉพาะคันนั้น</div></div>}
           <Suspense fallback={<p className="muted small">กำลังโหลดแผนที่…</p>}><LeafletMap pins={pins} line={line} height={340} label="เส้นทางการเยี่ยม" /></Suspense>
           <p className="small" style={{ margin: '4px 0' }}><span style={{ color: '#1e9e4a', fontWeight: 700 }}>● ⛪ คริสตจักร</span> · <span style={{ fontWeight: 700 }}>● จุดเยี่ยม (เลขตามลำดับ · สีเดียวกับเส้นของสาย)</span> · <span style={{ color: '#1a73e8', fontWeight: 700 }}>━ เส้นทาง</span></p>
           {trips.map((t, ti) => {
+            if (!showT(ti)) return null
             const { legs, total } = calc(t)
             const off = church ? 0 : 1
             return (
