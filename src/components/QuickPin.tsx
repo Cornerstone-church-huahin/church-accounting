@@ -153,6 +153,32 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
         📌 ถึงจุดไหนก็เลือกรถแล้วกดปักหมุดได้ทันที · เห็นตามสิทธิ์ของแต่ละคน (ปักหมุดได้เฉพาะผู้มีสิทธิ์บันทึกงานอภิบาล)
       </div>}
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
+      {simple ? (
+        <>
+          {/* แบบย่อ: เห็นปุ่ม เริ่มใหม่ / ต่อเนื่อง ก่อนเสมอ → เริ่มใหม่ = เลือกรถทันที · ต่อเนื่อง = รถคันเดิม + ไอคอนเปลี่ยนรถเล็ก ๆ */}
+          <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            {([['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, nm, sub]) => {
+              const on = pickMode === k
+              return (
+                <button key={k} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => { choose(k); setChangeCar(false) }}
+                  style={{ border: on ? '3px solid #c9a227' : '2px solid #c3cbdb', background: on ? '#fff3c4' : '#fff', color: '#1a2b4c', borderRadius: 14, padding: '12px 6px', font: 'inherit', fontWeight: 800, fontSize: '1.05rem', lineHeight: 1.3 }}>
+                  <span aria-hidden="true" style={{ fontSize: 24, display: 'block' }}>{ico}</span>{nm}{on ? ' ✓' : ''}<span className="small" style={{ display: 'block', fontWeight: 600 }}>{sub}</span>
+                </button>)
+            })}
+          </div>
+          <div style={{ marginBottom: 8 }}>
+            {pickMode === 'new' || changeCar
+              ? <VehicleCards value={vehicle} onChange={(id) => { setVehicleS(id); setChangeCar(false) }} />
+              : lastOpen
+                ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, border: '3px solid #c0262c', borderRadius: 12, padding: 8 }}>
+                    {vehicleOf(vehicle)?.img && <img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 96, height: 58, objectFit: 'cover', borderRadius: 8 }} />}
+                    <b style={{ flex: 1, color: inkOf(vehicle) }}>{vehicleLabel(vehicle)} ✓</b>
+                    <button type="button" className="mini" aria-label="เปลี่ยนรถ" title="เปลี่ยนรถ" onClick={() => setChangeCar(true)}>🔁</button>
+                  </div>
+                : <p className="small muted" style={{ margin: 0 }}>วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ</p>}
+          </div>
+        </>
+      ) : (
       <div className="field"><label>🚗 รถที่ใช้</label>
         {simple && pickMode === 'continue' && lastOpen
           ? <p style={{ margin: '4px 0', fontWeight: 800 }}>รถคันเดิมของรอบนี้: <span style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)}</span> <span className="small muted">(ระบบใช้ให้เอง)</span></p>
@@ -164,6 +190,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
               </div>
             : <VehicleCards value={vehicle} onChange={(id) => { setChangeCar(false); if (fresh) setVehicleS(id); else setVehicle(id) }} />}
         {(fresh || embedded) && !simple && <NoCarToggle value={vehicle} onChange={embedded ? setVehicle : setVehicleS} />}</div>
+      )}
       {!embedded && me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       {!embedded && <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
@@ -180,14 +207,14 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
           </div>
           {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะชื่อได้เลย</span>}
         </div>)}
-      <div className="field"><label htmlFor="qp-n">{simple ? '📝 ทำอะไร (เขียนว่ากิจกรรมนี้ทำอะไร — ลงในบันทึกเส้นทางหลักให้เอง)' : `ชื่อกิจกรรมของจุดนี้${open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}`}</label>
+      <div className="field"><label htmlFor="qp-n">{simple ? '📝 ทำอะไร' : `ชื่อกิจกรรมของจุดนี้${open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}`}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={simple ? 'เช่น ส่งหนังสือที่เทศบาล · ประชุมประสานงาน · รับของ' : open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
       {embedded && !simple && <div className="field"><label htmlFor="qp-w">สถานที่</label>
         <input id="qp-w" className="input" value={where} onChange={(e) => setWhere(e.target.value)} placeholder="เช่น เทศบาลนครหัวหิน" /></div>}
       {!simple && <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />}
       {embedded ? (
         <>
-          <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          {!simple && <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {([['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${open ? points(open).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, name, sub]) => {
               const on = pickMode === k
               return (
@@ -196,7 +223,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                   <span aria-hidden="true" style={{ fontSize: 24, display: 'block' }}>{ico}</span>{name}{on ? ' ✓' : ''}<span className="small" style={{ display: 'block', fontWeight: 600 }}>{sub}</span>
                 </button>)
             })}
-          </div>
+          </div>}
           <button type="button" className="btn btn--gold btn--block" disabled={busy} onClick={() => (simple ? askReview() : pin(pickMode))} style={{ fontSize: '1.2rem', padding: '16px 8px' }}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ บันทึกการเช็คอิน'}</button>
         </>
       ) : (
