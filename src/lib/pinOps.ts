@@ -58,7 +58,9 @@ export async function placePoint(a: { trips: TripLog[]; mode: 'continue' | 'new'
     const name = a.point.name || 'จุดที่ 1'
     return { status: 'saved', mode: 'continue', no: 1, puts: [await rebuildTrip(fresh(name, {}), [{ ...a.point, name }], a.church)] }
   }
-  const dup = nearPoint(pts, c); if (dup) return { status: 'dup', dup }
+  // จุดเดิมที่ใกล้ (≤ 50 ม.) = ซ้ำ ยกเว้นกิจกรรมคนละชื่อที่ทำที่เดียวกัน (ชื่อกิจกรรมใหม่ = จุดใหม่จริง)
+  const nm = a.point.name?.trim()
+  const dup = pts.find((p) => distanceM({ lat: p.lat, lng: p.lng }, c) <= SAME_SPOT_M && (!nm || (p.name ?? '').trim() === nm)); if (dup) return { status: 'dup', dup }
   const all = [...pts, { ...a.point, name: a.point.name || pts[0]?.name || `จุดที่ ${pts.length + 1}` }].sort((x, y) => x.at - y.at)
   return { status: 'saved', mode: 'continue', no: all.length, puts: [await rebuildTrip(cur, all, a.church)] }
 }
