@@ -406,6 +406,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
   const safe = (x: string) => x.replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
   const subj = safe((l.lang === 'en' ? l.en?.subject : l.subject) ?? '').slice(0, 70)
   const baseName = `${safe(l.no) || todayISO()} ${subj || (kind === 'doc' ? NAME : K.fileName)}`
+  const docTitle = l.no.trim() && subj ? `${safe(l.no)} ${subj}` : letterTitle(l, kind, NAME) // ชื่อในคลังเอกสาร = เลขที่ + เรื่อง
   const makeFile = async (fmt: 'pdf' | 'png') => {
     if (!ref.current) throw new Error('ยังไม่พบหน้ากระดาษ')
     return fmt === 'pdf' ? { blob: await buildPagePdf(ref.current), name: `${baseName}.pdf` } : { blob: await buildPageImage(ref.current), name: `${baseName}.png` }
@@ -442,7 +443,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
     if (K.secretarySigns) {   // หนังสือแจ้งประชุม: ตอนนี้ยังไม่เก็บเข้าคลังเอกสาร — ส่งข้อมูลไปเตรียมบันทึกการประชุมอย่างเดียว
       const meetingId = seedMinutes()
       if (!meetingId) return setMsg('ส่งข้อมูลไปบันทึกการประชุมไม่สำเร็จ (ไม่มีสิทธิ์) — กดส่งอีกครั้ง')
-      setDone({ id: '', title: letterTitle(l, kind, NAME), no: l.no, again: false, meetingId }); return
+      setDone({ id: '', title: docTitle, no: l.no, again: false, meetingId }); return
     }
     if (!l.toName?.trim()) return setMsg('ใส่ชื่อในช่อง “1. ส่งถึง” ก่อน เพื่อตั้งชื่อหนังสือในคลังเอกสารให้ถูกต้อง')
     const cfgSync = getSync()
@@ -457,7 +458,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
       let catName = cat?.name ?? ''
       if (!catName) { catName = kind === 'doc' || isVar ? savedCat || K.defaultCat : K.defaultCat; cats.put([{ id: newId('cat'), updated: Date.now(), name: catName }]) }
       const docId = l.docId && lib.list.some((d) => d.id === l.docId) ? l.docId : newId('doc')
-      const d: DocItem = { id: docId, updated: Date.now(), title: letterTitle(l, kind, NAME), category: catName, no: l.no.trim(), date: l.date, access: l.access ?? 'ภายใน', note: l.to.trim() ? `เรียน ${l.to.trim()}` : undefined, file: { path, name, type: 'application/pdf', size: data.byteLength } }
+      const d: DocItem = { id: docId, updated: Date.now(), title: docTitle, category: catName, no: l.no.trim(), date: l.date, access: l.access ?? 'ภายใน', note: l.to.trim() ? `เรียน ${l.to.trim()}` : undefined, file: { path, name, type: 'application/pdf', size: data.byteLength } }
       if (!lib.put([d])) throw new Error('ไม่มีสิทธิ์บันทึกลงคลังเอกสาร')
       set({ docId })
       const meetingId = K.secretarySigns ? seedMinutes() : undefined
