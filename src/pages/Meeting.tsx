@@ -10,7 +10,7 @@ import MeetingCenter from './MeetingCenter'
 import PastoralMembers from '../components/PastoralMembers'
 import VisitTimetable from '../components/VisitTimetable'
 import YearPlan from '../components/YearPlan'
-import { AdminZone, MemberHomesMap, VisitHub, VisitLab } from '../components/AdminVisitTools'
+import { AdminZone, CheckInTile, MemberHomesMap, VisitHub, VisitLab } from '../components/AdminVisitTools'
 import SchoolTimetable from '../components/SchoolTimetable'
 import YouthTimetable from '../components/YouthTimetable'
 import GraveAccount from '../components/GraveAccount'
@@ -114,6 +114,8 @@ const TILE_TONES = ['own', 'fund', 'total', 'indebt', 'debt', 'land'] as const
 
 /** หน้าหลักของงาน: ปุ่มตารางงาน + ช่องแท็บ (ลิงก์ไปหน้าเต็มของแต่ละแท็บ ไม่มีเมนูรกบนหน้าลึก) */
 function WorkMenu({ n, name }: { n: number; name: string }) {
+  const role = useRole()
+  const showCheckIn = n === 4 && (role === 'admin' || canWork(4, 'edit') || canWork(4, 'view'))
   return (
     <>
       <WorkHead n={n} name={name} />
@@ -125,6 +127,7 @@ function WorkMenu({ n, name }: { n: number; name: string }) {
             <small aria-hidden="true">{iconOf(l, i)}</small><b>{l}</b>
           </Link>
         )))}
+        {showCheckIn && <CheckInTile />}
       </nav>
       {n === 4 && <AdminZone />}
     </>

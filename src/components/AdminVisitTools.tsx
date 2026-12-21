@@ -41,7 +41,7 @@ const TOOLS = [
 ] as const
 
 /** ปุ่ม “เช็คอิน” (ทดสอบ: เห็นเฉพาะแอดมิน) → ป๊อปอัพ 2 ทางเลือก: งานไม่ใช้รถ / งานต้องใช้รถ แล้วเข้าฟอร์มเช็คอินเดียวกับหน้างานเยี่ยม */
-function CheckInTile() {
+export function CheckInTile() {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<'nocar' | 'car' | null>(null)
   const close = () => { setOpen(false); setKind(null) }
@@ -79,8 +79,7 @@ export function AdminZone() {
           <Link key={t.to} to={t.to} className={`btile btile--${(['own', 'fund', 'total'] as const)[i]}`}><small aria-hidden="true">{t.icon}</small><b>{t.label}</b></Link>
         ))}
         <Link to="/meeting/4/year" className="btile btile--indebt"><small aria-hidden="true">🗓️</small><b>แผนงานประจำปี</b></Link>
-        <CheckInTile />
-        {[6].map((n) => (
+        {[5, 6].map((n) => (
           <span key={n} className="btile btile--indebt" style={{ opacity: 0.45 }} aria-disabled="true"><small aria-hidden="true">➕</small><b>ช่อง {n} (ว่าง)</b></span>
         ))}
       </nav>
