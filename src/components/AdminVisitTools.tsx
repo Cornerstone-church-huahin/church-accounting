@@ -40,6 +40,34 @@ const TOOLS = [
   { to: '/meeting/4/lab/1', icon: '🧪', label: 'งาน/การเยี่ยม (ทดลอง)' },
 ] as const
 
+/** ปุ่ม “เช็คอิน” (ทดสอบ: เห็นเฉพาะแอดมิน) → ป๊อปอัพ 2 ทางเลือก: งานไม่ใช้รถ / งานต้องใช้รถ แล้วเข้าฟอร์มเช็คอินเดียวกับหน้างานเยี่ยม */
+function CheckInTile() {
+  const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<'nocar' | 'car' | null>(null)
+  const close = () => { setOpen(false); setKind(null) }
+  const big: React.CSSProperties = { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '16px 8px', borderRadius: 16, fontSize: 18, fontWeight: 800, cursor: 'pointer', font: 'inherit', width: '100%', marginBottom: 10 }
+  return (
+    <>
+      <button type="button" className="btile btile--own" onClick={() => setOpen(true)} style={{ font: 'inherit' }}><small aria-hidden="true">✅</small><b>เช็คอิน</b></button>
+      {open && (
+        <Sheet title="✅ เช็คอิน" onClose={close}>
+          {kind === null ? (
+            <>
+              <button type="button" onClick={() => setKind('nocar')} style={{ ...big, border: '3px solid #e0b100', background: '#fff7e6', color: '#14264a' }}><span style={{ fontSize: 40 }} aria-hidden="true">⛪</span>งานไม่ใช้รถ</button>
+              <button type="button" onClick={() => setKind('car')} style={{ ...big, border: '3px solid #2b6fd6', background: '#eaf2ff', color: '#14264a' }}><span style={{ fontSize: 40 }} aria-hidden="true">🚗</span>งานต้องใช้รถ</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="mini" style={{ marginBottom: 8 }} onClick={() => setKind(null)}>‹ เลือกประเภทใหม่ ({kind === 'nocar' ? '⛪ งานไม่ใช้รถ' : '🚗 งานต้องใช้รถ'})</button>
+              <QuickPin key={kind} embedded initVehicle={kind === 'nocar' ? NO_CAR : undefined} />
+            </>
+          )}
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 export function AdminZone() {
   const st = useSettings()
   if (!useIsAdminZone()) return null
@@ -52,7 +80,8 @@ export function AdminZone() {
           <Link key={t.to} to={t.to} className={`btile btile--${(['own', 'fund', 'total'] as const)[i]}`}><small aria-hidden="true">{t.icon}</small><b>{t.label}</b></Link>
         ))}
         <Link to="/meeting/4/year" className="btile btile--indebt"><small aria-hidden="true">🗓️</small><b>แผนงานประจำปี</b></Link>
-        {[5, 6].map((n) => (
+        <CheckInTile />
+        {[6].map((n) => (
           <span key={n} className="btile btile--indebt" style={{ opacity: 0.45 }} aria-disabled="true"><small aria-hidden="true">➕</small><b>ช่อง {n} (ว่าง)</b></span>
         ))}
       </nav>
