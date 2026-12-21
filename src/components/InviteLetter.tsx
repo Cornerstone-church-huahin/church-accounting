@@ -402,7 +402,10 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
     set({ notified: { at: Date.now(), by: getSync()?.name || '' } })
     setSendLink({ url, text })
   }
-  const baseName = `${kind === 'doc' ? NAME : K.fileName} ${l.no.trim() ? l.no.trim().replace(/[\\/:*?"<>|]/g, '-') : todayISO()}`
+  // ชื่อไฟล์: เลขที่ก่อน (บรรทัดแรกในไลน์) ตามด้วยเรื่อง (บรรทัดถัดมา) · ฉบับอังกฤษใช้เรื่องภาษาอังกฤษ
+  const safe = (x: string) => x.replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const subj = safe((l.lang === 'en' ? l.en?.subject : l.subject) ?? '').slice(0, 70)
+  const baseName = `${safe(l.no) || todayISO()} ${subj || (kind === 'doc' ? NAME : K.fileName)}`
   const makeFile = async (fmt: 'pdf' | 'png') => {
     if (!ref.current) throw new Error('ยังไม่พบหน้ากระดาษ')
     return fmt === 'pdf' ? { blob: await buildPagePdf(ref.current), name: `${baseName}.pdf` } : { blob: await buildPageImage(ref.current), name: `${baseName}.png` }
