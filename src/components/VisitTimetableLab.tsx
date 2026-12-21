@@ -17,7 +17,9 @@ import QuickPin from './QuickPin'
 import { ActTick } from './ActivityChecklist'
 import FitBox from './FitBox'
 import ActivityPlanEditor from './ActivityPlanEditor'
-import { useActivityLog, useAttendance, useChurchMembers, useSettings, useVisitPlans, useVisits, useWorkTeams } from '../lib/data'
+import { useActivityLog, useAttendance, useChurchMembers, useSettings, useTripLogs, useVisitPlans, useVisits, useWorkTeams } from '../lib/data'
+import { rebuildTrip, tripPoints } from '../lib/pinOps'
+import { slotOfTime } from '../lib/pinSync'
 import { addDays, be, monthName, todayISO } from '../lib/money'
 import { visitStats } from '../lib/pastoral'
 import { toAttendance } from '../lib/registry'
@@ -240,21 +242,36 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
   const [del, setDel] = useState<{ d: string; slot: SlotKey } | null>(null) // รายงาน: แอดมินยกเลิกการบันทึกที่บันทึกผิด
   // รายงาน: แอดมินแตะที่ตัวกิจกรรม (ไอคอน ⛪/🚗 + ชื่อ) ในตารางได้เลย → แก้ชื่อ / ลบ ทันที
   const [lineFix, setLineFix] = useState<{ d: string; slot: SlotKey; line: string } | null>(null)
-  const lineRename = (f: { d: string; slot: SlotKey; line: string }) => {
+  const tl = useTripLogs(ns)
+  const stg = useSettings().settings
+  const churchPt = typeof stg.churchLat === 'number' && typeof stg.churchLng === 'number' ? { lat: stg.churchLat, lng: stg.churchLng } : null
+  /** กิจกรรมที่มาจากปักหมุด/เช็คอิน = สร้างจากจุดในรอบการเดินทาง (ระบบสร้างคืนเองถ้าจุดยังอยู่) → ต้องลบ/แก้ที่จุดต้นทางด้วย */
+  const editTripPoints = async (f: { d: string; slot: SlotKey; line: string }, nl: string | null) => {
+    for (const t of tl.list.filter((x) => x.qp && x.date === f.d)) {
+      const pts = tripPoints(t)
+      const hit = (q: { name: string; at: number }) => slotOfTime(q.at) === f.slot && activityLines(q.name)[0] === f.line
+      if (!pts.some(hit)) continue
+      const rest = nl === null ? pts.filter((q) => !hit(q)) : pts.map((q) => (hit(q) ? { ...q, name: nl } : q))
+      if (rest.length === 0) tl.remove(t.id); else tl.put([await rebuildTrip(t, rest, churchPt)])
+    }
+  }
+  const lineRename = async (f: { d: string; slot: SlotKey; line: string }) => {
     const t = window.prompt('แก้ชื่อกิจกรรม', f.line.replace(/^🚗 /, ''))?.trim()
     if (!t) return
     const nl = isOutLine(f.line) ? `🚗 ${t}` : t
     const a = acts.list.find((x) => x.id === activityId(f.d, f.slot, f.line))
     if (!a) return
     const pd = plans.of(f.d)
+    await editTripPoints(f, nl)
     acts.put([{ ...a, id: activityId(f.d, f.slot, nl), text: nl, updated: 0 }])
     acts.remove(a.id)
     plans.save(f.d, setSlotNote(pd, f.slot, activityLines(noteOf(pd, f.slot) ?? '').map((x) => (x === f.line ? nl : x)).join('\n')))
     setLineFix(null)
   }
-  const lineDrop = (f: { d: string; slot: SlotKey; line: string }) => {
-    if (!confirm(`ลบกิจกรรม “${f.line.replace(/^🚗 /, '')}” ?\n⚠️ มีผลกับรายงาน: จะหายจากรายงาน/สถิติ และลบบรรทัดนี้ออกจากแผนของช่องนี้ด้วย`)) return
+  const lineDrop = async (f: { d: string; slot: SlotKey; line: string }) => {
+    if (!confirm(`ลบกิจกรรม “${f.line.replace(/^🚗 /, '')}” ?\n⚠️ มีผลกับรายงาน: จะหายจากรายงาน/สถิติ ลบบรรทัดนี้ออกจากแผนของช่องนี้ และลบจุดเช็คอิน/ปักหมุดของกิจกรรมนี้ด้วย`)) return
     const pd = plans.of(f.d)
+    await editTripPoints(f, null)
     acts.remove(activityId(f.d, f.slot, f.line))
     plans.save(f.d, setSlotNote(pd, f.slot, activityLines(noteOf(pd, f.slot) ?? '').filter((x) => x !== f.line).join('\n')))
     setLineFix(null)
@@ -344,22 +361,8 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
             {(() => {
               // กิจกรรมที่เช็คอินแล้วของช่องนี้ (แสดงในตารางรายงานเป็นบรรทัดพร้อมหมุดเขียว) — แอดมินแก้ชื่อ/ลบได้
               const doneLines = activityLines(noteOf(pd, del.slot) ?? '').filter((l) => doneAct(del.d, del.slot, l))
-              const setLines = (lines: string[]) => plans.save(del.d, setSlotNote(pd, del.slot, lines.join('\n')))
-              const rename = (l: string) => {
-                const t = window.prompt('แก้ชื่อกิจกรรม', l.replace(/^🚗 /, ''))?.trim()
-                if (!t) return
-                const nl = isOutLine(l) ? `🚗 ${t}` : t
-                const a = acts.list.find((x) => x.id === activityId(del.d, del.slot, l))
-                if (!a) return
-                acts.put([{ ...a, id: activityId(del.d, del.slot, nl), text: nl, updated: 0 }])
-                acts.remove(a.id)
-                setLines(activityLines(noteOf(pd, del.slot) ?? '').map((x) => (x === l ? nl : x)))
-              }
-              const dropAct = (l: string) => {
-                if (!confirm(`ลบกิจกรรม “${l.replace(/^🚗 /, '')}” ?\n⚠️ มีผลกับรายงาน: จะหายจากรายงาน/สถิติ และลบบรรทัดนี้ออกจากแผนของช่องนี้ด้วย`)) return
-                acts.remove(activityId(del.d, del.slot, l))
-                setLines(activityLines(noteOf(pd, del.slot) ?? '').filter((x) => x !== l))
-              }
+              const rename = (l: string) => void lineRename({ d: del.d, slot: del.slot, line: l })
+              const dropAct = (l: string) => void lineDrop({ d: del.d, slot: del.slot, line: l })
               return (
                 <>
                   {doneLines.length > 0 && <b style={{ display: 'block', marginTop: 4 }}>กิจกรรม</b>}
