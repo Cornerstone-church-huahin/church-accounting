@@ -320,7 +320,38 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
         }
         return (
           <Sheet title={`${dayName(del.d)} ${dmy(del.d)} · ${del.slot === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${del.slot}`} · การบันทึกเยี่ยม`} onClose={() => setDel(null)}>
-            {vs.length === 0 && <p className="muted">ไม่มีรายการบันทึกในช่องนี้</p>}
+            {(() => {
+              // กิจกรรมที่เช็คอินแล้วของช่องนี้ (แสดงในตารางรายงานเป็นบรรทัดพร้อมหมุดเขียว) — แอดมินแก้ชื่อ/ลบได้
+              const doneLines = activityLines(noteOf(pd, del.slot) ?? '').filter((l) => doneAct(del.d, del.slot, l))
+              const setLines = (lines: string[]) => plans.save(del.d, setSlotNote(pd, del.slot, lines.join('\n')))
+              const rename = (l: string) => {
+                const t = window.prompt('แก้ชื่อกิจกรรม', l.replace(/^🚗 /, ''))?.trim()
+                if (!t) return
+                const nl = isOutLine(l) ? `🚗 ${t}` : t
+                const a = acts.list.find((x) => x.id === activityId(del.d, del.slot, l))
+                if (!a) return
+                acts.put([{ ...a, id: activityId(del.d, del.slot, nl), text: nl, updated: 0 }])
+                acts.remove(a.id)
+                setLines(activityLines(noteOf(pd, del.slot) ?? '').map((x) => (x === l ? nl : x)))
+              }
+              const dropAct = (l: string) => {
+                if (!confirm(`ลบกิจกรรม “${l.replace(/^🚗 /, '')}” ?\n⚠️ มีผลกับรายงาน: จะหายจากรายงาน/สถิติ และลบบรรทัดนี้ออกจากแผนของช่องนี้ด้วย`)) return
+                acts.remove(activityId(del.d, del.slot, l))
+                setLines(activityLines(noteOf(pd, del.slot) ?? '').filter((x) => x !== l))
+              }
+              return (
+                <>
+                  {doneLines.length > 0 && <b style={{ display: 'block', marginTop: 4 }}>กิจกรรม</b>}
+                  <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>{doneLines.map((l) => (
+                    <li key={l} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #eee' }}>
+                      <span style={{ flex: 1 }}>{isOutLine(l) ? '🚗 ' : '⛪ '}{l.replace(/^🚗 /, '')} ✓</span>
+                      <button type="button" className="btn" aria-label={`แก้กิจกรรม ${l}`} onClick={() => rename(l)}>✎ แก้ไข</button>
+                      <button type="button" className="btn btn--danger" aria-label={`ลบกิจกรรม ${l}`} onClick={() => dropAct(l)}>🗑 ลบ</button>
+                    </li>))}</ul>
+                </>
+              )
+            })()}
+            {vs.length === 0 && !activityLines(noteOf(pd, del.slot) ?? '').some((l) => doneAct(del.d, del.slot, l)) && <p className="muted">ไม่มีรายการบันทึกในช่องนี้</p>}
             <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>{vs.map((v) => (
               <li key={v.id} className="row" style={{ gap: 8, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #eee' }}>
                 <span style={{ flex: 1 }}>{v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ' ✓'}{v.visitor ? <small className="muted"> · {v.visitor}</small> : null}</span>
