@@ -46,6 +46,11 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
   const ref = useRef<HTMLDivElement>(null)
   const church = useSettings().settings.churchName.split(' ')[0]
   const [cell, setCell] = useState<{ ri: number; ci: number } | null>(null)
+  // แผ่นเดียวเสมอ: เลือกแนวตั้ง/นอนอัตโนมัติ (แถวมากกว่าคอลัมน์ = ตั้ง) และสลับเองได้ จำไว้ในเครื่อง
+  const okey = `act-orient-${t.id}`
+  const [pick, setPick] = useState<'p' | 'l' | ''>(() => { try { const v = localStorage.getItem(okey); return v === 'p' || v === 'l' ? v : '' } catch { return '' } })
+  const land = (pick || (t.rows.length > t.cols.length ? 'p' : 'l')) === 'l'
+  const flip = () => { const n = land ? 'p' : 'l'; setPick(n); try { localStorage.setItem(okey, n) } catch { /* ไม่เป็นไร */ } }
   // ข้อความมาก = ลดขนาดตัวอักษรในช่อง และให้ย่อทั้งตารางได้มากขึ้น เพื่อให้เห็นครบทุกแถว (เช่น วันที่ 21–25) ตอนแชร์เป็นรูป/PDF
   const chars = t.rows.reduce((n, r) => n + r.cells.join('').length, 0)
   const fs = chars < 350 ? 17 : chars < 600 ? 15 : chars < 900 ? 13.5 : chars < 1300 ? 12 : 10.5
@@ -63,11 +68,11 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
     <div style={{ marginTop: 10 }}>
       <div className="row row--between no-print" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <b>{t.title}</b>
-        {canEdit && <span className="row" style={{ gap: 6 }}><button type="button" className="mini" onClick={onEdit}>✎ แก้ตาราง</button><button type="button" className="mini" onClick={onDup}>⧉ ทำสำเนา</button><button type="button" className="mini" aria-label={`ลบตาราง ${t.title}`} onClick={onDelete}>🗑</button></span>}
+        <span className="row" style={{ gap: 6 }}><button type="button" className="mini" onClick={flip}>{land ? '↕ แนวตั้ง' : '↔ แนวนอน'}</button>{canEdit && <><button type="button" className="mini" onClick={onEdit}>✎ แก้ตาราง</button><button type="button" className="mini" onClick={onDup}>⧉ ทำสำเนา</button><button type="button" className="mini" aria-label={`ลบตาราง ${t.title}`} onClick={onDelete}>🗑</button></>}</span>
       </div>
-      <PdfTools compact mode="landscape" els={() => (ref.current ? [ref.current] : [])} file={`${t.title}.pdf`} title={t.title} label={t.title} />
-      <ScaledPage ref={ref} landscape>
-        <FitBox min={0.3} key={`${t.rows.length}|${t.cols.length}|${t.rows.reduce((n, r) => n + r.cells.join('').length, 0)}`}>
+      <PdfTools compact mode={land ? 'landscape' : 'full'} els={() => (ref.current ? [ref.current] : [])} file={`${t.title}.pdf`} title={t.title} label={t.title} />
+      <ScaledPage key={land ? 'l' : 'p'} ref={ref} landscape={land}>
+        <FitBox min={0.3} key={`${land}|${t.rows.length}|${t.cols.length}|${t.rows.reduce((n, r) => n + r.cells.join('').length, 0)}`}>
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#111', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties}>
             <div style={{ textAlign: 'center', border: `2px solid ${GOLD}`, borderBottom: `5px solid ${GOLD}`, borderRadius: 12, padding: '8px 12px', color: NAVY }}>
               <div style={{ fontSize: 14 }}>{church} · ✝ {act.name}</div>
