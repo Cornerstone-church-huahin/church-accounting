@@ -48,7 +48,8 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
   // แผ่นเดียวเสมอ: เลือกแนวตั้ง/นอนอัตโนมัติ (4 แถวขึ้นไป = ตั้ง) และสลับเองได้ จำไว้ในเครื่อง
   const okey = `act-orient-${t.id}`
   const [pick, setPick] = useState<'p' | 'l' | ''>(() => { try { const v = localStorage.getItem(okey); return v === 'p' || v === 'l' ? v : '' } catch { return '' } })
-  const land = (pick || (t.rows.length >= 4 ? 'p' : 'l')) === 'l'
+  const [auto, setAuto] = useState<'p' | 'l'>('p')
+  const land = (pick || auto) === 'l'
   const flip = () => { const n = land ? 'p' : 'l'; setPick(n); try { localStorage.setItem(okey, n) } catch { /* ไม่เป็นไร */ } }
   // ขยายตัวอักษรให้ใหญ่ที่สุดที่ยังพอดีแผ่นเดียว (ค้นหาขนาดจริงจากการวัด) — ไม่ย่อทั้งตารางจนเล็กอีก
   const fitRef = useRef<HTMLDivElement>(null)
@@ -61,15 +62,34 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
     while (hi - lo > 0.25) { const m = (lo + hi) / 2; c.style.setProperty('--actfs', `${m}px`); if (over()) hi = m; else lo = m }
     c.style.setProperty('--actfs', `${lo}px`)
   }, [sig])
+  // ไม่ได้เลือกแนวเอง: วัดทั้งแนวตั้งและแนวนอน แล้วเลือกแนวที่ตัวอักษรใหญ่กว่า
+  const contentSig = `${t.cols.join('¦')}|${t.rows.map((r) => r.cells.join('¦')).join('¶')}`
+  useLayoutEffect(() => {
+    const c = fitRef.current
+    if (pick || !c) return
+    const best = (w: number, h: number) => {
+      const k = c.cloneNode(true) as HTMLDivElement
+      Object.assign(k.style, { position: 'absolute', left: '-99999px', top: '0', width: `${w}px`, height: `${h}px`, visibility: 'hidden' })
+      document.body.appendChild(k)
+      let lo = 6, hi = 60
+      while (hi - lo > 0.25) { const m = (lo + hi) / 2; k.style.setProperty('--actfs', `${m}px`); if (k.scrollHeight - k.clientHeight > 1) hi = m; else lo = m }
+      k.remove(); return lo
+    }
+    const PW = land ? 1123 : 794, PH = land ? 794 : 1123, W = c.clientWidth, H = c.clientHeight
+    const cur = best(W, H), other = best(W + (PH - PW), H + (PW - PH))
+    const curL = land
+    const wantL = curL ? cur >= other : other > cur
+    setAuto(wantL ? 'l' : 'p')
+  }, [contentSig, pick, land])
   const fs = 'var(--actfs, 14px)'
   const pad = '4px 6px'
   // ความกว้างคอลัมน์ตามปริมาณข้อความ: คอลัมน์ว่าง/สั้นแคบลง คอลัมน์ที่ข้อความเยอะกว้างขึ้น → ตัวอักษรบนกระดาษแผ่นเดียวใหญ่ที่สุด
   const lead = t.kind !== 'free'
   const leadW = t.kind === 'stage' ? 11 : t.kind === 'daily' ? 8 : 0
-  const colChars = t.cols.map((_, ci) => t.rows.reduce((n, r) => n + (r.cells[ci] ?? '').length, 0))
+  const colChars = t.cols.map((_, ci) => Math.sqrt(t.rows.reduce((n, r) => n + ((r.cells[ci] ?? '').length) ** 2, 0)))
   const bodyIdx = t.cols.map((_, ci) => ci).filter((ci) => !(lead && ci === 0))
   const maxC = Math.max(1, ...bodyIdx.map((ci) => colChars[ci]))
-  const wt = (ci: number) => 0.3 + colChars[ci] / maxC
+  const wt = (ci: number) => 0.2 + colChars[ci] / maxC
   const wSum = bodyIdx.reduce((n, ci) => n + wt(ci), 0) || 1
   const colW = (ci: number) => (lead && ci === 0 ? `${leadW}%` : `${((100 - (lead ? leadW : 0)) * wt(ci)) / wSum}%`)
   return (
