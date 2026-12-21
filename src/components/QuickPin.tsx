@@ -52,6 +52,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
   // แบบย่อ: “ต่อเนื่อง” = ใช้รถคันเดิมของรอบที่ยังเปิดอยู่วันนี้ (ไม่ต้องเลือกรถ) · “เริ่มใหม่” = ต้องเลือกรถ
   const lastOpen = [...tl.list].filter((x) => x.qp && x.date === today && !x.closed && !stale(x)).sort((a, b) => lastAtOf(b) - lastAtOf(a))[0]
   const [review, setReview] = useState(false)
+  const [sure, setSure] = useState(false) // ป๊อปอัพสรุปยืนยันขั้นสุดท้าย (เวลา + ผู้บันทึก)
   const [inited, setInited] = useState(false)
   useEffect(() => {
     if (!simple || inited) return
@@ -64,13 +65,13 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
     if (k === 'continue') { if (lastOpen) setVehicleS(lastOpen.vehicle) } else setVehicleS('')
   }
   /** แบบย่อ: ตรวจความพร้อมแล้วเปิดป๊อปอัพทบทวนก่อนเช็คอินจริง */
-  const askReview = () => { setMsg(''); setReview(true) }
+  const askReview = () => { setMsg(''); setSure(false); setReview(true) }
   /** ยืนยันในป๊อปอัพ: ตรวจครบแล้วจึงเช็คอินจริง */
   const confirmReview = () => {
     if (pickMode === 'continue' && !lastOpen) return setMsg('วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ')
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (!name.trim()) return setMsg('เขียนก่อนว่าทำอะไร')
-    setMsg(''); setReview(false); pin(pickMode)
+    setMsg(''); setSure(true)
   }
   const plans = useVisitPlans(ns)
   const plan = plans.of(today)
@@ -212,14 +213,27 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                 ? <b style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)} <span className="small muted">(รถคันเดิม ระบบใช้ให้เอง)</span></b>
                 : <VehicleCards value={vehicle} onChange={(id) => setVehicleS(id)} />}</div>
             <div><label htmlFor="qp-rv" className="muted small">📝 ทำอะไร</label><br /><input id="qp-rv" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="เขียนว่าทำอะไร" /></div>
-            <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
-            <div><span className="muted small">✍️ ผู้บันทึก</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
           </div>
           {msg && <p className="error" role="alert" style={{ margin: '8px 0 0', fontWeight: 700 }}>{msg}</p>}
-          <p className="small muted" style={{ margin: '8px 0' }}>ตำแหน่งปัจจุบันของเครื่องจะถูกบันทึกเป็นจุดเช็คอิน</p>
-          <button type="button" className="btn btn--gold btn--block" disabled={busy} style={{ fontSize: '1.15rem', padding: '14px 8px' }} onClick={confirmReview}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ ถูกต้อง เช็คอินเลย'}</button>
+          <button type="button" className="btn btn--gold btn--block" disabled={busy} style={{ fontSize: '1.15rem', padding: '14px 8px' }} onClick={confirmReview}>ถัดไป · ดูสรุปก่อนเช็คอิน ›</button>
           <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setReview(false)}>↩ กลับไปแก้ที่หน้าเดิม</button>
         </Sheet>)}
+      {review && sure && (
+        <div role="alertdialog" aria-modal="true" aria-label="ยืนยันเช็คอิน" className="no-print" style={{ position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(10,16,30,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div className="card" style={{ width: '100%', maxWidth: 420, borderRadius: 18, padding: 18, border: '3px solid #c9a227' }}>
+            <h2 style={{ margin: '0 0 8px' }}>⚠️ ตรวจให้ชัดก่อนเช็คอิน</h2>
+            <div style={{ display: 'grid', gap: 8, fontSize: 18, lineHeight: 1.45 }}>
+              <div><span className="muted small">ประเภท</span><br /><b>{pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1}`}</b></div>
+              <div><span className="muted small">🚗 รถ</span><br /><b style={{ color: inkOf(vehicle) }}>{vehicleLabel(vehicle)}</b></div>
+              <div><span className="muted small">📝 ทำอะไร</span><br /><b>{name.trim()}</b></div>
+              <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
+              <div><span className="muted small">✍️ ผู้บันทึก</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
+            </div>
+            <p className="small muted" style={{ margin: '8px 0' }}>ตำแหน่งปัจจุบันของเครื่องจะถูกบันทึกเป็นจุดเช็คอิน</p>
+            <button type="button" className="btn btn--gold btn--block" disabled={busy} style={{ fontSize: '1.15rem', padding: '14px 8px' }} onClick={() => { setSure(false); setReview(false); pin(pickMode) }}>✅ ถูกต้อง เช็คอินเลย</button>
+            <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setSure(false)}>✏️ แก้ไขใหม่</button>
+          </div>
+        </div>)}
       <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
         <button type="button" className="mini" aria-label="วันก่อนหน้า" onClick={() => setDay(addDays(day, -1))}>‹</button>
         <b>{dayLabel}{day === today ? ` · ${fmtDate(day)}` : ''}</b>
