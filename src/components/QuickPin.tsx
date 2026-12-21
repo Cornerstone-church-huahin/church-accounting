@@ -52,27 +52,29 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
   // แบบย่อ: “ต่อเนื่อง” = ใช้รถคันเดิมของรอบที่ยังเปิดอยู่วันนี้ (ไม่ต้องเลือกรถ) · “เริ่มใหม่” = ต้องเลือกรถ
   const lastOpen = [...tl.list].filter((x) => x.qp && x.date === today && !x.closed && !stale(x)).sort((a, b) => lastAtOf(b) - lastAtOf(a))[0]
   const [review, setReview] = useState(false)
+  const noCarMode = simple && initVehicle === NO_CAR // งานไม่ใช้รถ: หน้าตา/ขั้นตอนเหมือนงานใช้รถ แต่ไม่มีรถ
   const [changeCar, setChangeCar] = useState(false) // แบบย่อ: รถที่เลือกถูกล็อกแสดงคันเดียว · กด “เปลี่ยนรถ” เพื่อเลือกใหม่
   const [editing, setEditing] = useState(false) // ป๊อปอัพตรวจ: false = สรุปอ่านอย่างเดียว · true = แก้รถ/ประเภท/ข้อความ
   const [inited, setInited] = useState(false)
   useEffect(() => {
     if (!simple || inited) return
     setInited(true)
+    if (noCarMode) { setPickMode('new'); setVehicleS(NO_CAR); return }
     if (lastOpen) { setPickMode('continue'); setVehicleS(lastOpen.vehicle) } else { setPickMode('new'); setVehicleS('') }
   }, [simple, inited, lastOpen])
   const choose = (k: 'continue' | 'new') => {
     setPickMode(k); setMsg('')
-    if (!simple) return
+    if (!simple || noCarMode) return
     if (k === 'continue' && lastOpen) setVehicleS(lastOpen.vehicle) // เริ่มใหม่ = คงรถที่เลือกไว้ (ล็อกคู่กับประเภท)
   }
   /** แบบย่อ: ตรวจความพร้อมแล้วเปิดป๊อปอัพทบทวนก่อนเช็คอินจริง */
-  const askReview = () => { setMsg(''); setEditing(!vehicle || !name.trim() || (pickMode === 'continue' && !lastOpen)); setReview(true) }
+  const askReview = () => { setMsg(''); setEditing(!name.trim() || (!noCarMode && (!vehicle || (pickMode === 'continue' && !lastOpen)))); setReview(true) }
   /** ยืนยันในป๊อปอัพ: ตรวจครบแล้วจึงเช็คอินจริง */
   const confirmReview = () => {
-    if (pickMode === 'continue' && !lastOpen) return (setEditing(true), setMsg('วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ'))
-    if (!vehicle) return (setEditing(true), setMsg('เลือกรถก่อน'))
+    if (!noCarMode && pickMode === 'continue' && !lastOpen) return (setEditing(true), setMsg('วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ'))
+    if (!noCarMode && !vehicle) return (setEditing(true), setMsg('เลือกรถก่อน'))
     if (!name.trim()) return (setEditing(true), setMsg('เขียนก่อนว่าทำอะไร'))
-    setMsg(''); setReview(false); pin(pickMode)
+    setMsg(''); setReview(false); pin(pickMode, undefined, noCarMode)
   }
   const plans = useVisitPlans(ns)
   const plan = plans.of(today)
@@ -157,7 +159,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
         <>
           {/* แบบย่อ: เห็นปุ่ม เริ่มใหม่ / ต่อเนื่อง ก่อนเสมอ → เริ่มใหม่ = เลือกรถทันที · ต่อเนื่อง = รถคันเดิม + ไอคอนเปลี่ยนรถเล็ก ๆ */}
           <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-            {([['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, nm, sub]) => {
+            {([['new', '🚩', 'เริ่มใหม่', noCarMode ? 'เริ่มกิจกรรมใหม่' : 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', noCarMode ? `กิจกรรมถัดไปของวัน (ข้อที่ ${noCar.length + 1})` : `จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, nm, sub]) => {
               const on = pickMode === k
               return (
                 <button key={k} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => { choose(k); setChangeCar(false) }}
@@ -166,7 +168,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                 </button>)
             })}
           </div>
-          <div style={{ marginBottom: 8 }}>
+          {noCarMode ? <p style={{ margin: '0 0 8px', fontWeight: 800 }}>🚫 ไม่ใช้รถ</p> : <div style={{ marginBottom: 8 }}>
             {pickMode === 'new' || changeCar
               ? <VehicleCards value={vehicle} onChange={(id) => { setVehicleS(id); setChangeCar(false) }} />
               : lastOpen
@@ -176,7 +178,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                     <button type="button" className="mini" aria-label="เปลี่ยนรถ" title="เปลี่ยนรถ" onClick={() => setChangeCar(true)}>🔁</button>
                   </div>
                 : <p className="small muted" style={{ margin: 0 }}>วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ</p>}
-          </div>
+          </div>}
         </>
       ) : (
       <div className="field"><label>🚗 รถที่ใช้</label>
@@ -242,19 +244,19 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                 {([['new', '🚩 เริ่มใหม่'], ['continue', '📍 ต่อเนื่อง']] as const).map(([k, l]) => (
                   <button key={k} type="button" role="radio" aria-checked={pickMode === k} onClick={() => choose(k)} style={{ border: pickMode === k ? '3px solid #c9a227' : '2px solid #c3cbdb', background: pickMode === k ? '#fff3c4' : '#fff', color: '#1a2b4c', borderRadius: 12, padding: '10px 4px', font: 'inherit', fontWeight: 800 }}>{l}{pickMode === k ? ' ✓' : ''}</button>))}
               </div>
-              <div><span className="muted small">🚗 รถ</span><br />
+              {!noCarMode && <div><span className="muted small">🚗 รถ</span><br />
                 {pickMode === 'continue' && lastOpen
                   ? <b style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)} <span className="small muted">(รถคันเดิม ระบบใช้ให้เอง)</span></b>
-                  : <VehicleCards value={vehicle} onChange={(id) => setVehicleS(id)} />}</div>
+                  : <VehicleCards value={vehicle} onChange={(id) => setVehicleS(id)} />}</div>}
               <div><label htmlFor="qp-rv" className="muted small">📝 ทำอะไร</label><br /><input id="qp-rv" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="เขียนว่าทำอะไร" /></div>
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 10, fontSize: 19, lineHeight: 1.45 }}>
-              <div><span className="muted small">ประเภท</span><br /><b>{pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>
-              <div><span className="muted small">🚗 รถที่เลือก</span><br />
+              <div><span className="muted small">ประเภท</span><br /><b>{noCarMode ? (pickMode === 'new' ? '🚩 เริ่มกิจกรรมใหม่ · ไม่ใช้รถ' : `📍 ต่อเนื่อง · ข้อที่ ${noCar.length + 1} ของวัน · ไม่ใช้รถ`) : pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>
+              {noCarMode ? <div><span className="muted small">🚗 รถ</span><br /><b>🚫 ไม่ใช้รถ</b></div> : <div><span className="muted small">🚗 รถที่เลือก</span><br />
                 {vehicleOf(vehicle)
                   ? <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><b style={{ color: inkOf(vehicle), flex: 1 }}>{vehicleLabel(vehicle)}</b><img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 150, height: 90, objectFit: 'cover', borderRadius: 10, border: '2px solid #c3cbdb' }} /></span>
-                  : <b style={{ color: '#a4262c' }}>กรุณาเลือกรถที่ใช้</b>}</div>
+                  : <b style={{ color: '#a4262c' }}>กรุณาเลือกรถที่ใช้</b>}</div>}
               <div><span className="muted small">📝 ทำอะไร</span><br /><b style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{name.trim()}</b></div>
               <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
               <div><span className="muted small">✍️ ผู้บันทึก (ผู้เช็คอิน)</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
