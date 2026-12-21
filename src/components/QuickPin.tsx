@@ -64,11 +64,13 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
     if (k === 'continue') { if (lastOpen) setVehicleS(lastOpen.vehicle) } else setVehicleS('')
   }
   /** แบบย่อ: ตรวจความพร้อมแล้วเปิดป๊อปอัพทบทวนก่อนเช็คอินจริง */
-  const askReview = () => {
+  const askReview = () => { setMsg(''); setReview(true) }
+  /** ยืนยันในป๊อปอัพ: ตรวจครบแล้วจึงเช็คอินจริง */
+  const confirmReview = () => {
     if (pickMode === 'continue' && !lastOpen) return setMsg('วันนี้ยังไม่มีรอบเดิม — เลือก “เริ่มใหม่” แล้วเลือกรถ')
     if (!vehicle) return setMsg('เลือกรถก่อน')
     if (!name.trim()) return setMsg('เขียนก่อนว่าทำอะไร')
-    setMsg(''); setReview(true)
+    setMsg(''); setReview(false); pin(pickMode)
   }
   const plans = useVisitPlans(ns)
   const plan = plans.of(today)
@@ -198,17 +200,25 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
       {fresh && <p className="small" role="status" style={{ margin: '6px 0 0', color: '#8a5a00', fontWeight: 700 }}>🚩 โหมดเริ่มรอบใหม่ — เลือกรถ แตะเลือกประเภท ใส่ชื่อ แล้วกด “เช็คอิน” จึงจะเกิดรอบใหม่ (แตะประเภทแค่เลือก ยังไม่บันทึกอะไรจนกว่าจะกดเช็คอิน)</p>}
       {msg && <p className="small" role="status" style={{ margin: '6px 0 0' }}>{msg}</p>}
       {review && (
-        <Sheet title="🔎 ตรวจก่อนเช็คอิน" onClose={() => setReview(false)}>
-          <div style={{ display: 'grid', gap: 8, fontSize: 17, lineHeight: 1.5 }}>
-            <div><span className="muted small">ประเภท</span><br /><b>{pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>
-            <div><span className="muted small">รถ</span><br /><b style={{ color: inkOf(vehicle) }}>🚗 {vehicleLabel(vehicle)}</b></div>
-            <div><span className="muted small">ทำอะไร</span><br /><b>{name.trim()}</b></div>
-            <div><span className="muted small">เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
-            <div><span className="muted small">ผู้บันทึก</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
+        <Sheet title="🔎 ตรวจก่อนเช็คอิน (แก้ไขได้)" onClose={() => setReview(false)}>
+          <div style={{ display: 'grid', gap: 10, fontSize: 17, lineHeight: 1.5 }}>
+            <div role="radiogroup" aria-label="ประเภท" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {([['new', '🚩 เริ่มใหม่'], ['continue', '📍 ต่อเนื่อง']] as const).map(([k, l]) => (
+                <button key={k} type="button" role="radio" aria-checked={pickMode === k} onClick={() => choose(k)} style={{ border: pickMode === k ? '3px solid #c9a227' : '2px solid #c3cbdb', background: pickMode === k ? '#fff3c4' : '#fff', color: '#1a2b4c', borderRadius: 12, padding: '10px 4px', font: 'inherit', fontWeight: 800 }}>{l}{pickMode === k ? ' ✓' : ''}</button>))}
+            </div>
+            <div className="muted small">{pickMode === 'new' ? 'เริ่มรอบใหม่ · จุดที่ 1' : `จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</div>
+            <div><span className="muted small">🚗 รถ</span><br />
+              {pickMode === 'continue' && lastOpen
+                ? <b style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)} <span className="small muted">(รถคันเดิม ระบบใช้ให้เอง)</span></b>
+                : <VehicleCards value={vehicle} onChange={(id) => setVehicleS(id)} />}</div>
+            <div><label htmlFor="qp-rv" className="muted small">📝 ทำอะไร</label><br /><input id="qp-rv" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="เขียนว่าทำอะไร" /></div>
+            <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
+            <div><span className="muted small">✍️ ผู้บันทึก</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
           </div>
+          {msg && <p className="error" role="alert" style={{ margin: '8px 0 0', fontWeight: 700 }}>{msg}</p>}
           <p className="small muted" style={{ margin: '8px 0' }}>ตำแหน่งปัจจุบันของเครื่องจะถูกบันทึกเป็นจุดเช็คอิน</p>
-          <button type="button" className="btn btn--gold btn--block" disabled={busy} style={{ fontSize: '1.15rem', padding: '14px 8px' }} onClick={() => { setReview(false); pin(pickMode) }}>✅ ถูกต้อง เช็คอินเลย</button>
-          <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setReview(false)}>✏️ แก้ไขใหม่</button>
+          <button type="button" className="btn btn--gold btn--block" disabled={busy} style={{ fontSize: '1.15rem', padding: '14px 8px' }} onClick={confirmReview}>{busy ? 'กำลังหาตำแหน่ง…' : '✅ ถูกต้อง เช็คอินเลย'}</button>
+          <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setReview(false)}>↩ กลับไปแก้ที่หน้าเดิม</button>
         </Sheet>)}
       <div className="row row--between no-print" style={{ marginTop: 12, alignItems: 'center' }}>
         <button type="button" className="mini" aria-label="วันก่อนหน้า" onClick={() => setDay(addDays(day, -1))}>‹</button>
