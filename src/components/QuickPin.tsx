@@ -217,7 +217,10 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
           ) : (
             <div style={{ display: 'grid', gap: 10, fontSize: 19, lineHeight: 1.45 }}>
               <div><span className="muted small">ประเภท</span><br /><b>{pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>
-              <div><span className="muted small">🚗 รถที่เลือก</span><br /><b style={{ color: inkOf(vehicle) }}>{vehicleLabel(vehicle)}</b></div>
+              <div><span className="muted small">🚗 รถที่เลือก</span><br />
+                {vehicleOf(vehicle)
+                  ? <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><b style={{ color: inkOf(vehicle), flex: 1 }}>{vehicleLabel(vehicle)}</b><img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 150, height: 90, objectFit: 'cover', borderRadius: 10, border: '2px solid #c3cbdb' }} /></span>
+                  : <b style={{ color: '#a4262c' }}>กรุณาเลือกรถที่ใช้</b>}</div>
               <div><span className="muted small">📝 ทำอะไร</span><br /><b style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{name.trim()}</b></div>
               <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
               <div><span className="muted small">✍️ ผู้บันทึก (ผู้เช็คอิน)</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
