@@ -94,7 +94,7 @@ const SECTIONS: { sec: Sec; no: string; name: string; keys: TextKey[] }[] = [
 ]
 
 /** ฉบับภาษาอังกฤษของหนังสือ: ใช้ข้อความใน l.en แทนช่องไทย · เลขที่/วันที่/แบบลงนาม/ลายเซ็นใช้ร่วมกับฉบับไทย */
-const EN_KEYS = ['subject', 'to', 'attach', 'body', 'verse', 'proceed', 'bless', 'signName', 'signRole', 'contact', 'signLName', 'signLRole', 'signRName', 'signRRole'] as const
+const EN_KEYS = ['subject', 'to', 'attach', 'body', 'verse', 'proceed', 'bless', 'signName', 'signRole', 'contact', 'addr', 'signLName', 'signLRole', 'signRName', 'signRRole'] as const
 const enDate = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '')
 const enAgendaLabel = (t: string) => t.replace('วาระที่', 'Agenda').replace('ลำดับ', 'Item')
 export function enView(l: Draft, c: Cfg): { l: Draft; c: Cfg } {
@@ -102,7 +102,7 @@ export function enView(l: Draft, c: Cfg): { l: Draft; c: Cfg } {
   const agenda = agendaItems(l).map((x, i) => ({ ...x, t: e.agenda?.[i] ?? '' }))
   return {
     l: { ...l, subject: e.subject ?? '', to: e.to ?? '', attach: e.attach ?? '', body: e.body ?? '', verse: e.verse ?? '', agenda },
-    c: { ...c, thName: c.enName || c.thName, enName: '', proceed: e.proceed ?? '', bless: e.bless ?? '', signName: e.signName ?? c.signName, signRole: e.signRole ?? '', contact: e.contact ?? '',
+    c: { ...c, thName: c.enName || c.thName, enName: '', addr: e.addr ?? '', proceed: e.proceed ?? '', bless: e.bless ?? '', signName: e.signName ?? c.signName, signRole: e.signRole ?? '', contact: e.contact ?? '',
       signLName: e.signLName ?? c.signLName, signLRole: e.signLRole ?? '', signRName: e.signRName ?? c.signRName, signRRole: e.signRRole ?? '' },
   }
 }
@@ -500,7 +500,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
     const dbl = isDouble(cfg, l)
     const src: [string, string][] = [
       ['subject', l.subject], ['to', l.to], ['attach', l.showAttach ? l.attach ?? '' : ''], ['body', l.body], ['verse', K.verse ? l.verse ?? '' : ''],
-      ['proceed', cfg.proceed ?? ''], ['bless', cfg.bless ?? ''], ['signRole', cfg.signRole ?? ''], ['contact', cfg.contact ?? ''],
+      ['proceed', cfg.proceed ?? ''], ['bless', cfg.bless ?? ''], ['signRole', cfg.signRole ?? ''], ['contact', cfg.contact ?? ''], ['addr', cfg.addr ?? ''],
       ...(dbl ? ([['signLRole', cfg.signLRole ?? ''], ['signRRole', cfg.signRRole ?? '']] as [string, string][]) : []),
       ...ag.map((t, i): [string, string] => [`ag${i}`, t]),
     ]
@@ -513,7 +513,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
       if (!r) { setMsg('ยกเลิกการแปล'); return }
       const got: Record<string, string> = {}
       src.forEach(([k], i) => { const [at, n] = spans[i]; got[k] = r.out.slice(at, at + n).join('\n') })
-      const en: LetterEn = { subject: got.subject, to: got.to, attach: got.attach, body: got.body, verse: got.verse, proceed: got.proceed, bless: got.bless, signRole: got.signRole, contact: got.contact, agenda: ag.map((_, i) => got[`ag${i}`]) }
+      const en: LetterEn = { subject: got.subject, to: got.to, attach: got.attach, body: got.body, verse: got.verse, proceed: got.proceed, bless: got.bless, signRole: got.signRole, contact: got.contact, addr: got.addr, agenda: ag.map((_, i) => got[`ag${i}`]) }
       if (dbl) { en.signLRole = got.signLRole; en.signRRole = got.signRRole }
       set({ en: { ...(l.en ?? {}), ...en }, lang: 'en' })
       setMsg(r.via === 'device' ? 'แปลในเครื่องแล้ว — ตรวจและแก้คำได้ในแท็บ English' : 'แปลแล้ว (บริการออนไลน์) — ตรวจและแก้คำได้ในแท็บ English')
@@ -545,6 +545,7 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
       {isDouble(cfg, l)
         ? <>{enField('en-slr', 'Left signer role (ตำแหน่งซ้าย)', l.en?.signLRole, (x) => setEn({ signLRole: x }))}{enField('en-srr', 'Right signer role (ตำแหน่งขวา)', l.en?.signRRole, (x) => setEn({ signRRole: x }))}</>
         : <>{enField('en-sn', 'Signer name (ชื่อผู้ลงนาม · ว่าง = ใช้ชื่อไทย)', l.en?.signName, (x) => setEn({ signName: x }))}{enField('en-sr', 'Signer role (ตำแหน่ง)', l.en?.signRole, (x) => setEn({ signRole: x }))}</>}
+      {enField('en-addr', 'Address (ที่อยู่หัวจดหมาย)', l.en?.addr, (x) => setEn({ addr: x }), 2)}
       {enField('en-ct', 'Contact (ข้อมูลติดต่อ)', l.en?.contact, (x) => setEn({ contact: x }), 3)}
     </section>
   )
