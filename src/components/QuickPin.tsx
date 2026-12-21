@@ -158,7 +158,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
       {simple ? (
         <>
           {/* แบบย่อ: เห็นปุ่ม เริ่มใหม่ / ต่อเนื่อง ก่อนเสมอ → เริ่มใหม่ = เลือกรถทันที · ต่อเนื่อง = รถคันเดิม + ไอคอนเปลี่ยนรถเล็ก ๆ */}
-          <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+          {!noCarMode && <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             {([['new', '🚩', 'เริ่มใหม่', noCarMode ? 'เริ่มกิจกรรมใหม่' : 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', noCarMode ? `กิจกรรมถัดไปของวัน (ข้อที่ ${noCar.length + 1})` : `จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, nm, sub]) => {
               const on = pickMode === k
               return (
@@ -167,7 +167,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                   <span aria-hidden="true" style={{ fontSize: 24, display: 'block' }}>{ico}</span>{nm}{on ? ' ✓' : ''}<span className="small" style={{ display: 'block', fontWeight: 600 }}>{sub}</span>
                 </button>)
             })}
-          </div>
+          </div>}
           {noCarMode ? <p style={{ margin: '0 0 8px', fontWeight: 800 }}>🚫 ไม่ใช้รถ</p> : <div style={{ marginBottom: 8 }}>
             {pickMode === 'new' || changeCar
               ? <VehicleCards value={vehicle} onChange={(id) => { setVehicleS(id); setChangeCar(false) }} />
@@ -240,10 +240,10 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
         <Sheet title="🔎 ตรวจก่อนเช็คอิน" onClose={() => setReview(false)}>
           {editing ? (
             <div style={{ display: 'grid', gap: 10, fontSize: 17, lineHeight: 1.5 }}>
-              <div role="radiogroup" aria-label="ประเภท" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              {!noCarMode && <div role="radiogroup" aria-label="ประเภท" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {([['new', '🚩 เริ่มใหม่'], ['continue', '📍 ต่อเนื่อง']] as const).map(([k, l]) => (
                   <button key={k} type="button" role="radio" aria-checked={pickMode === k} onClick={() => choose(k)} style={{ border: pickMode === k ? '3px solid #c9a227' : '2px solid #c3cbdb', background: pickMode === k ? '#fff3c4' : '#fff', color: '#1a2b4c', borderRadius: 12, padding: '10px 4px', font: 'inherit', fontWeight: 800 }}>{l}{pickMode === k ? ' ✓' : ''}</button>))}
-              </div>
+              </div>}
               {!noCarMode && <div><span className="muted small">🚗 รถ</span><br />
                 {pickMode === 'continue' && lastOpen
                   ? <b style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)} <span className="small muted">(รถคันเดิม ระบบใช้ให้เอง)</span></b>
@@ -252,7 +252,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 10, fontSize: 19, lineHeight: 1.45 }}>
-              <div><span className="muted small">ประเภท</span><br /><b>{noCarMode ? (pickMode === 'new' ? '🚩 เริ่มกิจกรรมใหม่ · ไม่ใช้รถ' : `📍 ต่อเนื่อง · ข้อที่ ${noCar.length + 1} ของวัน · ไม่ใช้รถ`) : pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>
+              {!noCarMode && <div><span className="muted small">ประเภท</span><br /><b>{noCarMode ? (pickMode === 'new' ? '🚩 เริ่มกิจกรรมใหม่ · ไม่ใช้รถ' : `📍 ต่อเนื่อง · ข้อที่ ${noCar.length + 1} ของวัน · ไม่ใช้รถ`) : pickMode === 'new' ? '🚩 เริ่มรอบใหม่ · จุดที่ 1' : `📍 ต่อเนื่อง · จุดที่ ${lastOpen ? points(lastOpen).length + 1 : 1} ของรอบเดิม`}</b></div>}
               {noCarMode ? <div><span className="muted small">🚗 รถ</span><br /><b>🚫 ไม่ใช้รถ</b></div> : <div><span className="muted small">🚗 รถที่เลือก</span><br />
                 {vehicleOf(vehicle)
                   ? <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><b style={{ color: inkOf(vehicle), flex: 1 }}>{vehicleLabel(vehicle)}</b><img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 150, height: 90, objectFit: 'cover', borderRadius: 10, border: '2px solid #c3cbdb' }} /></span>
