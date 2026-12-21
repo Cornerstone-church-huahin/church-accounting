@@ -17,8 +17,13 @@ describe('ปักต่อเนื่อง / เริ่มรอบให�
     }
   })
   it('ปักต่อเนื่องซ้ำที่เดิม (≤50 ม.) = ไม่สร้างจุดซ้ำ ไม่ว่าใครปัก', async () => {
-    const r = await placePoint({ ...base, trips: [trip()], mode: 'continue', point: { ...pt(12.50005, t0 + 600e3), by: 'คนอื่น' } })
+    const r = await placePoint({ ...base, trips: [trip()], mode: 'continue', point: { ...pt(12.50005, t0 + 600e3, 'ก'), by: 'คนอื่น' } })
     expect(r.status).toBe('dup')
+  })
+  it('ปักต่อเนื่องที่เดิมแต่กิจกรรมคนละชื่อ = จุดใหม่ (ไม่ใช่ซ้ำ)', async () => {
+    const r = await placePoint({ ...base, trips: [trip()], mode: 'continue', point: pt(12.50005, t0 + 600e3, 'อีกงาน') })
+    expect(r.status).toBe('saved')
+    if (r.status === 'saved') expect(r.no).toBe(2)
   })
   it('เริ่มรอบใหม่ = จบรอบเดิม + รอบใหม่ fresh จุดที่ 1', async () => {
     const r = await placePoint({ ...base, trips: [trip()], mode: 'new', point: pt(12.6, t0 + 3600e3) })
