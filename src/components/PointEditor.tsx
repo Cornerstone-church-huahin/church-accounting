@@ -5,6 +5,10 @@ import { type Coord } from '../lib/geo'
 import { placePoint, rebuildTrip, tripPoints } from '../lib/pinOps'
 import { useVisitNs } from '../lib/labNs'
 import type { TripLog } from '../lib/types'
+import { slotOfTime } from '../lib/pinSync'
+import { activityId } from '../lib/activityLines'
+/** วันที่ (ปี-เดือน-วัน) ตามเวลาเครื่อง ของเวลา at */
+const isoOf = (at: number) => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** อ้างถึงจุดที่แก้ได้: จุดของการเดินทาง/ปักหมุด · กิจกรรมที่เช็คอิน · การเยี่ยม (หลายคนเช็คอินจุดเดียวกัน) */
 export type PtRef = { k: 'trip'; id: string; i: number } | { k: 'act'; id: string } | { k: 'visit'; ids: string[] }
@@ -64,12 +68,31 @@ function PointForm({ edit, add, date, onClose }: { edit?: Exclude<PtRef, { k: 'v
     const nm = x.name.trim()
     const c = x.coord ? { lat: r6(x.coord.lat), lng: r6(x.coord.lng) } : null
     if (act?.checkin) {
+      const nd = isoOf(x.at)
+      if (nd !== act.date) { // เปลี่ยนวัน: ย้ายกิจกรรมไปวันใหม่ (รหัสมีวันที่/ภาค จึงลบของเดิมแล้วสร้างใหม่)
+        const slot = slotOfTime(x.at)
+        const moved = { ...act, id: activityId(nd, slot, act.text), date: nd, slot, at: x.at, ...(x.vehicle ? { vehicle: x.vehicle } : { vehicle: undefined }), ...(x.place ? { place: x.place } : { place: undefined }), checkin: { ...act.checkin, ...(c ?? {}) }, updated: 0 }
+        const ok = acts.put([moved]) && acts.remove(act.id) !== false
+        return ok ? onClose() : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)'
+      }
       const ok = acts.put([{ ...act, at: x.at, ...(x.vehicle ? { vehicle: x.vehicle } : { vehicle: undefined }), ...(x.place ? { place: x.place } : { place: undefined }), checkin: { ...act.checkin, ...(c ?? {}) }, updated: 0 }])
       return ok ? onClose() : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)'
     }
     if (!nm) return 'ใส่ชื่อจุดก่อน'
     if (edit?.k === 'trip' && trip && pt) {
       const pts = tripPoints(trip), i = edit.i
+      const nd = isoOf(x.at)
+      if (nd !== trip.date) { // เปลี่ยนวัน: ย้ายจุดนี้ไปรอบของวันใหม่ (รถคันเดียวกัน/ที่เลือก)
+        const edited = { ...pt, name: nm, at: x.at, ...(c ?? {}) }
+        const rest = pts.filter((_, j) => j !== i)
+        const others = tl.list.filter((t) => t.id !== trip.id)
+        const r = await placePoint({ trips: others, mode: 'continue', vehicle: x.vehicle, date: nd, point: edited, riders: trip.riders, by: me?.name ?? '', church })
+        if (r.status === 'dup') return `วันที่ใหม่มีจุดใกล้กันอยู่แล้ว (“${r.dup.name}”) — ไม่สร้างซ้ำ`
+        const old = rest.length ? [await rebuildTrip(trip, rest, church)] : []
+        const ok = tl.put([...old, ...r.puts])
+        if (ok && !rest.length) tl.remove(trip.id)
+        return ok ? onClose() : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)'
+      }
       const next = pts.map((p, j) => (j === i ? { ...p, name: nm, at: uniq(pts, x.at, i), ...(c ?? {}) } : p)).sort((a, b) => a.at - b.at)
       const ok = await tl.put([await rebuildTrip({ ...trip, vehicle: x.vehicle }, next, church)])
       return ok ? onClose() : 'บันทึกไม่ได้ (สิทธิ์ไม่พอ)'
