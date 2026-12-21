@@ -25,7 +25,7 @@ const KINDS: [string, string, string][] = [['🏠', 'เยี่ยม', 'เ�
  * ปักหมุดด่วน (เฉพาะแอดมิน): เลือกรถ → ถึงจุดไหนกดปักหมุดทันที · ปักได้หลายจุดในรอบเดียว
  * กลับแล้วกด “จบรอบ” · ระยะ (คริสตจักร → จุด 1 → 2 … → กลับ) และค่าน้ำมันคำนวณจากข้อมูลชุดเดียวกับรายงานค่าน้ำมัน
  */
-export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /** เปิดจากหน้าอื่น: เลือกรถของรอบนั้นไว้ให้ */ initVehicle?: string; /** ชุดข้อมูล (ตารางงาน/การเยี่ยมใหม่ใช้ -lab) */ ns?: string; /** ฝังในหน้าต่างอื่น: ไม่แสดงข้อความหัว ชื่อผู้บันทึก และไอคอนประเภทด้านบน */ embedded?: boolean } = {}) {
+export default function QuickPin({ initVehicle, ns = '', embedded = false, simple = false }: { /** แบบย่อ (เช็คอินงานต้องใช้รถ): เหลือช่องเดียว “ทำอะไร” · ซ่อนติ๊กไม่ใช้รถ/สถานที่/ผู้เดินทาง */ simple?: boolean; /** เปิดจากหน้าอื่น: เลือกรถของรอบนั้นไว้ให้ */ initVehicle?: string; /** ชุดข้อมูล (ตารางงาน/การเยี่ยมใหม่ใช้ -lab) */ ns?: string; /** ฝังในหน้าต่างอื่น: ไม่แสดงข้อความหัว ชื่อผู้บันทึก และไอคอนประเภทด้านบน */ embedded?: boolean } = {}) {
   const tl = useTripLogs(ns)
   const acts = useLiveActs(ns)
   const visits = useVisits(true, ns)
@@ -69,6 +69,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
     const mode = m ?? (fresh ? 'new' : 'continue')
     const vehicle = forceNoCar ? NO_CAR : vehicleSel
     if (!vehicle) return setMsg('เลือกรถก่อน')
+    if (simple && vehicle !== NO_CAR && !(given ?? pickLabel()).trim()) return setMsg('เขียนก่อนว่าทำอะไร')
     if (vehicle === NO_CAR) {
       if (!(given ?? pickLabel()).trim()) return setMsg(embedded ? 'ใส่ชื่อกิจกรรมก่อน' : 'ใส่ชื่อกิจกรรมก่อน (หรือแตะประเภทด้านบน)')
       if (!forceNoCar && !window.confirm('กิจกรรมนี้ไม่ได้ใช้รถใช่หรือไม่?\n\nตกลง = ไม่ใช้รถ (เช็คอินเลย)\nยกเลิก = กลับไปติ๊กเลือกรถ')) return
@@ -128,7 +129,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
       {!church && <p className="empty" role="alert">ยังไม่ได้ตั้งพิกัดคริสตจักร — ระยะจะนับเฉพาะระหว่างจุดที่ปัก (ตั้งพิกัดคริสตจักรได้ในหน้ารายงานเส้นทาง)</p>}
       <div className="field"><label>🚗 รถที่ใช้</label>
         <VehicleCards value={vehicle} onChange={(id) => (fresh ? setVehicleS(id) : setVehicle(id))} />
-        {(fresh || embedded) && <NoCarToggle value={vehicle} onChange={embedded ? setVehicle : setVehicleS} />}</div>
+        {(fresh || embedded) && !simple && <NoCarToggle value={vehicle} onChange={embedded ? setVehicle : setVehicleS} />}</div>
       {!embedded && me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       {!embedded && <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
         {KINDS.map(([ico, label, short]) => (
@@ -145,15 +146,15 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false }: { /
           </div>
           {!vehicle && <span className="small muted">เลือกรถก่อน แล้วแตะชื่อได้เลย</span>}
         </div>)}
-      <div className="field"><label htmlFor="qp-n">ชื่อกิจกรรมของจุดนี้{open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}</label>
-        <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
-      {embedded && <div className="field"><label htmlFor="qp-w">สถานที่</label>
+      <div className="field"><label htmlFor="qp-n">{simple ? '📝 ทำอะไร (เขียนว่ากิจกรรมนี้ทำอะไร — ลงในบันทึกเส้นทางหลักให้เอง)' : `ชื่อกิจกรรมของจุดนี้${open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}`}</label>
+        <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={simple ? 'เช่น ส่งหนังสือที่เทศบาล · ประชุมประสานงาน · รับของ' : open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
+      {embedded && !simple && <div className="field"><label htmlFor="qp-w">สถานที่</label>
         <input id="qp-w" className="input" value={where} onChange={(e) => setWhere(e.target.value)} placeholder="เช่น เทศบาลนครหัวหิน" /></div>}
-      <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />
+      {!simple && <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />}
       {embedded ? (
         <>
           <div role="radiogroup" aria-label="เลือกว่าจะปักต่อเนื่องหรือเริ่มรอบใหม่" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-            {([['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${open ? points(open).length + 1 : 1} ของรอบเดิม`], ['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1']] as const).map(([k, ico, name, sub]) => {
+            {([['new', '🚩', 'เริ่มใหม่', 'เริ่มรอบใหม่ จุดที่ 1'], ['continue', '📍', 'ต่อเนื่อง', `จุดที่ ${open ? points(open).length + 1 : 1} ของรอบเดิม`]] as const).map(([k, ico, name, sub]) => {
               const on = pickMode === k
               return (
                 <button key={k} type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => { setPickMode(k); setMsg('') }}
