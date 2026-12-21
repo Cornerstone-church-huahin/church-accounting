@@ -17,6 +17,10 @@ import { mapsLink, type Coord } from '../lib/geo'
 import { addDays, fmtDate, todayISO } from '../lib/money'
 import { NO_CAR, actVehicle, inkOf, vehicleLabel, vehicleOf } from '../lib/vehicles'
 import type { TripLog } from '../lib/types'
+import VisitCamera, { type Shot } from './VisitCamera'
+import MemberAvatar from './MemberAvatar'
+import { uploadVisitPhoto } from '../lib/visitPhoto'
+import { removeMemberPhotoFile } from '../lib/memberPhoto'
 
 const KEY = 'acct.qp.vehicle'
 const tm = (at: number) => new Date(at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
@@ -56,6 +60,15 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
   const [changeCar, setChangeCar] = useState(false) // แบบย่อ: รถที่เลือกถูกล็อกแสดงคันเดียว · กด “เปลี่ยนรถ” เพื่อเลือกใหม่
   const [editing, setEditing] = useState(false) // ป๊อปอัพตรวจ: false = สรุปอ่านอย่างเดียว · true = แก้รถ/ประเภท/ข้อความ
   const [inited, setInited] = useState(false)
+  const [photos, setPhotos] = useState<string[]>([]) // รูปแนบ (ถ่าย/เลือกจากอัลบั้ม) สูงสุด 2
+  const [cam, setCam] = useState(false)
+  const [upBusy, setUpBusy] = useState(false)
+  const addPhoto = async (f: File) => {
+    setUpBusy(true); setMsg('')
+    try { const p = await uploadVisitPhoto(f); setPhotos((xs) => [...xs, p].slice(0, 2)) } catch { setMsg('แนบรูปไม่สำเร็จ ลองใหม่อีกครั้ง') }
+    setUpBusy(false)
+  }
+  const dropPhoto = (p: string) => { setPhotos((xs) => xs.filter((x) => x !== p)); void removeMemberPhotoFile(p) }
   useEffect(() => {
     if (!simple || inited) return
     setInited(true)
@@ -113,17 +126,17 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
       try {
         if (vehicle === NO_CAR) { // ไม่ใช้รถ: บันทึกเป็นกิจกรรมที่เช็คอิน (อยู่ในกลุ่ม “ไม่ใช้รถ” ไม่นับเส้นทาง/ค่าน้ำมัน)
           const slot = slotOfTime(at)
-          const ok = acts.put([{ id: activityId(today, slot, base), date: today, slot, text: base, by: me?.name ?? '', at, photos: [], ...(placeTxt ? { place: placeTxt } : {}), vehicle: NO_CAR, doers: riders, checkin: c, updated: 0 }])
+          const ok = acts.put([{ id: activityId(today, slot, base), date: today, slot, text: base, by: me?.name ?? '', at, photos, ...(placeTxt ? { place: placeTxt } : {}), vehicle: NO_CAR, doers: riders, checkin: c, updated: 0 }])
           const cur = plans.items.find((x) => x.id === `plan-${today}` && !x.deleted)
           const lines = (cur?.slotNotes?.[slot] ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
           if (ok && !lines.includes(base)) plans.put([{ ...(cur ?? { id: `plan-${today}`, date: today, items: [], groups: 1, names: {}, v: 2 }), slotNotes: { ...(cur?.slotNotes ?? {}), [slot]: [...lines, base].join('\n') }, updated: 0 } as typeof plans.items[number]])
-          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setWhere(''); setKindSel(null); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
+          if (ok) { setMsg('✓ เช็คอินแล้ว (ไม่ใช้รถ)'); setName(''); setWhere(''); setPhotos([]); setKindSel(null); setFresh(false) } else setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
           return
         }
-        const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}) }, riders, by: me?.name ?? '', church })
+        const r = await placePoint({ trips: tl.list, mode, vehicle, date: today, point: { ...c, name: label, at, ...(me?.name ? { by: me.name } : {}), ...(photos.length ? { photos } : {}) }, riders, by: me?.name ?? '', church })
         if (r.status === 'dup') setMsg(mode === 'new' ? '📍 เพิ่งเริ่มรอบใหม่ที่จุดนี้แล้ว — ไม่สร้างซ้ำ' : `📍 จุดนี้ปักไว้แล้ว (“${r.dup.name}”${r.dup.by ? ` โดย ${r.dup.by}` : ''}) — ไม่ปักซ้ำ · ถ้าต้องการเปลี่ยนชื่อจุด แก้ได้ที่หน้า 6. เส้นทางรถ`)
         else if (!tl.put(r.puts)) setMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
-        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setWhere(''); setKindSel(null); setFresh(false) }
+        else { setMsg(r.mode === 'new' ? '✓ เริ่มรอบใหม่แล้ว — ปักหมุดจุดที่ 1' : `✓ ปักหมุดจุดที่ ${r.no} แล้ว`); setName(''); setWhere(''); setPhotos([]); setKindSel(null); setFresh(false) }
       } finally { setBusy(false) }
     }, () => { setBusy(false); setMsg('หาตำแหน่งไม่ได้ — เปิด GPS/อนุญาตตำแหน่งแล้วกดอีกครั้ง') }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })
   }
@@ -211,6 +224,17 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
         </div>)}
       <div className="field"><label htmlFor="qp-n">{simple ? '📝 ทำอะไร' : `ชื่อกิจกรรมของจุดนี้${open ? ' (ไม่พิมพ์ = ใช้ชื่อจุดที่ 1)' : ''}`}</label>
         <input id="qp-n" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={simple ? 'เช่น ส่งหนังสือที่เทศบาล · ประชุมประสานงาน · รับของ' : open ? 'ไม่พิมพ์ก็ได้' : embedded ? 'เช่น ประชุม · ส่งหนังสือ · ประสานงาน' : 'เช่น เยี่ยมครอบครัว… · ประชุมที่…'} /></div>
+      {simple && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '4px 0 8px' }}>
+          <button type="button" className="btn" disabled={upBusy || photos.length >= 2} onClick={() => setCam(true)} aria-label="ถ่ายรูป" style={{ fontSize: 22, padding: '8px 14px' }}>📷 <small>ถ่ายรูป</small></button>
+          <label className="btn" aria-label="แนบรูปจากอัลบั้ม" style={{ cursor: 'pointer', fontSize: 22, padding: '8px 14px', opacity: upBusy || photos.length >= 2 ? 0.5 : 1 }}>🖼️ <small>แนบรูป</small>
+            <input type="file" accept="image/*" hidden disabled={upBusy || photos.length >= 2} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void addPhoto(f) }} />
+          </label>
+          {upBusy && <span className="muted small">กำลังแนบรูป…</span>}
+          {photos.map((p) => <span key={p} style={{ position: 'relative', display: 'inline-block' }}><MemberAvatar path={p} name="📷" size={56} /><button type="button" className="mini" aria-label="ลบรูป" onClick={() => dropPhoto(p)} style={{ position: 'absolute', top: -6, right: -6 }}>✕</button></span>)}
+        </div>
+      )}
+      {cam && <VisitCamera who={name.trim() || 'เช็คอิน'} onShot={(sh: Shot) => { setCam(false); void addPhoto(new File([sh.blob], `qp-${sh.at}.jpg`, { type: 'image/jpeg' })) }} onClose={() => setCam(false)} />}
       {embedded && !simple && <div className="field"><label htmlFor="qp-w">สถานที่</label>
         <input id="qp-w" className="input" value={where} onChange={(e) => setWhere(e.target.value)} placeholder="เช่น เทศบาลนครหัวหิน" /></div>}
       {!simple && <VisitorPick id="qp-who" title="ผู้เดินทางในรอบนี้" value={open?.riders ?? riders} onChange={(v) => { setRidersS(v); if (open) tl.put([{ ...open, riders: v, updated: 0 }]) }} empty="— เลือกผู้เดินทาง —" />}
@@ -258,6 +282,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
                   ? <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}><b style={{ color: inkOf(vehicle), flex: 1 }}>{vehicleLabel(vehicle)}</b><img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 150, height: 90, objectFit: 'cover', borderRadius: 10, border: '2px solid #c3cbdb' }} /></span>
                   : <b style={{ color: '#a4262c' }}>กรุณาเลือกรถที่ใช้</b>}</div>}
               <div><span className="muted small">📝 ทำอะไร</span><br /><b style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{name.trim()}</b></div>
+              {photos.length > 0 && <div className="row" style={{ gap: 6 }}>{photos.map((p) => <MemberAvatar key={p} path={p} name="📷" size={56} />)}</div>}
               <div><span className="muted small">🕒 เวลาเช็คอิน</span><br /><b>{new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {fmtDate(today)}</b></div>
               <div><span className="muted small">✍️ ผู้บันทึก (ผู้เช็คอิน)</span><br /><b>{me?.name || '— ไม่ทราบชื่อ —'}</b></div>
             </div>
