@@ -52,6 +52,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
   // แบบย่อ: “ต่อเนื่อง” = ใช้รถคันเดิมของรอบที่ยังเปิดอยู่วันนี้ (ไม่ต้องเลือกรถ) · “เริ่มใหม่” = ต้องเลือกรถ
   const lastOpen = [...tl.list].filter((x) => x.qp && x.date === today && !x.closed && !stale(x)).sort((a, b) => lastAtOf(b) - lastAtOf(a))[0]
   const [review, setReview] = useState(false)
+  const [changeCar, setChangeCar] = useState(false) // แบบย่อ: รถที่เลือกถูกล็อกแสดงคันเดียว · กด “เปลี่ยนรถ” เพื่อเลือกใหม่
   const [editing, setEditing] = useState(false) // ป๊อปอัพตรวจ: false = สรุปอ่านอย่างเดียว · true = แก้รถ/ประเภท/ข้อความ
   const [inited, setInited] = useState(false)
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
   const choose = (k: 'continue' | 'new') => {
     setPickMode(k); setMsg('')
     if (!simple) return
-    if (k === 'continue') { if (lastOpen) setVehicleS(lastOpen.vehicle) } else setVehicleS('')
+    if (k === 'continue' && lastOpen) setVehicleS(lastOpen.vehicle) // เริ่มใหม่ = คงรถที่เลือกไว้ (ล็อกคู่กับประเภท)
   }
   /** แบบย่อ: ตรวจความพร้อมแล้วเปิดป๊อปอัพทบทวนก่อนเช็คอินจริง */
   const askReview = () => { setMsg(''); setEditing(!vehicle || !name.trim() || (pickMode === 'continue' && !lastOpen)); setReview(true) }
@@ -155,7 +156,13 @@ export default function QuickPin({ initVehicle, ns = '', embedded = false, simpl
       <div className="field"><label>🚗 รถที่ใช้</label>
         {simple && pickMode === 'continue' && lastOpen
           ? <p style={{ margin: '4px 0', fontWeight: 800 }}>รถคันเดิมของรอบนี้: <span style={{ color: inkOf(lastOpen.vehicle) }}>{vehicleLabel(lastOpen.vehicle)}</span> <span className="small muted">(ระบบใช้ให้เอง)</span></p>
-          : <VehicleCards value={vehicle} onChange={(id) => (fresh ? setVehicleS(id) : setVehicle(id))} />}
+          : simple && vehicleOf(vehicle) && !changeCar
+            ? <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '3px solid #c0262c', borderRadius: 12, padding: 8 }}>
+                <img src={vehicleOf(vehicle)!.img} alt={vehicleLabel(vehicle)} style={{ width: 120, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                <b style={{ flex: 1, color: inkOf(vehicle) }}>{vehicleLabel(vehicle)} ✓ <span className="small muted">(ล็อกไว้)</span></b>
+                <button type="button" className="mini" onClick={() => setChangeCar(true)}>เปลี่ยนรถ</button>
+              </div>
+            : <VehicleCards value={vehicle} onChange={(id) => { setChangeCar(false); if (fresh) setVehicleS(id); else setVehicle(id) }} />}
         {(fresh || embedded) && !simple && <NoCarToggle value={vehicle} onChange={embedded ? setVehicle : setVehicleS} />}</div>
       {!embedded && me?.name && <p className="small" style={{ margin: '0 0 6px' }}>✍️ ผู้บันทึก: <b>{me.name}</b> <span className="muted">(ระบบใส่ให้เองตามผู้ล็อกอิน)</span></p>}
       {!embedded && <div role="group" aria-label="ไปทำอะไร — แตะไอคอนเพื่อปักหมุดทันที" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '6px 0' }}>
