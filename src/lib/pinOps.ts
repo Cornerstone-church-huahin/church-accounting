@@ -2,11 +2,11 @@ import { fetchRoad } from './road'
 import { distanceM, type Coord } from './geo'
 import type { TripLog } from './types'
 
-export type Pt = { lat: number; lng: number; name: string; at: number; by?: string }
+export type Pt = { lat: number; lng: number; name: string; at: number; by?: string; photos?: string[] }
 /** เงียบเกิน 3 ชม. = จบรอบอัตโนมัติ (เท่ากับที่รายงานเส้นทางและค่าน้ำมันแยกรอบ) */
 export const GAP_MS = 3 * 3600_000
 /** จุดทั้งหมดของรอบ (จุด 1 = dest ตามด้วย stops) */
-export const tripPoints = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by }, ...(t.stops ?? [])] : [])
+export const tripPoints = (t: TripLog): Pt[] => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by, ...(t.destPhotos?.length ? { photos: t.destPhotos } : {}) }, ...(t.stops ?? [])] : [])
 export const lastAtOf = (t: TripLog) => Math.max(t.destAt ?? t.at, ...(t.stops ?? []).map((q) => q.at))
 /** ปักซ้ำที่เดิม: ระยะที่ถือว่า “จุดเดิม” (เมตร) · ใครปักก็ตาม รอบเดียวกันใช้จุดเดิมได้ครั้งเดียว */
 export const SAME_SPOT_M = 50
@@ -25,7 +25,9 @@ export async function roundKm(church: Coord | null, pts: Coord[]): Promise<numbe
 export async function rebuildTrip(t: TripLog, pts: Pt[], church: Coord | null): Promise<TripLog> {
   const km = Math.round((await roundKm(church, pts.map((p) => ({ lat: p.lat, lng: p.lng })))) * 10) / 10 + (t.extraKm ?? 0)
   const [first, ...rest] = pts
-  return { ...t, ...(first ? { dest: { lat: first.lat, lng: first.lng }, destAt: first.at, place: first.name, title: t.title } : {}), stops: rest, km: Math.round(km * 10) / 10, updated: 0 }
+  const { destPhotos: _dp, ...t0 } = t
+  void _dp
+  return { ...t0, ...(first?.photos?.length ? { destPhotos: first.photos } : {}), ...(first ? { dest: { lat: first.lat, lng: first.lng }, destAt: first.at, place: first.name, title: t.title } : {}), stops: rest, km: Math.round(km * 10) / 10, updated: 0 }
 }
 
 /** รอบที่ยังเปิดอยู่ของรถคันนั้นในวันนั้น: ไม่ได้จบรอบ และจุดสุดท้ายห่างจากเวลานี้ไม่เกิน 3 ชม. (ล่าสุดก่อน) */
