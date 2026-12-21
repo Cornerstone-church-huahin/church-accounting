@@ -58,7 +58,7 @@ function CheckInTile() {
             </>
           ) : (
             <>
-              <button type="button" className="mini" style={{ marginBottom: 8 }} onClick={() => setKind(null)}>‹ เลือกประเภทใหม่ ({kind === 'nocar' ? '⛪ งานไม่ใช้รถ' : '🚗 งานต้องใช้รถ'})</button>
+              {kind === 'nocar' && <button type="button" className="mini" style={{ marginBottom: 8 }} onClick={() => setKind(null)}>‹ เลือกประเภทใหม่ (⛪ งานไม่ใช้รถ)</button>}
               <QuickPin key={kind} embedded simple={kind === 'car'} initVehicle={kind === 'nocar' ? NO_CAR : undefined} />
             </>
           )}
