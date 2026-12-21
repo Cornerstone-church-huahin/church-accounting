@@ -21,7 +21,8 @@ import { buildPageImage, buildPagePdf, saveBlob, shareBlob } from '../lib/pdf'
 import { getSync, putBinary } from '../lib/sync'
 import { noDigits, padNo } from '../lib/letterNo'
 import { mergeNoticeAgenda } from './meeting/docs'
-import type { AgendaItem, DocAccess, DocItem, InviteLetter as Letter, InviteSettings } from '../lib/types'
+import { translateLines } from '../lib/translate'
+import type { AgendaItem, DocAccess, DocItem, InviteLetter as Letter, InviteSettings, LetterEn } from '../lib/types'
 
 type Draft = Omit<Letter, 'id' | 'updated'>
 type Cfg = Omit<InviteSettings, 'id' | 'updated'>
@@ -92,6 +93,20 @@ const SECTIONS: { sec: Sec; no: string; name: string; keys: TextKey[] }[] = [
   { sec: 'contact', no: '9', name: 'ข้อมูลติดต่อ', keys: ['contact'] },
 ]
 
+/** ฉบับภาษาอังกฤษของหนังสือ: ใช้ข้อความใน l.en แทนช่องไทย · เลขที่/วันที่/แบบลงนาม/ลายเซ็นใช้ร่วมกับฉบับไทย */
+const EN_KEYS = ['subject', 'to', 'attach', 'body', 'verse', 'proceed', 'bless', 'signName', 'signRole', 'contact', 'signLName', 'signLRole', 'signRName', 'signRRole'] as const
+const enDate = (iso?: string) => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '')
+const enAgendaLabel = (t: string) => t.replace('วาระที่', 'Agenda').replace('ลำดับ', 'Item')
+export function enView(l: Draft, c: Cfg): { l: Draft; c: Cfg } {
+  const e = l.en ?? {}
+  const agenda = agendaItems(l).map((x, i) => ({ ...x, t: e.agenda?.[i] ?? '' }))
+  return {
+    l: { ...l, subject: e.subject ?? '', to: e.to ?? '', attach: e.attach ?? '', body: e.body ?? '', verse: e.verse ?? '', agenda },
+    c: { ...c, thName: c.enName || c.thName, enName: '', proceed: e.proceed ?? '', bless: e.bless ?? '', signName: e.signName ?? c.signName, signRole: e.signRole ?? '', contact: e.contact ?? '',
+      signLName: e.signLName ?? c.signLName, signLRole: e.signLRole ?? '', signRName: e.signRName ?? c.signRName, signRRole: e.signRRole ?? '' },
+  }
+}
+
 /** ข้อความล้วนของหนังสือ (คัดลอกไปวางในโปรแกรมอื่น) */
 export function letterText(l: Draft, c: Cfg): string {
   return [
@@ -102,9 +117,9 @@ export function letterText(l: Draft, c: Cfg): string {
 }
 
 /** หน้า A4: หัวจดหมาย (โลโก้ + ข้อความ) บน · เนื้อหากลาง · ลงนามขวา · ข้อมูลติดต่อล็อกท้ายกระดาษ */
-function Paper({ l, c, paperRef, internal, crop }: { l: Draft; c: Cfg; paperRef: React.Ref<HTMLDivElement>; internal?: boolean; /** โหมดแบ่งจอ: แสดงตั้งแต่ เรื่อง/เรียน จนถึงลายเซ็น ย่อให้พอดีกล่อง */ crop?: boolean }) {
+function Paper({ l, c, paperRef, internal, crop, en }: { /** ฉบับภาษาอังกฤษ: ป้ายหัวข้อ/วันที่เป็นอังกฤษ */ en?: boolean; l: Draft; c: Cfg; paperRef: React.Ref<HTMLDivElement>; internal?: boolean; /** โหมดแบ่งจอ: แสดงตั้งแต่ เรื่อง/เรียน จนถึงลายเซ็น ย่อให้พอดีกล่อง */ crop?: boolean }) {
   const signed = !!l.signed && !!c.signImg
-  const lw = attachOf(l) ? 100 : 50 // ความกว้างช่องป้าย เรื่อง/เรียน (ชิดค่ามากขึ้น) · มี “สิ่งที่ส่งมาด้วย” ต้องกว้างพอ
+  const lw = attachOf(l) ? (en ? 80 : 100) : (en ? 62 : 50) // ความกว้างช่องป้าย เรื่อง/เรียน (ชิดค่ามากขึ้น) · มี “สิ่งที่ส่งมาด้วย” ต้องกว้างพอ
   // หนังสือภายใน (แจ้งการประชุม): แถบหัวเรื่องบอกทันทีว่าเป็นการแจ้งประชุมประจำเดือนอะไร ปีอะไร
   const mt = internal ? nextFirstSunday(l.date || todayISO()) : null
   return (
@@ -121,13 +136,13 @@ function Paper({ l, c, paperRef, internal, crop }: { l: Draft; c: Cfg; paperRef:
         </header>
         {mt && <div className="il__banner il__banner--3">{noticeHeading(l.date || todayISO(), !!l.category, String(noDigits(l.no) || ''), l.toName).map((x, i) => <div key={i}>{x}</div>)}</div>}
         <div className="il__body">
-          <div style={{ textAlign: 'right', marginBottom: 4 }}>ที่ {l.no ? `${l.no}/${yearBEOf(l.date)}` : '………'}</div>
-          <div style={{ textAlign: 'center', margin: '14px 0 22px' }}>{letterDate(l.date) || '………………'}</div>
-          <div className="letter__row" data-split-start><span style={{ width: lw }}>เรื่อง</span><span style={{ flex: 1 }}>{l.subject || '………'}</span></div>
-          <div className="letter__row"><span style={{ width: lw }}>เรียน</span><span style={{ flex: 1 }}>{l.to || '………'}</span></div>
-          {attachOf(l) && <div className="letter__row"><span style={{ width: lw }}>สิ่งที่ส่งมาด้วย</span><span style={{ flex: 1 }}>{attachOf(l)}</span></div>}
+          <div style={{ textAlign: 'right', marginBottom: 4 }}>{en ? 'Ref.' : 'ที่'} {l.no ? `${l.no}/${yearBEOf(l.date)}` : '………'}</div>
+          <div style={{ textAlign: 'center', margin: '14px 0 22px' }}>{(en ? enDate(l.date) : letterDate(l.date)) || '………………'}</div>
+          <div className="letter__row" data-split-start><span style={{ width: lw }}>{en ? 'Subject' : 'เรื่อง'}</span><span style={{ flex: 1 }}>{l.subject || '………'}</span></div>
+          <div className="letter__row"><span style={{ width: lw }}>{en ? 'To' : 'เรียน'}</span><span style={{ flex: 1 }}>{l.to || '………'}</span></div>
+          {attachOf(l) && <div className="letter__row"><span style={{ width: lw }}>{en ? 'Enclosure' : 'สิ่งที่ส่งมาด้วย'}</span><span style={{ flex: 1 }}>{attachOf(l)}</span></div>}
           <div style={{ margin: internal ? '10px 0 6px' : '18px 0 8px', minHeight: internal ? 0 : 120 }}>{(l.body || '………').replace(/\s+$/, '').split(/\n/).map((p, i) => p.trim() ? <p key={i} className="letter__p letter__p--exact">{p}</p> : <div key={i} className="letter__gap" aria-hidden="true" />)}</div>
-          {agendaOf(l).length > 0 && <div className="letter__agenda" data-split-focus>{agendaOf(l).map((x, i) => <div key={i} className={x.r ? 'letter__agenda-r' : undefined}>{x.r ? `${x.label} ${x.t}` : <b>{x.label} {x.t}</b>}</div>)}</div>}
+          {agendaOf(l).length > 0 && <div className="letter__agenda" data-split-focus>{agendaOf(l).map((x, i) => <div key={i} className={x.r ? 'letter__agenda-r' : undefined}>{x.r ? `${en ? enAgendaLabel(x.label) : x.label} ${x.t}` : <b>{en ? enAgendaLabel(x.label) : x.label} {x.t}</b>}</div>)}</div>}
           <p className="letter__p">{c.proceed}</p>
         </div>
         {/* ลงนาม + ข้อมูลติดต่อ: ตรึงไว้ท้ายกระดาษเสมอ (เนื้อหาใช้พื้นที่ตรงกลางที่เหลือ) */}
@@ -477,8 +492,65 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
     </div>
   )
 
-  const formCard = (
+  const [trBusy, setTrBusy] = useState(false)
+  const setEn = (patch: Partial<LetterEn>) => set({ en: { ...(l.en ?? {}), ...patch } })
+  /** แปลทุกช่องข้อความไทย → อังกฤษ (ช่องหลายบรรทัดแปลทีละบรรทัด คงบรรทัดว่าง) แล้วสลับไปแท็บ English */
+  const translateAll = async () => {
+    const ag = agendaItems(l).map((x) => x.t ?? '')
+    const dbl = isDouble(cfg, l)
+    const src: [string, string][] = [
+      ['subject', l.subject], ['to', l.to], ['attach', l.showAttach ? l.attach ?? '' : ''], ['body', l.body], ['verse', K.verse ? l.verse ?? '' : ''],
+      ['proceed', cfg.proceed ?? ''], ['bless', cfg.bless ?? ''], ['signRole', cfg.signRole ?? ''], ['contact', cfg.contact ?? ''],
+      ...(dbl ? ([['signLRole', cfg.signLRole ?? ''], ['signRRole', cfg.signRRole ?? '']] as [string, string][]) : []),
+      ...ag.map((t, i): [string, string] => [`ag${i}`, t]),
+    ]
+    const lines: string[] = []; const spans = src.map(([, t]) => { const a = t.split('\n'); const at = lines.length; lines.push(...a); return [at, a.length] as const })
+    if (!lines.some((x) => x.trim())) return setMsg('ยังไม่มีข้อความไทยให้แปล')
+    if (l.en && EN_KEYS.some((k) => (l.en as LetterEn)[k]?.trim()) && !window.confirm('ฉบับอังกฤษมีข้อความอยู่แล้ว — แปลใหม่จะเขียนทับที่แก้ไว้ ต้องการต่อไหม?')) return
+    setTrBusy(true); setMsg('กำลังแปล…')
+    try {
+      const r = await translateLines(lines, () => window.confirm('ข้อความของหนังสือจะถูกส่งไปบริการแปลออนไลน์ฟรี (MyMemory) เพราะเครื่องนี้แปลในตัวเครื่องไม่ได้ — ต้องการต่อไหม?'))
+      if (!r) { setMsg('ยกเลิกการแปล'); return }
+      const got: Record<string, string> = {}
+      src.forEach(([k], i) => { const [at, n] = spans[i]; got[k] = r.out.slice(at, at + n).join('\n') })
+      const en: LetterEn = { subject: got.subject, to: got.to, attach: got.attach, body: got.body, verse: got.verse, proceed: got.proceed, bless: got.bless, signRole: got.signRole, contact: got.contact, agenda: ag.map((_, i) => got[`ag${i}`]) }
+      if (dbl) { en.signLRole = got.signLRole; en.signRRole = got.signRRole }
+      set({ en: { ...(l.en ?? {}), ...en }, lang: 'en' })
+      setMsg(r.via === 'device' ? 'แปลในเครื่องแล้ว — ตรวจและแก้คำได้ในแท็บ English' : 'แปลแล้ว (บริการออนไลน์) — ตรวจและแก้คำได้ในแท็บ English')
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'แปลไม่สำเร็จ') } finally { setTrBusy(false) }
+  }
+  const langBar = (
+    <div className="seg no-print" role="group" aria-label="ภาษาของหนังสือ" style={{ marginBottom: 8 }}>
+      <button type="button" className={l.lang !== 'en' ? 'on' : ''} aria-pressed={l.lang !== 'en'} onClick={() => set({ lang: 'th' })}>🇹🇭 ไทย</button>
+      <button type="button" disabled={trBusy} aria-label="แปลไทยเป็นอังกฤษ" title="แปลข้อความไทยเป็นอังกฤษ" onClick={translateAll}>{trBusy ? '…' : '⇄'}</button>
+      <button type="button" className={l.lang === 'en' ? 'on' : ''} aria-pressed={l.lang === 'en'} onClick={() => set({ lang: 'en' })}>🇬🇧 English</button>
+    </div>
+  )
+  const enField = (id: string, label: string, v: string | undefined, onC: (x: string) => void, rows = 0) => (
+    <div className="field"><label htmlFor={id}>{label}</label>
+      {rows ? <textarea id={id} className="input" rows={rows} value={v ?? ''} onChange={(e) => onC(e.target.value)} /> : <input id={id} className="input" value={v ?? ''} onChange={(e) => onC(e.target.value)} />}</div>
+  )
+  const enCard = (
+    <section className="card no-print" aria-label={`${NAME} (English)`}>
+      {langBar}
+      <p className="small muted" style={{ margin: '0 0 8px' }}>ฉบับภาษาอังกฤษ · แก้คำได้เอง กระดาษด้านล่างแสดงตามที่แก้ · เลขที่ วันที่ แบบลงนาม ลายเซ็น แก้ในแท็บไทย · กด ⇄ เพื่อแปลจากไทยใหม่</p>
+      {enField('en-sub', 'Subject (เรื่อง)', l.en?.subject, (x) => setEn({ subject: x }))}
+      {enField('en-to', 'To (เรียน)', l.en?.to, (x) => setEn({ to: x }))}
+      {l.showAttach && enField('en-att', 'Enclosure (สิ่งที่ส่งมาด้วย)', l.en?.attach, (x) => setEn({ attach: x }))}
+      {enField('en-body', 'Body (ข้อความในหนังสือ)', l.en?.body, (x) => setEn({ body: x }), 9)}
+      {K.agenda && agendaOf(l).map((x, i) => enField(`en-ag${i}`, `${x.label} (${x.t || '…'})`, l.en?.agenda?.[i], (v) => { const a = agendaItems(l).map((_, j) => l.en?.agenda?.[j] ?? ''); a[i] = v; setEn({ agenda: a }) }))}
+      {K.verse && enField('en-verse', 'Scripture (ข้อพระคัมภีร์)', l.en?.verse, (x) => setEn({ verse: x }), 3)}
+      {enField('en-proc', 'Closing (ข้อความปิดท้าย)', l.en?.proceed, (x) => setEn({ proceed: x }), 2)}
+      {enField('en-bless', 'Blessing (คำอวยพร)', l.en?.bless, (x) => setEn({ bless: x }), 2)}
+      {isDouble(cfg, l)
+        ? <>{enField('en-slr', 'Left signer role (ตำแหน่งซ้าย)', l.en?.signLRole, (x) => setEn({ signLRole: x }))}{enField('en-srr', 'Right signer role (ตำแหน่งขวา)', l.en?.signRRole, (x) => setEn({ signRRole: x }))}</>
+        : <>{enField('en-sn', 'Signer name (ชื่อผู้ลงนาม · ว่าง = ใช้ชื่อไทย)', l.en?.signName, (x) => setEn({ signName: x }))}{enField('en-sr', 'Signer role (ตำแหน่ง)', l.en?.signRole, (x) => setEn({ signRole: x }))}</>}
+      {enField('en-ct', 'Contact (ข้อมูลติดต่อ)', l.en?.contact, (x) => setEn({ contact: x }), 3)}
+    </section>
+  )
+  const thCard = (
     <section className="card no-print" aria-label={`กรอก${NAME}`} data-voice-scope>
+        {langBar}
         <div className="field"><label htmlFor="il-tn"><No n="1" ok={okOf['1']} />ส่งถึง (ชื่อสั้น ใช้ตั้งชื่อในรายการและคลังเอกสาร)</label><input id="il-tn" className="input" value={l.toName ?? ''} onChange={(e) => set({ toName: e.target.value })} placeholder="เช่น นพพร" /></div>
 
         {SECTIONS.filter((x) => x.sec === 'head').map(secRow)}
@@ -524,8 +596,10 @@ function InviteEditor({ id, kind }: { id: string; kind: LetterKindId }) {
 
       </section>
   )
+  const formCard = l.lang === 'en' ? enCard : thCard
+  const view = l.lang === 'en' ? enView(l, cfg) : { l, c: cfg }
   const paperBlock = (
-      <div aria-label="ตัวอย่างหนังสือ"><Paper l={l} c={cfg} paperRef={ref} internal={!!K.secretarySigns} crop={split} /></div>
+      <div aria-label="ตัวอย่างหนังสือ"><Paper l={view.l} c={view.c} en={l.lang === 'en'} paperRef={ref} internal={!!K.secretarySigns} crop={split} /></div>
   )
   return (
     <>
