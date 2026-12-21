@@ -238,6 +238,27 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
   const saveVisitEdit = useSaveVisitEdit()
   const [fix, setFix] = useState<Visit | null>(null) // แอดมินแก้การบันทึกให้
   const [del, setDel] = useState<{ d: string; slot: SlotKey } | null>(null) // รายงาน: แอดมินยกเลิกการบันทึกที่บันทึกผิด
+  // รายงาน: แอดมินแตะที่ตัวกิจกรรม (ไอคอน ⛪/🚗 + ชื่อ) ในตารางได้เลย → แก้ชื่อ / ลบ ทันที
+  const [lineFix, setLineFix] = useState<{ d: string; slot: SlotKey; line: string } | null>(null)
+  const lineRename = (f: { d: string; slot: SlotKey; line: string }) => {
+    const t = window.prompt('แก้ชื่อกิจกรรม', f.line.replace(/^🚗 /, ''))?.trim()
+    if (!t) return
+    const nl = isOutLine(f.line) ? `🚗 ${t}` : t
+    const a = acts.list.find((x) => x.id === activityId(f.d, f.slot, f.line))
+    if (!a) return
+    const pd = plans.of(f.d)
+    acts.put([{ ...a, id: activityId(f.d, f.slot, nl), text: nl, updated: 0 }])
+    acts.remove(a.id)
+    plans.save(f.d, setSlotNote(pd, f.slot, activityLines(noteOf(pd, f.slot) ?? '').map((x) => (x === f.line ? nl : x)).join('\n')))
+    setLineFix(null)
+  }
+  const lineDrop = (f: { d: string; slot: SlotKey; line: string }) => {
+    if (!confirm(`ลบกิจกรรม “${f.line.replace(/^🚗 /, '')}” ?\n⚠️ มีผลกับรายงาน: จะหายจากรายงาน/สถิติ และลบบรรทัดนี้ออกจากแผนของช่องนี้ด้วย`)) return
+    const pd = plans.of(f.d)
+    acts.remove(activityId(f.d, f.slot, f.line))
+    plans.save(f.d, setSlotNote(pd, f.slot, activityLines(noteOf(pd, f.slot) ?? '').filter((x) => x !== f.line).join('\n')))
+    setLineFix(null)
+  }
   const open = (d: string, slot: SlotKey) => { if (report) { if (isAdmin) setDel({ d, slot }); return } if (canEdit) setEdit({ d, slot }) }
   const doc = edit ? plans.of(edit.d) : null
   const save = (d: string, next: PlanDoc) => plans.save(d, next)
@@ -290,7 +311,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
                       const vsl = visits.list.filter((v) => v.date === d && slotOfVisit(v, pd) === sl.k)
                       return (
                         <td key={sl.k} style={{ ...cl, ...keep, background: sl.k === 'day' ? (P ? '#fff' : R ? 'linear-gradient(180deg, #f1faf7, #d6efe6)' : '#f6fcfa') : slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ${sl.k === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${sl.k}`}`}>
-                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2 }}>{isOutLine(l) ? '' : '⛪ '}{l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
+                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2, cursor: report && isAdmin ? 'pointer' : undefined }} onClick={report && isAdmin ? (e) => { e.stopPropagation(); setLineFix({ d, slot: sl.k, line: l }) } : undefined}>{isOutLine(l) ? '' : '⛪ '}{l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
                           {report ? vsl.map((v) => <div key={v.id} style={{ color: v.absent ? '#a4262c' : undefined }}>{++n}. {v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ''}{v.checkin ? <GreenPin /> : null}</div>) : null}
                           {report ? null : ppl.map((x) => <div key={x.id}>{++n}. {x.name}{seen.has(x.id) ? ' ✓' : ''}</div>)}
                           {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: sl.k === 'day' ? '#2e7d6b' : TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
@@ -364,6 +385,14 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
           </Sheet>
         )
       })()}
+      {lineFix && (
+        <Sheet title="✏️ กิจกรรมนี้" onClose={() => setLineFix(null)}>
+          <p style={{ fontSize: 20, fontWeight: 800, margin: '0 0 6px' }}>{isOutLine(lineFix.line) ? '🚗 ' : '⛪ '}{lineFix.line.replace(/^🚗 /, '')}</p>
+          <p className="muted small" style={{ margin: '0 0 10px' }}>{dayName(lineFix.d)} {dmy(lineFix.d)} · {lineFix.slot === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${lineFix.slot}`}</p>
+          <button type="button" className="btn btn--block" style={{ fontSize: '1.1rem', padding: '12px 8px' }} onClick={() => lineRename(lineFix)}>✎ แก้ไขชื่อ</button>
+          <button type="button" className="btn btn--danger btn--block" style={{ marginTop: 8, fontSize: '1.1rem', padding: '12px 8px' }} onClick={() => lineDrop(lineFix)}>🗑 ลบ</button>
+          <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setLineFix(null)}>ปิด</button>
+        </Sheet>)}
       {fix && <AdminVisitEdit v={fix} onClose={() => setFix(null)} onSave={(nv, all) => { saveVisitEdit(fix, nv, all); setFix(null) }} />}
       {edit && doc && <CellEditor date={edit.d} slot={edit.slot} doc={doc} onChange={(next) => save(edit.d, next)} onClose={() => setEdit(null)} planOnly={mode === 'plan'} />}
     </section>
