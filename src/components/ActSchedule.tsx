@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react'
-import FitBox from './FitBox'
+import { useLayoutEffect, useRef, useState } from 'react'
 import PdfTools from './PdfTools'
 import ScaledPage from './ScaledPage'
 import Sheet from './Sheet'
@@ -46,15 +45,24 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
   const ref = useRef<HTMLDivElement>(null)
   const church = useSettings().settings.churchName.split(' ')[0]
   const [cell, setCell] = useState<{ ri: number; ci: number } | null>(null)
-  // แผ่นเดียวเสมอ: เลือกแนวตั้ง/นอนอัตโนมัติ (แถวมากกว่าคอลัมน์ = ตั้ง) และสลับเองได้ จำไว้ในเครื่อง
+  // แผ่นเดียวเสมอ: เลือกแนวตั้ง/นอนอัตโนมัติ (4 แถวขึ้นไป = ตั้ง) และสลับเองได้ จำไว้ในเครื่อง
   const okey = `act-orient-${t.id}`
   const [pick, setPick] = useState<'p' | 'l' | ''>(() => { try { const v = localStorage.getItem(okey); return v === 'p' || v === 'l' ? v : '' } catch { return '' } })
-  const land = (pick || (t.rows.length > t.cols.length ? 'p' : 'l')) === 'l'
+  const land = (pick || (t.rows.length >= 4 ? 'p' : 'l')) === 'l'
   const flip = () => { const n = land ? 'p' : 'l'; setPick(n); try { localStorage.setItem(okey, n) } catch { /* ไม่เป็นไร */ } }
-  // ข้อความมาก = ลดขนาดตัวอักษรในช่อง และให้ย่อทั้งตารางได้มากขึ้น เพื่อให้เห็นครบทุกแถว (เช่น วันที่ 21–25) ตอนแชร์เป็นรูป/PDF
-  const chars = t.rows.reduce((n, r) => n + r.cells.join('').length, 0)
-  const fs = chars < 350 ? 17 : chars < 600 ? 15 : chars < 900 ? 13.5 : chars < 1300 ? 12 : 10.5
-  const pad = fs >= 15 ? '6px 8px' : '3px 5px'
+  // ขยายตัวอักษรให้ใหญ่ที่สุดที่ยังพอดีแผ่นเดียว (ค้นหาขนาดจริงจากการวัด) — ไม่ย่อทั้งตารางจนเล็กอีก
+  const fitRef = useRef<HTMLDivElement>(null)
+  const sig = `${land}|${t.cols.join('¦')}|${t.rows.map((r) => r.cells.join('¦')).join('¶')}`
+  useLayoutEffect(() => {
+    const c = fitRef.current
+    if (!c) return
+    const over = () => c.scrollHeight - c.clientHeight > 1
+    let lo = 8, hi = 40
+    while (hi - lo > 0.25) { const m = (lo + hi) / 2; c.style.setProperty('--actfs', `${m}px`); if (over()) hi = m; else lo = m }
+    c.style.setProperty('--actfs', `${lo}px`)
+  }, [sig])
+  const fs = 'var(--actfs, 14px)'
+  const pad = '4px 6px'
   // ความกว้างคอลัมน์ตามปริมาณข้อความ: คอลัมน์ว่าง/สั้นแคบลง คอลัมน์ที่ข้อความเยอะกว้างขึ้น → ตัวอักษรบนกระดาษแผ่นเดียวใหญ่ที่สุด
   const lead = t.kind !== 'free'
   const leadW = t.kind === 'stage' ? 11 : t.kind === 'daily' ? 8 : 0
@@ -72,15 +80,15 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
       </div>
       <PdfTools compact mode={land ? 'landscape' : 'full'} els={() => (ref.current ? [ref.current] : [])} file={`${t.title}.pdf`} title={t.title} label={t.title} />
       <ScaledPage key={land ? 'l' : 'p'} ref={ref} landscape={land}>
-        <FitBox min={0.3} key={`${land}|${t.rows.length}|${t.cols.length}|${t.rows.reduce((n, r) => n + r.cells.join('').length, 0)}`}>
-          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#111', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties}>
+        <div style={{ height: '100%', boxSizing: 'border-box', paddingBottom: 22 }}>
+          <div ref={fitRef} style={{ display: 'flex', flexDirection: 'column', height: '100%', color: '#111', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties}>
             <div style={{ textAlign: 'center', border: `2px solid ${GOLD}`, borderBottom: `5px solid ${GOLD}`, borderRadius: 12, padding: '8px 12px', color: NAVY }}>
               <div style={{ fontSize: 14 }}>{church} · ✝ {act.name}</div>
               <div style={{ fontSize: 28, fontWeight: 800 }}>{t.title}</div>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', marginTop: 8, flex: 1 }}>
               <colgroup>{t.cols.map((_, i) => <col key={i} style={{ width: colW(i) }} />)}</colgroup>
-              <thead><tr>{t.cols.map((c, i) => <th key={i} style={{ border: '1.5px solid #5a6a8c', background: '#e8edf7', color: NAVY, padding: '5px 4px', fontSize: fs >= 15 ? 18 : 15 }}>{c}</th>)}</tr></thead>
+              <thead><tr>{t.cols.map((c, i) => <th key={i} style={{ border: '1.5px solid #5a6a8c', background: '#e8edf7', color: NAVY, padding: '5px 4px', fontSize: 'calc(var(--actfs, 14px) * 1.1)' }}>{c}</th>)}</tr></thead>
               <tbody>
                 {t.rows.map((r, ri) => (
                   <tr key={r.id}>
@@ -92,7 +100,7 @@ function TableCard({ t, act, canEdit, onEdit, onSaveCell, onDup, onDelete }: { t
               </tbody>
             </table>
           </div>
-        </FitBox>
+        </div>
       </ScaledPage>
       {cell && <CellSheet title={`${t.cols[cell.ci]} · ${t.rows[cell.ri].cells[0] && cell.ci !== 0 ? t.rows[cell.ri].cells[0] : `แถว ${cell.ri + 1}`}`} value={t.rows[cell.ri].cells[cell.ci] ?? ''} onClose={() => setCell(null)} onSave={(v) => { onSaveCell(cell.ri, cell.ci, v); setCell(null) }} />}
     </div>
