@@ -24,7 +24,7 @@ import { useActivityLog, useLiveActs, useTripLogs, useVisitPlans } from '../lib/
 import { getMe } from '../lib/access'
 import { MAX_VISIT_PHOTOS, uploadVisitPhoto } from '../lib/visitPhoto'
 import { removeMemberPhotoFile } from '../lib/memberPhoto'
-import { NO_CAR, actVehicle, fuelBaht, VEHICLES, inkOf, vehicleOf, vehicleLabel, vehicleOwner, vehicleRate } from '../lib/vehicles'
+import { NO_CAR, actVehicle, fuelBaht, VEHICLES, inkOf, vehicleOf, vehicleLabel, vehicleOwner, vehicleRate, rateOn, withFuelHist } from '../lib/vehicles'
 import { DAY_NAMES, dayKind, splitVisitors, sundayOf, weekDays } from '../lib/visits'
 import type { ChurchMember } from '../lib/types'
 
@@ -144,7 +144,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
   const rate = typeof st.settings.fuelPerKm === 'number' && st.settings.fuelPerKm >= 0 ? st.settings.fuelPerKm : 3.5
   const [rateTxt, setRateTxt] = useState<string | null>(null)
-  const rateOf = (w: string) => (byVehicle ? vehicleRate(st.settings.vehicleFuel, w, rate) : rate)
+  const rateOf = (w: string) => rateOn(st.settings, byVehicle ? w : '', date)
   const [rateSheet, setRateSheet] = useState(false)
   // สัปดาห์: ใช้ตัวเลือกเดียวกับตารางเยี่ยม (จำสัปดาห์ร่วมกัน) · เลือกวันในสัปดาห์ด้วยปุ่มวัน
   const [anchor, setAnchorRaw] = useState(() => loadWeekAnchor(todayISO()))
@@ -286,7 +286,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
         <label htmlFor="rt-fuel"><b>⛽ ค่าน้ำมัน (บาทต่อ 1 กิโลเมตร)</b> — แก้ได้เมื่อราคาน้ำมันเปลี่ยน</label>
         <div className="row" style={{ gap: 6 }}>
           <input id="rt-fuel" className="input grow" inputMode="decimal" value={rateTxt ?? String(rate)} onChange={(e) => setRateTxt(e.target.value)} />
-          <button type="button" className="btn btn--gold" onClick={() => { const n = Number(String(rateTxt ?? rate).replace(/,/g, '')); if (Number.isFinite(n) && n >= 0) { st.save({ fuelPerKm: n }); setRateTxt(null) } }}>บันทึก</button>
+          <button type="button" className="btn btn--gold" onClick={() => { const n = Number(String(rateTxt ?? rate).replace(/,/g, '')); if (Number.isFinite(n) && n >= 0) { st.save(withFuelHist(st.settings, { fuelPerKm: n }, todayISO())); setRateTxt(null) } }}>บันทึก</button>
         </div>
         <span className="muted small">ตอนนี้ใช้ {rate} บาท/กม. · ประมาณการจากระยะไป-กลับ ไม่ใช่ค่าน้ำมันจริงที่จ่าย</span>
       </div>
@@ -589,7 +589,7 @@ export function VehicleRateSheet({ onClose }: { onClose: () => void }) {
   const save = () => {
     const out: Record<string, number> = {}
     for (const v of VEHICLES) { const n = Number(String(txt[v.id]).replace(/,/g, '')); if (!Number.isFinite(n) || n < 0) return setMsg(`อัตราของ ${v.name} ไม่ถูกต้อง`); out[v.id] = n }
-    if (st.save({ vehicleFuel: out, vehicleOwner: own })) onClose() // บันทึกสำเร็จ → ปิดหน้าต่าง ตัวเลขด้านหลังอัปเดตทันที
+    if (st.save({ ...withFuelHist(st.settings, { vehicleFuel: out }, todayISO()), vehicleOwner: own })) onClose() // บันทึกสำเร็จ → ปิดหน้าต่าง ตัวเลขด้านหลังอัปเดตทันที
     else setMsg('บันทึกไม่ได้ (ต้องเป็นแอดมิน)')
   }
   return (
@@ -655,9 +655,9 @@ export function VehicleFuelReport({ ns = '' }: { ns?: string }) {
   const bucketKey = (date: string) => (mode === 'year' ? date.slice(0, 7) : mode === 'month' ? sundayOf(date) : date)
   const bucketLabel = (k: string) => (mode === 'year' ? `${monthName(Number(k.slice(5)))}` : mode === 'month' ? `สัปดาห์ ${k.slice(8)}/${k.slice(5, 7)}` : `${DAY_NAMES[new Date(k + 'T00:00:00Z').getUTCDay()]} ${Number(k.slice(8))}`)
   const rows = new Map<string, Row>()
-  for (const t of trips) { const k = bucketKey(t.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; const mt = meters(t); r.m[t.vehicle] = (r.m[t.vehicle] ?? 0) + mt; r.b[t.vehicle] = (r.b[t.vehicle] ?? 0) + fuelBaht(mt, rate(t.vehicle)); rows.set(k, r) }
+  for (const t of trips) { const k = bucketKey(t.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; const mt = meters(t); r.m[t.vehicle] = (r.m[t.vehicle] ?? 0) + mt; r.b[t.vehicle] = (r.b[t.vehicle] ?? 0) + fuelBaht(mt, rateOn(st.settings, t.vehicle, t.date)); rows.set(k, r) }
   const tripsIn = tl.list.filter((x) => x.date >= range.from && x.date <= range.to && !x.qp) // ปักหมุดด่วนนับในรอบเส้นทางของวัน (trips) แล้ว
-  for (const x of tripsIn) { const k = bucketKey(x.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; r.m[x.vehicle] = (r.m[x.vehicle] ?? 0) + x.km * 1000; r.b[x.vehicle] = (r.b[x.vehicle] ?? 0) + fuelBaht(x.km * 1000, rate(x.vehicle)); rows.set(k, r) }
+  for (const x of tripsIn) { const k = bucketKey(x.date); const r = rows.get(k) ?? { key: k, label: bucketLabel(k), m: {}, b: {} }; r.m[x.vehicle] = (r.m[x.vehicle] ?? 0) + x.km * 1000; r.b[x.vehicle] = (r.b[x.vehicle] ?? 0) + fuelBaht(x.km * 1000, rateOn(st.settings, x.vehicle, x.date)); rows.set(k, r) }
   const tripM = (id: string) => tripsIn.filter((x) => x.vehicle === id).reduce((a, x) => a + x.km * 1000, 0)
   const list = [...rows.values()].sort((a, b) => a.key.localeCompare(b.key))
   const vids = [...VEHICLES.map((v) => v.id), ''].filter((id) => trips.some((t) => t.vehicle === id) || tripsIn.some((x) => x.vehicle === id))
@@ -704,7 +704,7 @@ export function VehicleFuelReport({ ns = '' }: { ns?: string }) {
               </tbody>
             </table>
           </div>
-          {tripsIn.length > 0 && <div style={{ ...LIGHT, background: '#fff', border: '1.5px solid #d6dbe8', borderRadius: 12, padding: 8, marginTop: 8 }}><b>🚗 การเดินทางในช่วงนี้</b>{tripsIn.map((x) => <div key={x.id} className="row" style={{ gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #eee' }}><span style={{ flex: 1, minWidth: 0 }}>{Number(x.date.slice(8))}/{x.date.slice(5, 7)} · <b>{x.title}</b>{x.place ? ` · 📍 ${x.place}` : ''}{x.stops?.length ? ` · 🛣️ แวะ ${x.stops.map((q) => q.name).join(', ')}` : ''}{x.riders?.length ? ` · 👥 ${x.riders.join(', ')}` : ''} <small className="muted">· {name(x.vehicle)} · {km(Math.round(x.km * 1000))}ไป-กลับ · {bahtI(fuelBaht(x.km * 1000, rate(x.vehicle)))}</small></span>{adminEdit && <button type="button" className="mini" aria-label={`ลบเที่ยว ${x.title}`} onClick={() => { if (window.confirm(`ลบการเดินทาง “${x.title}”?`)) tl.remove(x.id) }}>🗑</button>}</div>)}</div>}
+          {tripsIn.length > 0 && <div style={{ ...LIGHT, background: '#fff', border: '1.5px solid #d6dbe8', borderRadius: 12, padding: 8, marginTop: 8 }}><b>🚗 การเดินทางในช่วงนี้</b>{tripsIn.map((x) => <div key={x.id} className="row" style={{ gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #eee' }}><span style={{ flex: 1, minWidth: 0 }}>{Number(x.date.slice(8))}/{x.date.slice(5, 7)} · <b>{x.title}</b>{x.place ? ` · 📍 ${x.place}` : ''}{x.stops?.length ? ` · 🛣️ แวะ ${x.stops.map((q) => q.name).join(', ')}` : ''}{x.riders?.length ? ` · 👥 ${x.riders.join(', ')}` : ''} <small className="muted">· {name(x.vehicle)} · {km(Math.round(x.km * 1000))}ไป-กลับ · {bahtI(fuelBaht(x.km * 1000, rateOn(st.settings, x.vehicle, x.date)))}</small></span>{adminEdit && <button type="button" className="mini" aria-label={`ลบเที่ยว ${x.title}`} onClick={() => { if (window.confirm(`ลบการเดินทาง “${x.title}”?`)) tl.remove(x.id) }}>🗑</button>}</div>)}</div>}
           <p className="muted small">คำนวณจากระยะ คริสตจักร → จุดเช็คอิน → กลับ ตามถนนจริง (เส้นตรงถ้าคำนวณไม่ได้) เป็นค่าประมาณ ไม่ใช่ค่าน้ำมันที่จ่ายจริง</p>
           <p className="muted small">⛽ ค่าน้ำมันปัดเป็นบาทเต็มต่อรอบเดินทางตั้งแต่ต้นทาง ยอดทุกหน้าและบัญชีรวมจากตัวเลขเดียวกัน · ค่าน้ำมันของรถส่วนตัวนี้เข้า “รายจ่าย” และ “ต้องเบิก” ของการเงินให้อัตโนมัติ (ปัดเป็นบาทเต็ม แยกตามเจ้าของรถ สัปดาห์ละหนึ่งแถว) · รถคริสตจักรไม่นับ · เหรัญญิกกด “จ่ายแล้ว” ในหน้าจ่ายเมื่อจ่ายคืนเจ้าของรถ</p>
         </>
@@ -899,7 +899,7 @@ export function VehicleTripsPage({ ns = '' }: { ns?: string }) {
   const vids = VEHICLES.map((v) => v.id).filter((id) => list.some((x) => x.vehicle === id))
   const rate = (id: string) => vehicleRate(st.settings.vehicleFuel, id, base)
   const sum = (id: string) => list.filter((x) => x.vehicle === id).reduce((a, x) => a + x.km, 0)
-  const sumB = (id: string) => list.filter((x) => x.vehicle === id).reduce((a, x) => a + fuelBaht(x.km * 1000, rate(id)), 0)
+  const sumB = (id: string) => list.filter((x) => x.vehicle === id).reduce((a, x) => a + fuelBaht(x.km * 1000, rateOn(st.settings, id, x.date)), 0)
   const own = (id: string) => vehicleOwner(st.settings.vehicleOwner, id)
   return (
     <section aria-label="เดินทาง">
@@ -935,7 +935,7 @@ export function VehicleTripsPage({ ns = '' }: { ns?: string }) {
             {list.map((x) => (
               <div key={x.id} className="row" style={{ gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #eee' }}>
                 <img src={vehicleOf(x.vehicle)?.img} alt="" style={{ width: 44, height: 28, objectFit: 'cover', borderRadius: 5, border: `2px solid ${inkOf(vehicleOf(x.vehicle)?.color ?? '#999')}` }} />
-                {x.photos?.[0] ? <MemberAvatar path={x.photos[0]} name="📷" size={44} /> : null}<span style={{ flex: 1, minWidth: 0 }}>{Number(x.date.slice(8))}/{x.date.slice(5, 7)} · <b>{x.title}</b>{x.place ? ` · 📍 ${x.place}` : ''}{x.riders?.length ? ` · 👥 ${x.riders.join(', ')}` : ''}<br /><small className="muted">{vehicleOf(x.vehicle)?.name} · {km(Math.round(x.km * 1000))}ไป-กลับ · {bahtI(fuelBaht(x.km * 1000, rate(x.vehicle)))}{x.by ? ` · บันทึกโดย ${x.by}` : ''}</small></span>
+                {x.photos?.[0] ? <MemberAvatar path={x.photos[0]} name="📷" size={44} /> : null}<span style={{ flex: 1, minWidth: 0 }}>{Number(x.date.slice(8))}/{x.date.slice(5, 7)} · <b>{x.title}</b>{x.place ? ` · 📍 ${x.place}` : ''}{x.riders?.length ? ` · 👥 ${x.riders.join(', ')}` : ''}<br /><small className="muted">{vehicleOf(x.vehicle)?.name} · {km(Math.round(x.km * 1000))}ไป-กลับ · {bahtI(fuelBaht(x.km * 1000, rateOn(st.settings, x.vehicle, x.date)))}{x.by ? ` · บันทึกโดย ${x.by}` : ''}</small></span>
                 {adminEdit && <button type="button" className="mini" aria-label={`แก้ ${x.title}`} onClick={() => setEditTrip(x)}>✎</button>}
                 {adminEdit && <button type="button" className="mini" aria-label={`ลบ ${x.title}`} onClick={() => { if (window.confirm(`ลบการเดินทาง “${x.title}”?`)) tl.remove(x.id) }}>🗑</button>}
               </div>))}

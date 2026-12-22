@@ -46,6 +46,8 @@ export interface Settings extends SharedItem {
   fuelPerKm?: number
   /** อัตราค่าน้ำมันรายคัน (บาท/กม.) — รหัสรถ → ราคา · ไม่ตั้ง = ใช้ fuelPerKm */
   vehicleFuel?: Record<string, number>
+  /** ประวัติอัตราค่าน้ำมัน: อัตราเดิมที่ใช้กับวันที่ก่อน `before` (ไม่ให้ตัวเลขย้อนหลังเคลื่อนเมื่อปรับอัตรา) */
+  fuelHist?: { before: string; fuelPerKm: number; vehicleFuel?: Record<string, number> }[]
   /** เจ้าของรถ: church = รถคริสตจักร (คริสตจักรจ่ายค่าน้ำมันเอง) · personal = รถส่วนตัว (เจ้าของสำรองจ่าย → คริสตจักรจ่ายคืนตามระยะจริง) */
   vehicleOwner?: Record<string, { kind: 'church' | 'personal'; name?: string }>
   /** ลำดับรายชื่อผู้ออกเยี่ยม/ผู้เดินทางในตัวเลือก (คนที่ออกบ่อยอยู่บน) — แอดมินจัดลำดับแล้วกดบันทึก */
