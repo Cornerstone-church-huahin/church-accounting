@@ -12,7 +12,7 @@ import { fetchRoad, useRoadLegs } from '../lib/road'
 import { buildTrips, fuelCharges, fuelExpenses } from '../lib/fuelCharges'
 import { distanceM, formatCoord, hasCoord, mapsLink, parseCoords, type Coord } from '../lib/geo'
 import type { TripLog } from '../lib/types'
-import { addDays, be, fmtDate, monthName, todayISO } from '../lib/money'
+import { addDays, be, fmtDate, isISO, monthName, todayISO } from '../lib/money'
 import VisitTimetableLab from './VisitTimetableLab'
 import VisitStatsLab from './VisitStatsLab'
 import PointEditor, { usePointDelete, type AddReq, type PtRef } from './PointEditor'
@@ -586,6 +586,18 @@ export function VehicleRateSheet({ onClose }: { onClose: () => void }) {
   const [txt, setTxt] = useState<Record<string, string>>(() => Object.fromEntries(VEHICLES.map((v) => [v.id, String(vehicleRate(st.settings.vehicleFuel, v.id, base))])))
   const [msg, setMsg] = useState('')
   const [own, setOwn] = useState<Record<string, { kind: 'church' | 'personal'; name?: string }>>(() => Object.fromEntries(VEHICLES.map((v) => [v.id, vehicleOwner(st.settings.vehicleOwner, v.id)])))
+  /** อัตราเดิม (ก่อนปรับ) — ใช้กับวันก่อนวันเริ่มอัตราใหม่ · ค่าตั้งต้น = อัตราก่อนปรับเพิ่ม 40% ที่ใช้อยู่เดิม */
+  const OLD_SEED: Record<string, string> = { pickup: '3.42', jazz: '2.6', van: '3.8', suv: '3.5' }
+  const hist = st.settings.fuelHist ?? []
+  const [hDate, setHDate] = useState(todayISO())
+  const [hTxt, setHTxt] = useState<Record<string, string>>(() => Object.fromEntries(VEHICLES.map((v) => [v.id, OLD_SEED[v.id] ?? '3.5'])))
+  const saveHist = () => {
+    const out: Record<string, number> = {}
+    for (const v of VEHICLES) { const n = Number(String(hTxt[v.id]).replace(/,/g, '')); if (!Number.isFinite(n) || n < 0) return setMsg(`อัตราเดิมของ ${v.name} ไม่ถูกต้อง`); out[v.id] = n }
+    if (!isISO(hDate)) return setMsg('วันที่เริ่มอัตราใหม่ไม่ถูกต้อง')
+    if (st.save({ fuelHist: [...hist.filter((x) => x.before !== hDate), { before: hDate, fuelPerKm: 3.5, vehicleFuel: out }] })) setMsg('✓ บันทึกอัตราเดิมแล้ว — วันก่อนวันที่นี้ใช้อัตราเดิม')
+    else setMsg('บันทึกไม่ได้ (ต้องเป็นแอดมิน)')
+  }
   const save = () => {
     const out: Record<string, number> = {}
     for (const v of VEHICLES) { const n = Number(String(txt[v.id]).replace(/,/g, '')); if (!Number.isFinite(n) || n < 0) return setMsg(`อัตราของ ${v.name} ไม่ถูกต้อง`); out[v.id] = n }
@@ -609,6 +621,13 @@ export function VehicleRateSheet({ onClose }: { onClose: () => void }) {
             {own[v.id].kind === 'personal' && <input className="input grow" aria-label={`ชื่อเจ้าของ ${v.name}`} placeholder="ชื่อเจ้าของรถ (ถ้าต้องการ)" value={own[v.id].name ?? ''} onChange={(e) => setOwn({ ...own, [v.id]: { kind: 'personal', name: e.target.value } })} />}
           </div>
         </div>))}
+      <details style={{ border: '1px solid #ddd', borderRadius: 12, padding: 8 }} open={hist.length === 0}>
+        <summary><b>📜 อัตราเดิม (ใช้กับวันก่อนวันเริ่มอัตราใหม่ · ตัวเลขย้อนหลังไม่เคลื่อน)</b></summary>
+        {hist.map((h) => <p key={h.before} className="small" style={{ margin: '6px 0' }}>ก่อนวันที่ <b>{fmtDate(h.before)}</b>: {VEHICLES.map((v) => `${v.name.replace('รถ', '')} ${vehicleRate(h.vehicleFuel, v.id, h.fuelPerKm)}`).join(' · ')}</p>)}
+        <div className="field"><label htmlFor="fh-d">วันที่เริ่มใช้อัตราใหม่ (วันก่อนหน้านี้ใช้อัตราเดิม)</label><input id="fh-d" type="date" className="input" value={hDate} onChange={(e) => setHDate(e.target.value)} /></div>
+        {VEHICLES.map((v) => <div key={v.id} className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 4 }}><span style={{ flex: 1 }}>{v.name}</span><input className="input" style={{ width: 90 }} inputMode="decimal" aria-label={`อัตราเดิม ${v.name}`} value={hTxt[v.id]} onChange={(e) => setHTxt({ ...hTxt, [v.id]: e.target.value })} /><span className="small">บ./กม.</span></div>)}
+        <button type="button" className="btn btn--block" onClick={saveHist}>💾 บันทึกอัตราเดิม</button>
+      </details>
       {msg && <span className="small" role="status">{msg}</span>}
       <button type="button" className="btn btn--gold btn--block" onClick={save}>✓ บันทึกอัตราและปิด</button>
     </Sheet>
