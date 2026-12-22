@@ -1,6 +1,6 @@
 import { distanceM, type Coord } from './geo'
 import { monthShort, sheetSunday } from './money'
-import { NO_CAR, actVehicle, fuelBaht, vehicleOf, vehicleOwner, vehicleRate } from './vehicles'
+import { NO_CAR, actVehicle, fuelBaht, vehicleOf, vehicleOwner, rateOn } from './vehicles'
 import type { ActivityLog, ExpenseEntry, Settings, TripLog, Visit } from './types'
 
 /** หมวด/ข้อความของรายจ่ายค่าน้ำมันที่ระบบสร้างให้อัตโนมัติ (จ่ายคืนเจ้าของรถส่วนตัวตามระยะจริง) */
@@ -64,15 +64,14 @@ export function tripMeters(pts: Coord[], church: Coord | null, road: (a: Coord, 
 export interface FuelCharge { date: string; vehicle: string; owner: string; meters: number; /** สตางค์ (ปัดเป็นบาทเต็มต่อรอบแล้ว) */ amount: number }
 
 /** ค่าน้ำมันที่ต้องจ่ายคืนเจ้าของรถส่วนตัว (รถคริสตจักรและรถที่ไม่ระบุคัน ไม่นับ) */
-export function fuelCharges(a: { trips: { date: string; vehicle: string; meters: number }[]; tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'km' | 'deleted' | 'qp'>[]; settings: Pick<Settings, 'vehicleFuel' | 'vehicleOwner' | 'fuelPerKm'> }): FuelCharge[] {
-  const base = typeof a.settings.fuelPerKm === 'number' ? a.settings.fuelPerKm : 3.5
+export function fuelCharges(a: { trips: { date: string; vehicle: string; meters: number }[]; tripLogs: Pick<TripLog, 'date' | 'vehicle' | 'km' | 'deleted' | 'qp'>[]; settings: Pick<Settings, 'vehicleFuel' | 'vehicleOwner' | 'fuelPerKm' | 'fuelHist'> }): FuelCharge[] {
   const out: FuelCharge[] = []
   const add = (date: string, vehicle: string, meters: number) => {
     if (!vehicle || vehicle === NO_CAR || meters <= 0) return
     const o = vehicleOwner(a.settings.vehicleOwner, vehicle)
     if (o.kind === 'church') return
     const owner = o.name?.trim() || vehicleOf(vehicle)?.name || vehicle
-    out.push({ date, vehicle, owner, meters, amount: fuelBaht(meters, vehicleRate(a.settings.vehicleFuel, vehicle, base)) * 100 })
+    out.push({ date, vehicle, owner, meters, amount: fuelBaht(meters, rateOn(a.settings, vehicle, date)) * 100 })
   }
   for (const t of a.trips) add(t.date, t.vehicle, t.meters)
   for (const x of a.tripLogs) if (!x.deleted && !x.qp) add(x.date, x.vehicle, x.km * 1000)
