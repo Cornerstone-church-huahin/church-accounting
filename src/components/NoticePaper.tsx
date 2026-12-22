@@ -164,7 +164,7 @@ export default function NoticePaper({ church, sunday, n: full, pagesRef, variant
                 <b style={{ fontSize: 17, borderTop: '1.5px solid #1b7f4b', paddingTop: 2 }}>= คงเหลือเงินทั้งสิ้น</b><b className="num" style={{ fontSize: 17, borderTop: '1.5px solid #1b7f4b', paddingTop: 2 }}>{m(closing.total)}</b>
               </div>
               <div style={{ fontSize: 12.5, color: '#444', marginTop: 3 }}>เงินกองทุนสัปดาห์นี้: รับเข้า {m(closing.fundIn)} · จ่ายออก {m(closing.fundOut)}{closing.loan !== 0 ? ` · มีเงินยืมระหว่างกองทุน/ภายนอกที่เปลี่ยนยอดกองทุน ${closing.loan < 0 ? '−' : '+'}${m(Math.abs(closing.loan))}` : ''} (ไม่รวมเงินกิจกรรม)</div>
-            </div>}{!meeting && <SigRow labels={['ผู้ทำบัญชี', 'ผู้อนุมัติตรวจสอบ']} />}{meeting && <>
+            </div>}{!meeting && <SigRow labels={['เหรัญญิก (ผู้บันทึก)', 'ผู้อนุมัติตรวจสอบ']} />}{meeting && <>
               <div aria-label="ต้องเบิกประจำสัปดาห์" style={{ border: '2px solid #5b3a8c', borderRadius: 6, background: '#f6f1fc', padding: '6px 12px', marginTop: 8, fontSize: 14, display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><b>ต้องเบิกสัปดาห์นี้ {m(meeting.withdraw.total)} บาท</b><span>หมุนเวียน {m(meeting.withdraw.totalC)} + กองทุน (เตรียมนำฝาก) {m(meeting.withdraw.totalF)}</span></div>
               <div aria-label="เรื่องต้องติดตาม" style={{ border: '1.5px solid #555', borderRadius: 6, padding: '4px 10px', marginTop: 8, fontSize: 12.5 }}><b>เรื่องต้องติดตาม</b>{meeting.follow.length === 0 ? <div>ไม่พบรายการค้างตามสถานะที่ระบบบันทึกไว้</div> : meeting.follow.map((f, i) => <div key={i}>• {f}</div>)}</div>
             </>}</FitBox>
