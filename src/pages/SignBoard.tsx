@@ -11,7 +11,10 @@ import { monthName, monthOf, sundaysOf, todayISO } from '../lib/money'
  */
 type Slot = { id: string; label: string }
 type Signer = { id: string; name: string; mid?: string } // mid = รหัสผู้ใช้ในแอป (ถ้าดึงมาจากรายชื่อ)
-type Sig = { by: string; name: string; img: string; at: number }
+type Sig = { by: string; name: string; img: string; at: number; first?: number }
+/** แก้ไข/ลบลายเซ็นได้ไม่เกิน 24 ชม. นับจากครั้งแรกที่เซ็น · เกินแล้วถือเป็นหลักฐาน (แอดมินปลดล็อกให้เซ็นใหม่ได้) */
+const LOCK_MS = 24 * 3600 * 1000
+const lockedSig = (g?: Sig) => !!g && Date.now() - (g.first ?? g.at) > LOCK_MS
 type Store = { signers: Signer[]; slots: Slot[]; signs: Record<string, Record<string, Sig>> } // signs[วันอาทิตย์][slotId]
 const DEFAULT_SLOTS: Slot[] = [
   { id: 'count', label: 'ผู้นับเงิน' }, { id: 'deposit', label: 'ผู้นำฝาก' }, { id: 'wd1', label: 'ผู้ถอนเงิน คนที่ 1' },
@@ -78,21 +81,24 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const signer = st.signers.find((x) => x.id === who)
   const slotOf = (s: Signer) => st.slots.find((x) => signs[x.id]?.by === s.id)?.id
   const mySlot = signer ? slotOf(signer) : undefined
+  const myLocked = !!mySlot && lockedSig(signs[mySlot])
   const chosen = slotId || mySlot || ''
   const slotLabel = (id: string) => st.slots.find((x) => x.id === id)?.label ?? id
   const reset = () => { setImg(null); setPadKey((k) => k + 1) }
   const save = () => {
     if (!signer || !canUse(signer)) return setMsg('เซ็นได้เฉพาะชื่อของตนเองเท่านั้น')
+    if (myLocked) return setMsg('เกิน 24 ชั่วโมงแล้ว — ลายเซ็นนี้ถือเป็นหลักฐาน แก้ไขไม่ได้ (ติดต่อแอดมินเพื่อปลดล็อก)')
     if (!chosen) return setMsg('เลือกตำแหน่งที่จะเซ็นก่อน')
     if (!img) return setMsg('เซ็นชื่อในช่องก่อน แล้วจึงกดบันทึก')
     if (signs[chosen] && signs[chosen].by !== signer.id) return setMsg(`ตำแหน่ง “${slotLabel(chosen)}” มีผู้เซ็นแล้ว (${signs[chosen].name})`)
     if (mySlot && mySlot !== chosen) return setMsg(`ชื่อนี้เซ็นไว้ที่ “${slotLabel(mySlot)}” แล้ว — ลบลายเซ็นเดิมก่อนถ้าจะย้ายตำแหน่ง`)
     setMsg('')
-    put({ ...st, signs: { ...st.signs, [week]: { ...signs, [chosen]: { by: signer.id, name: signer.name, img, at: Date.now() } } } })
+    put({ ...st, signs: { ...st.signs, [week]: { ...signs, [chosen]: { by: signer.id, name: signer.name, img, at: Date.now(), first: signs[chosen]?.first ?? signs[chosen]?.at ?? Date.now() } } } })
     setSlotId(''); reset(); setMsg('✓ บันทึกลายเซ็นแล้ว (กลับมาแก้ไขซ้ำได้โดยเลือกชื่อเดิม)')
   }
   const removeSig = () => {
     if (!signer || !canUse(signer) || !mySlot) return
+    if (myLocked) return setMsg('เกิน 24 ชั่วโมงแล้ว — ลบเองไม่ได้ (ติดต่อแอดมิน)')
     if (!window.confirm('ลบลายเซ็นของคุณในเอกสารนี้?')) return
     const { [mySlot]: _x, ...rest } = signs
     void _x
@@ -105,6 +111,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const renameSlot = (id: string, label: string) => put({ ...st, slots: st.slots.map((x) => (x.id === id ? { ...x, label } : x)) })
   const delSlot = (id: string) => { if (window.confirm('ลบตำแหน่งนี้? (ลายเซ็นที่เซ็นไว้ในตำแหน่งนี้จะไม่แสดง)')) put({ ...st, slots: st.slots.filter((x) => x.id !== id) }) }
   const addSlot = () => { const l = window.prompt('ชื่อตำแหน่งใหม่'); if (l?.trim()) put({ ...st, slots: [...st.slots, { id: uid(), label: l.trim() }] }) }
+  const unlock = (slot: string) => { if (!isAdmin || !window.confirm(`แอดมินปลดล็อก: ลบลายเซ็นช่อง “${slotLabel(slot)}” เพื่อให้เจ้าของชื่อเซ็นใหม่?`)) return; const { [slot]: _x, ...rest } = signs; void _x; put({ ...st, signs: { ...st.signs, [week]: rest } }) }
   const done = st.slots.filter((x) => signs[x.id]).length
   const ico: React.CSSProperties = { border: '1px solid #c9cfdd', borderRadius: 8, background: '#fff', padding: '2px 8px', cursor: 'pointer', fontSize: 16 }
   const existing = mySlot ? signs[mySlot] : undefined
@@ -137,11 +144,11 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       </select>
 
       <h3 style={{ margin: '12px 0 4px' }}>③ เซ็นชื่อ</h3>
-      {existing && <div style={{ margin: '0 0 6px' }}><small className="muted">ลายเซ็นที่บันทึกไว้ ({when(existing.at)}) — เซ็นใหม่แล้วกดบันทึกเพื่อแก้ไข</small><br /><img src={existing.img} alt="ลายเซ็นเดิม" style={{ maxHeight: 70, border: '1px solid #ddd', borderRadius: 8, background: '#fff' }} /></div>}
+      {existing && <div style={{ margin: '0 0 6px' }}><small className="muted">ลายเซ็นที่บันทึกไว้ ({when(existing.at)}) {myLocked ? ' · 🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้' : ` — เซ็นใหม่แล้วกดบันทึกเพื่อแก้ไข (ภายใน 24 ชม. นับจากเซ็นครั้งแรก)`}</small><br /><img src={existing.img} alt="ลายเซ็นเดิม" style={{ maxHeight: 70, border: '1px solid #ddd', borderRadius: 8, background: '#fff' }} /></div>}
       <Pad key={padKey} onChange={setImg} />
       <div className="row" style={{ gap: 8, margin: '6px 0', flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn--gold" disabled={!signer || !canUse(signer)} onClick={save}>💾 บันทึก{existing ? ' (แก้ไข)' : ''}</button>
-        {existing && signer && canUse(signer) && <button type="button" className="mini" onClick={removeSig}>🗑️ ลบลายเซ็นของฉัน</button>}
+        <button type="button" className="btn btn--gold" disabled={!signer || !canUse(signer) || myLocked} onClick={save}>💾 บันทึก{existing ? ' (แก้ไข)' : ''}</button>
+        {existing && signer && canUse(signer) && !myLocked && <button type="button" className="mini" onClick={removeSig}>🗑️ ลบลายเซ็นของฉัน</button>}
       </div>
       {msg && <p role="status" style={{ color: msg.startsWith('✓') ? '#1e7a3c' : '#c0392b', margin: '4px 0' }}>{msg}</p>}
 
@@ -151,7 +158,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
           <div key={s.id} style={{ border: `2px ${g ? 'solid #1e7a3c' : 'dashed #999'}`, borderRadius: 12, padding: '8px 6px', textAlign: 'center', background: g ? '#eefaf1' : '#fff', color: '#14264a' }}>
             <small className="muted">ช่อง {i + 1}</small>
             <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain' }} /> : <span className="muted">รอลงนาม</span>}</div>
-            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}</small></>}</div>
+            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}{lockedSig(g) ? ' 🔒' : ''}</small></>}{g && isAdmin && <><br /><button type="button" className="mini no-print" onClick={() => unlock(s.id)}>🔓 ปลดล็อก/ลบ</button></>}</div>
           </div>) })}
       </div>
 
