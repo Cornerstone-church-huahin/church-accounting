@@ -129,7 +129,7 @@ function WorkMenu({ n, name }: { n: number; name: string }) {
           </Link>
         )))}
         {showCheckIn && <CheckInTile />}
-        {n === 4 && canRoute && <Link to="/meeting/4/3/5" className="btile btile--fund"><small aria-hidden="true">🧭</small><b>เส้นทางรถ</b></Link>}
+        {n === 4 && canRoute && <Link to="/meeting/4/3/5?solo=1" className="btile btile--fund"><small aria-hidden="true">🧭</small><b>เส้นทางรถ</b></Link>}
       </nav>
       {n === 4 && <AdminZone />}
     </>
