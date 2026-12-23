@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BoardNotice } from './Record'
 import { getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
-import { be, monthName, monthOf, sundaysOf, todayISO } from '../lib/money'
+import { monthName, monthOf, sundaysOf, todayISO } from '../lib/money'
 
 /**
  * ✍️ เซ็นเอกสารออนไลน์ — “ต้นแบบ (ไกด์)”: เอกสาร = ใบบอร์ดของแต่ละสัปดาห์
@@ -24,6 +24,18 @@ const keep = (s: Store) => { try { localStorage.setItem(KEY, JSON.stringify(s)) 
 const when = (at: number) => new Date(at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' น.'
 const uid = () => Math.random().toString(36).slice(2, 8)
 
+/** ตัดขอบว่างรอบลายเซ็นให้พอดีเส้นหมึก (เหลือขอบเล็กน้อย) → ภาพกระชับ วางในช่องลงนามได้พอดีทุกขนาด */
+function trimmed(c: HTMLCanvasElement): string {
+  const g = c.getContext('2d')!, { width: w, height: h } = c, d = g.getImageData(0, 0, w, h).data
+  let x0 = w, y0 = h, x1 = -1, y1 = -1
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+  if (x1 < 0) return c.toDataURL('image/png')
+  const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad)
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1
+  o.getContext('2d')!.drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height)
+  return o.toDataURL('image/png')
+}
+
 /** ช่องเซ็นช่องเดียว (ใหญ่) · onChange ส่งภาพ PNG เมื่อเซ็น / null เมื่อล้าง */
 function Pad({ onChange }: { onChange: (img: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -32,7 +44,7 @@ function Pad({ onChange }: { onChange: (img: string | null) => void }) {
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => { const c = ref.current!, r = c.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height } }
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => { e.currentTarget.setPointerCapture(e.pointerId); drawing.current = true; const g = ref.current!.getContext('2d')!, p = pos(e); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 0.1, p.y + 0.1); g.stroke() }
   const move = (e: React.PointerEvent<HTMLCanvasElement>) => { if (!drawing.current) return; const g = ref.current!.getContext('2d')!, p = pos(e); g.lineTo(p.x, p.y); g.stroke() }
-  const up = () => { if (!drawing.current) return; drawing.current = false; onChange(ref.current!.toDataURL('image/png')) }
+  const up = () => { if (!drawing.current) return; drawing.current = false; onChange(trimmed(ref.current!)) }
   const clear = () => { const c = ref.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); onChange(null) }
   return (
     <div>
@@ -99,19 +111,17 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   return (
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack}>‹ กลับ</button>}
-      <h2 className="dash__h">✍️ เซ็นเอกสารออนไลน์ · บอร์ด{monthName(m)} {be(year)}</h2>
-      <p className="small" style={{ margin: '4px 0', padding: 6, borderRadius: 8, background: '#fff3cd', border: '1px solid #e0b100' }}>🧪 <b>ต้นแบบ (ไกด์)</b> — การเซ็นเก็บในเครื่องนี้เท่านั้น ยังไม่มีผลกับบัญชีจริง</p>
-      <b>เลือกเดือน</b>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '4px 0' }} role="group" aria-label="เลือกเดือน">
-        {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <button key={k} type="button" aria-pressed={k === m} className="mini" style={k === m ? { background: '#14264a', color: '#fff' } : undefined} onClick={() => setM(k)}>{monthName(k).slice(0, 4)}</button>)}
-      </div>
-      <b>เลือกสัปดาห์</b>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '4px 0' }} role="group" aria-label="เลือกสัปดาห์">
-        {weeks.map((d, i) => <button key={d} type="button" aria-pressed={d === week} className="mini" style={d === week ? { background: '#14264a', color: '#fff' } : undefined} onClick={() => { setWk(d); reset(); setSlotId('') }}>สัปดาห์ที่ {i + 1} · {Number(d.slice(8))} {monthName(m).slice(0, 4)}</button>)}
+      <h2 className="dash__h">✍️ เซ็นเอกสารออนไลน์ <small className="muted">(ต้นแบบ · เก็บในเครื่องนี้)</small></h2>
+      <div className="row" style={{ gap: 8, margin: '6px 0' }}>
+        <select className="input" style={{ flex: 1 }} aria-label="เลือกเดือน" value={m} onChange={(e) => { setM(Number(e.target.value)); setWk(''); reset(); setSlotId('') }}>
+          {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k} · {monthName(k)}</option>)}
+        </select>
+        <select className="input" style={{ flex: 1 }} aria-label="เลือกสัปดาห์" value={week} onChange={(e) => { setWk(e.target.value); reset(); setSlotId('') }}>
+          {weeks.map((d, i) => <option key={d} value={d}>สัปดาห์ที่ {i + 1} · {Number(d.slice(8))} {monthName(m).slice(0, 4)}</option>)}
+        </select>
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
-      <b>เอกสารติดบอร์ดของสัปดาห์ที่เลือก</b>
-      <div style={{ margin: '6px 0', overflowX: 'auto' }}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></div>
+            <div style={{ margin: '6px 0', overflowX: 'auto' }}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></div>
 
       <h3 style={{ margin: '14px 0 4px' }}>① เลือกชื่อผู้ลงนาม</h3>
       <select className="input" aria-label="ชื่อผู้ลงนาม" value={who} onChange={(e) => { setWho(e.target.value); setSlotId(''); reset(); setMsg('') }}>
@@ -140,8 +150,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         {st.slots.map((s, i) => { const g = signs[s.id]; return (
           <div key={s.id} style={{ border: `2px ${g ? 'solid #1e7a3c' : 'dashed #999'}`, borderRadius: 12, padding: '8px 6px', textAlign: 'center', background: g ? '#eefaf1' : '#fff', color: '#14264a' }}>
             <small className="muted">ช่อง {i + 1}</small>
-            <div style={{ minHeight: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '100%', maxHeight: 64 }} /> : <span className="muted">รอลงนาม</span>}</div>
-            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? `( ${g.name} )` : '( ........ )'}<br /><b>{s.label}</b>{g && <><br /><small>{when(g.at)}</small></>}</div>
+            <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain' }} /> : <span className="muted">รอลงนาม</span>}</div>
+            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}</small></>}</div>
           </div>) })}
       </div>
 
