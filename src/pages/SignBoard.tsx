@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSignBoard, type Sig, type Signer } from '../lib/signBoard'
+import PdfTools from '../components/PdfTools'
+import { weekFileName } from '../lib/boardName'
 import { BoardNotice } from './Record'
 import { SigCtx, SigPickCtx } from '../components/NoticePaper'
 import { canWork, getMe } from '../lib/access'
@@ -79,6 +81,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const existing = signer && chosen && signs[chosen]?.by === signer.id ? signs[chosen] : undefined // คนเดียวเซ็นได้หลายตำแหน่ง (เซ็นแทนผู้ที่มาไม่ได้)
   const myLocked = !canManage && lockedSig(existing) // แอดมินแก้/ลบ/ปลดล็อกได้เสมอ
   // ป๊อปอัพจัดการลายเซ็นที่ตำแหน่งที่แตะในใบ (แอดมิน/เหรัญญิก)
+  const pagesRefs = useRef<Record<string, { current: HTMLDivElement[] }>>({})
+  const pagesFor = (d: string) => (pagesRefs.current[d] ??= { current: [] })
   const [pop, setPop] = useState<string | null>(null)
   const [popWho, setPopWho] = useState('')
   const [popImg, setPopImg] = useState<string | null>(null)
@@ -152,7 +156,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   return (
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack}>‹ กลับ</button>}
-      <h2 className="dash__h">✍️ เซ็น/ติดบอร์ด <small className="muted">(ต้นแบบ · เก็บในเครื่องนี้)</small></h2>
+      <h2 className="dash__h">✍️ เซ็น/ติดบอร์ด <small className="muted">(ต้นแบบ)</small></h2>
       <div className="row" style={{ gap: 8, margin: '6px 0' }}>
         <select className="input" style={{ flex: 1 }} aria-label="เลือกเดือน" value={m} onChange={(e) => { setM(Number(e.target.value)); setWk(''); reset(); setSlotId('') }}>
           {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k} · {monthName(k)}</option>)}
@@ -162,8 +166,9 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         </select>
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
-            {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
-      <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></SigPickCtx.Provider></SigCtx.Provider></div>
+            {week && <PdfTools compact els={() => pagesFor(week).current.filter(Boolean)} file={weekFileName(week)} title={`บอร์ด ${weekRange(week)} (พร้อมลายเซ็น)`} label="บอร์ดสัปดาห์นี้ พร้อมลายเซ็น" />}
+      {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
+      <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={year} sunday={week} byCategory noTools pagesRef={pagesFor(week)} /></SigPickCtx.Provider></SigCtx.Provider></div>
       {canSend && <details open={sendOpen} onToggle={(e) => setSendOpen((e.target as HTMLDetailsElement).open)} style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
         <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
         <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
