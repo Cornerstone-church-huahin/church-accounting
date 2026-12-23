@@ -17,8 +17,10 @@ const range = (sun: string) => `จ. ${fmtDate(addDays(sun, -6))} – อา. ${
 /** งานประจำทุกสัปดาห์ที่ตายตัว: ตารางรับใช้ (ต้องทำทุกอาทิตย์ · กำหนดวันพุธ) */
 const FIX_SERVE = (week: string) => `mj-fixed-${week}` // ตารางรับใช้ (ส่งก่อนอาทิตย์แรกของเดือน)
 const FIX_SUN = (week: string) => `mj-sun-${week}` // เก็บข้อมูลวันอาทิตย์ (เตรียมโพสต์)
-const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') /* แถวจันทร์เดิม (เลิกใช้ ซ่อน) */ || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-') || /^mj-ct\d+-/.test(j.id)
+const isFixed = (j: { id: string }) => j.id.startsWith('mj-mon-') /* แถวจันทร์เดิม (เลิกใช้ ซ่อน) */ || j.id.startsWith('mj-fixed-') || j.id.startsWith('mj-sun-') || /^mj-ct\d+-/.test(j.id) || /^mj-bg\d+-/.test(j.id)
 const isCt = (j: { id: string }) => /^mj-ct\d+-/.test(j.id)
+const isBg = (j: { id: string }) => /^mj-bg\d+-/.test(j.id) // แถวงานตัดต่อใหญ่ที่ขึ้นอัตโนมัติทุกเดือน
+const bgK = (j: { id: string }) => Number(/^mj-bg(\d+)-/.exec(j.id)?.[1] ?? 0)
 const ctK = (j: { id: string }) => Number(/^mj-ct(\d+)-/.exec(j.id)?.[1] ?? 0)
 const CT = 'content' // week ของคอนเทนต์ประจำเดือน
 const DAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
@@ -61,8 +63,12 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const ctName = (k: number) => tpls.find((x) => x.id === `mj-cname-${k}`)?.title || `คอนเทนต์ที่ ${k}`
   const ctRow = (k: number): MediaJob => { const id = `mj-ct${k}-${month}`, st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week: CT, steps: 0, updated: 0 }), title: ctName(k) } as MediaJob }
   const ctRows = Array.from({ length: slots }, (_, i) => ctRow(i + 1))
-  const saveJob = (j: MediaJob) => { const items: MediaJob[] = [j]; if (isCt(j)) items.push({ id: `mj-cname-${ctK(j)}`, month: 'tpl', week: CT, title: j.title, steps: 0, updated: 0 } as MediaJob); return store.put(items) }
-  const sum = progress([...jobs.filter((j) => !isFixed(j)), ...ctRows, ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
+  const btpls = store.items.filter((x) => !x.deleted && x.id.startsWith('mj-bgname-')) // ชื่องานตัดต่อใหญ่ (ใช้ซ้ำทุกเดือน)
+  const bslots = Math.max(1, ...btpls.map((x) => Number(x.id.slice(10)) || 1))
+  const bgName = (k: number) => btpls.find((x) => x.id === `mj-bgname-${k}`)?.title || `งานตัดต่อที่ ${k}`
+  const bgRows = Array.from({ length: bslots }, (_, i) => { const k = i + 1, id = `mj-bg${k}-${month}`, st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week: '', steps: 0, updated: 0 }), title: bgName(k) } as MediaJob })
+  const saveJob = (j: MediaJob) => { const items: MediaJob[] = [j]; if (isCt(j)) items.push({ id: `mj-cname-${ctK(j)}`, month: 'tpl', week: CT, title: j.title, steps: 0, updated: 0 } as MediaJob); if (isBg(j)) items.push({ id: `mj-bgname-${bgK(j)}`, month: 'tpl', week: '', title: j.title, steps: 0, updated: 0 } as MediaJob); return store.put(items) }
+  const sum = progress([...jobs.filter((j) => !isFixed(j)), ...ctRows, ...bgRows, ...weeks.flatMap(fixedOf)]) // นับตารางรับใช้ทุกสัปดาห์ แม้ยังไม่ได้ติ๊ก
   const blank = (week: string): MediaJob => ({ id: newId('mj'), month, week, title: '', steps: 0, updated: 0 } as MediaJob)
   const tap = (j: MediaJob, i: number) => {
     if (!canEdit) return
@@ -101,9 +107,9 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
       </tbody>
     </table>
   )
-  const renderBlock = ({ title, week, icon, color = NAVY, band }: { title: string; week: string; icon: string; color?: string; /** แบบการ์ดสีเต็มแถบ (เหมือนการ์ดคอนเทนต์) พร้อมปุ่มเพิ่มด้านล่าง */ band?: { tint: string; hint: string; add: string } }) => {
+  const renderBlock = ({ title, week, icon, color = NAVY, band }: { title: string; week: string; icon: string; color?: string; /** แบบการ์ดสีเต็มแถบ (เหมือนการ์ดคอนเทนต์) พร้อมปุ่มเพิ่มด้านล่าง */ band?: { tint: string; hint: string; add: string; onAdd?: () => void } }) => {
     const mine = jobs.filter((j) => j.week === week && !isFixed(j))
-    const fixed: MediaJob[] = week ? fixedOf(week) : []
+    const fixed: MediaJob[] = week ? fixedOf(week) : bgRows
     const rows = [...fixed, ...mine], p = progress(rows)
     const allDone = rows.length > 0 && p.finished === p.jobs
     const key = `${cur.y}-${cur.m}|${week}`
@@ -127,7 +133,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         )}
         {band && allDone && <button type="button" className="mini no-print" style={{ fontSize: 12, padding: '1px 8px', marginBottom: 4 }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ กางดู' : '▲ พับเก็บ'}</button>}
         {!folded && renderTable({ rows, week })}
-        {band && canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>{band.add}</button>}
+        {band && canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label={`เพิ่มงาน ${title}`} onClick={band.onAdd ?? (() => setForm(blank(week)))}>{band.add}</button>}
       </div>)
   }
   return (
@@ -147,7 +153,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 16, fontWeight: 700, color: '#ffd978' }}>{monthName(cur.m)} {be(cur.y)}</div>
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
-        {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '', color: '#c2570c', band: { tint: '#fff3e8', hint: 'ทำตามคิวตัดต่อ', add: '＋ เพิ่มงานตัดต่อใหญ่ (ถ้าจำเป็น)' } })}
+        {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '', color: '#c2570c', band: { tint: '#fff3e8', hint: 'ทำตามคิวตัดต่อ', add: `＋ เพิ่มงานตัดต่อที่ ${bslots + 1} (ถ้าจำเป็น · จะขึ้นทุกเดือน)`, onAdd: () => { store.put([{ id: `mj-bgname-${bslots + 1}`, month: 'tpl', week: '', title: `งานตัดต่อที่ ${bslots + 1}`, steps: 0, updated: 0 } as MediaJob]) } } })}
         <div style={{ border: '2.5px solid #6a3fa0', borderRadius: 12, padding: 6, background: '#f6f0fc' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4, background: '#6a3fa0', color: '#fff', borderRadius: 8, padding: '5px 8px' }}>
             <b>📣 คอนเทนต์ประจำเดือน</b>
@@ -174,7 +180,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {proof && <PostProof job={proof} canEdit={canEdit} onClose={() => setProof(null)} onSave={(j) => { if (store.put([{ ...j, updated: 0 }])) setProof(null) }} />}
-      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (!window.confirm('ลบงานนี้?')) return; const ok = isFixed({ id }) ? store.put([{ ...form, id, month, deleted: true, updated: 0 } as MediaJob]) : store.remove(id); if (ok) setForm(null) }} onDeleteSlot={isCt(form) && ctK(form) >= 2 && ctK(form) === slots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-cname-${slots}`)) setForm(null) } : undefined} />}
+      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (!window.confirm('ลบงานนี้?')) return; const ok = isFixed({ id }) ? store.put([{ ...form, id, month, deleted: true, updated: 0 } as MediaJob]) : store.remove(id); if (ok) setForm(null) }} onDeleteSlot={isCt(form) && ctK(form) >= 2 && ctK(form) === slots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-cname-${slots}`)) setForm(null) } : isBg(form) && bgK(form) >= 2 && bgK(form) === bslots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-bgname-${bslots}`)) setForm(null) } : undefined} />}
     </section>
   )
 }
@@ -183,7 +189,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete, onDele
   const [t, setT] = useState<MediaJob>(() => ({ ...job, note: noteOf(job) || undefined }))
   return (
     <Sheet title={isNew ? 'เพิ่มงานมีเดีย' : 'แก้งานมีเดีย'} onClose={onClose}>
-      <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit || (isFixed(t) && !isCt(t))} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" />{isCt(t) && <span className="small muted">แก้ชื่อนี้แล้วจะเปลี่ยนในทุกเดือน</span>}</div>
+      <div className="field"><label htmlFor="mj-t">ชื่องาน</label><input id="mj-t" className="input" value={t.title} disabled={!canEdit || (isFixed(t) && !isCt(t) && !isBg(t))} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="เช่น คลิปเทศนาวันอาทิตย์" />{(isCt(t) || isBg(t)) && <span className="small muted">แก้ชื่อนี้แล้วจะเปลี่ยนในทุกเดือน</span>}</div>
       <div className="field"><label htmlFor="mj-w">ช่วงเวลา</label>
         <select id="mj-w" className="input" value={t.week} disabled={!canEdit || isFixed(t)} onChange={(e) => setT({ ...t, week: e.target.value })}>
           {weeks.map((w, i) => <option key={w} value={w}>อาทิตย์ที่ {i + 1} · {range(w)}</option>)}
@@ -196,7 +202,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete, onDele
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ข้อมูล จัดทำ ส่งงาน อนุมัติ Line Page) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && (!isFixed(t) || /^mj-(fixed|sun)-/.test(t.id)) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
-      {canEdit && onDeleteSlot && <button type="button" className="btn btn--danger btn--block" onClick={onDeleteSlot}>🗑 ลบคอนเทนต์นี้ (ออกจากทุกเดือน)</button>}
+      {canEdit && onDeleteSlot && <button type="button" className="btn btn--danger btn--block" onClick={onDeleteSlot}>🗑 ลบรายการนี้ (ออกจากทุกเดือน)</button>}
     </Sheet>
   )
 }
