@@ -76,7 +76,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const renderTable = ({ rows, week }: { rows: MediaJob[]; week: string }) => (
     <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }} aria-label={week === CT ? 'คอนเทนต์ประจำเดือน' : week ? `งานสัปดาห์ ${fmtDate(week)}` : 'งานตัดต่อใหญ่'}>
       <colgroup><col style={{ width: 48 }} /><col />{MEDIA_STEPS.map((s) => <col key={s} style={{ width: 29 }} />)}</colgroup>
-      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
+      <thead><tr><th style={th}>วัน</th><th style={{ ...th, textAlign: 'left', fontSize: 11, whiteSpace: 'nowrap', padding: '3px 2px' }}>งาน · ผู้รับผิดชอบ</th>{MEDIA_STEPS.map((s, i) => <th key={s} style={{ ...th, fontSize: 9, padding: '3px 0', wordBreak: 'break-all' }}>{i + 1}<br />{s.length > 5 && s.startsWith('โพสต์') ? <>โพสต์<br />{s.slice(5)}</> : s}</th>)}</tr></thead>
       <tbody>
         {rows.map((j, r) => (
           <tr key={j.id} style={{ background: j.steps >= MEDIA_STEPS.length ? '#eaf7ee' : undefined }}>
