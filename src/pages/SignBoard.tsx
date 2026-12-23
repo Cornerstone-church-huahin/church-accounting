@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BoardNotice } from './Record'
 import { getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
-import { monthName, monthOf, sundaysOf, todayISO } from '../lib/money'
+import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money'
 
 /**
  * ✍️ เซ็นเอกสารออนไลน์ — “ต้นแบบ (ไกด์)”: เอกสาร = ใบบอร์ดของแต่ละสัปดาห์
@@ -124,7 +124,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
           {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k} · {monthName(k)}</option>)}
         </select>
         <select className="input" style={{ flex: 1 }} aria-label="เลือกสัปดาห์" value={week} onChange={(e) => { setWk(e.target.value); reset(); setSlotId('') }}>
-          {weeks.map((d, i) => <option key={d} value={d}>สัปดาห์ที่ {i + 1} · {Number(d.slice(8))} {monthName(m).slice(0, 4)}</option>)}
+          {weeks.map((d, i) => <option key={d} value={d}>สัปดาห์ที่ {i + 1} · {weekRange(d)}</option>)}
         </select>
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
