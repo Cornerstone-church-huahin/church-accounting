@@ -1,3 +1,4 @@
+import { shareFilesNow } from './shareTap'
 import { mergeCompRows } from './maskComp'
 /** แปลงส่วนของหน้าเว็บ (ใบสรุป) เป็นไฟล์ PDF A4 ในเครื่อง — โหลดไลบรารีเมื่อกดครั้งแรกเท่านั้น */
 /** ชื่อบุคคลบนใบ (class pname) ดูได้ในแอป แต่ไม่ติดไปกับไฟล์ PDF/ใบพิมพ์/แชร์ */
@@ -88,7 +89,8 @@ export async function sharePdf(els: HTMLElement[], filename: string, mode: 'land
   if (els.length === 0 || !canSharePdf()) return 'unsupported'
   const file = new File([(await buildSheetPdf(els, mode)).output('blob')], filename, { type: 'application/pdf' })
   if (!navigator.canShare({ files: [file] })) return 'unsupported'
-  try { await navigator.share({ files: [file], title: title ?? filename }); return 'shared' } catch (e) { return (e as Error).name === 'AbortError' ? 'cancelled' : 'unsupported' }
+  const r = await shareFilesNow([file], title ?? filename)
+  return r === 'failed' ? 'unsupported' : r
 }
 
 /** หลายแผ่นผสมแนวตั้ง/แนวนอน (แต่ละ element = 1 หน้า A4 เต็ม) → PDF · ใช้กับ "แฟ้มประจำสัปดาห์" */
@@ -117,7 +119,8 @@ export async function sharePagesPdf(pages: { el: HTMLElement; landscape?: boolea
   if (!pdf) return 'unsupported'
   const file = new File([pdf.output('blob')], filename, { type: 'application/pdf' })
   if (!navigator.canShare({ files: [file] })) return 'unsupported'
-  try { await navigator.share({ files: [file], title: title ?? filename }); return 'shared' } catch (e) { return (e as Error).name === 'AbortError' ? 'cancelled' : 'unsupported' }
+  const r = await shareFilesNow([file], title ?? filename)
+  return r === 'failed' ? 'unsupported' : r
 }
 
 /** หน้ากระดาษ A4 แนวตั้งหนึ่งหน้า → ไฟล์ PNG (สำหรับบันทึก/แชร์/ดาวน์โหลดเป็นรูปภาพ) */
@@ -144,8 +147,8 @@ export function saveBlob(blob: Blob, filename: string) {
 /** แชร์ไฟล์ผ่านเมนูแชร์ของเครื่อง (ไม่รองรับ = unsupported) */
 export async function shareBlob(blob: Blob, filename: string, title: string): Promise<'shared' | 'cancelled' | 'unsupported'> {
   const file = new File([blob], filename, { type: blob.type })
-  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || !navigator.canShare({ files: [file] })) return 'unsupported'
-  try { await navigator.share({ files: [file], title }); return 'shared' } catch (e) { return (e as Error).name === 'AbortError' ? 'cancelled' : 'unsupported' }
+  const r = await shareFilesNow([file], title)
+  return r === 'failed' ? 'unsupported' : r
 }
 
 /** แชร์หลายหน้าเป็นรูป PNG (เมนูแชร์ของเครื่อง · แชร์ไม่ได้ → ดาวน์โหลดรูปให้แทน) */
@@ -153,9 +156,8 @@ export async function shareImages(els: HTMLElement[], base: string, title: strin
   const files: File[] = []
   for (let i = 0; i < els.length; i++) files.push(new File([await buildPageImage(els[i], els[i].classList.contains('a4page--sheet') || els[i].classList.contains('a4page--land') ? 1123 : 794, strip)], `${base}${els.length > 1 ? `-${i + 1}` : ''}.png`, { type: 'image/png' }))
   if (!files.length) return 'cancelled'
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
-    try { await navigator.share({ files, title }); return 'shared' } catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled' }
-  }
+  const r = await shareFilesNow(files, title)
+  if (r === 'shared' || r === 'cancelled') return r
   for (const f of files) saveBlob(f, f.name)
   return 'downloaded'
 }
