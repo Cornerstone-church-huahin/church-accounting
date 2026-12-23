@@ -64,7 +64,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const today = todayISO()
   const [m, setM] = useState(() => (Number(today.slice(0, 4)) === year ? monthOf(today) : 1))
   const [st, setSt] = useState<Store>(load)
-  const [test, setTest] = useState(false)
+  const [panel, setPanel] = useState<'' | 'name' | 'slot'>('') // แผงเพิ่มชื่อ/ตำแหน่ง (แอดมิน)
   const [msg, setMsg] = useState('')
   const [wk, setWk] = useState('')
   const [who, setWho] = useState('')
@@ -77,7 +77,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const signs = st.signs[week] ?? {}
   const put = (next: Store) => { setSt(next); keep(next) }
   const isMine = (s: Signer) => !!me && ((!!s.mid && s.mid === me.id) || (!!me.name && s.name.trim() === me.name.trim()))
-  const canUse = (s: Signer) => isMine(s) || (isAdmin && test)
+  const canUse = (s: Signer) => isMine(s) || isAdmin // แอดมินเซ็นแทนได้ทุกชื่อ · ผู้ใช้อื่นเซ็นได้เฉพาะชื่อตนเอง (ผู้ใช้อื่นเซ็นผ่านลิงก์ — ยังไม่เปิดใช้)
   const signer = st.signers.find((x) => x.id === who)
   const slotOf = (s: Signer) => st.slots.find((x) => signs[x.id]?.by === s.id)?.id
   const mySlot = signer ? slotOf(signer) : undefined
@@ -131,17 +131,39 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
             <div style={{ margin: '6px 0', overflowX: 'auto' }}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></div>
 
       <h3 style={{ margin: '14px 0 4px' }}>① เลือกชื่อผู้ลงนาม</h3>
-      <select className="input" aria-label="ชื่อผู้ลงนาม" value={who} onChange={(e) => { setWho(e.target.value); setSlotId(''); reset(); setMsg('') }}>
-        <option value="">— เลือกชื่อ —</option>
-        {st.signers.map((s) => <option key={s.id} value={s.id} disabled={!canUse(s)}>{s.name}{isMine(s) ? ' (คุณ)' : canUse(s) ? '' : ' 🔒'}</option>)}
-      </select>
-      <p className="muted small" style={{ margin: '2px 0' }}>เลือกได้เฉพาะชื่อของตนเอง (ชื่อที่ล็อก 🔒 เป็นของผู้อื่น){me ? ` · คุณคือ “${me.name}”` : ''}</p>
+      <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+        <select className="input" style={{ flex: 1 }} aria-label="ชื่อผู้ลงนาม" value={who} onChange={(e) => { setWho(e.target.value); setSlotId(''); reset(); setMsg('') }}>
+          <option value="">— เลือกชื่อ —</option>
+          {st.signers.map((s) => <option key={s.id} value={s.id} disabled={!canUse(s)}>{s.name}{isMine(s) ? ' (คุณ)' : canUse(s) ? '' : ' 🔒'}</option>)}
+        </select>
+        {isAdmin && <>
+          <button type="button" style={ico} disabled={!signer} aria-label="แก้ชื่อที่เลือก" title="แก้ชื่อ" onClick={() => { if (!signer) return; const n = window.prompt('แก้ชื่อผู้ลงนาม', signer.name); if (n?.trim()) renameSigner(signer.id, n.trim()) }}>✏️</button>
+          <button type="button" style={ico} aria-label="เพิ่มชื่อ" title="เพิ่มชื่อ" onClick={() => setPanel(panel === 'name' ? '' : 'name')}>＋</button>
+          <button type="button" style={ico} disabled={!signer} aria-label="ลบชื่อที่เลือก" title="ลบชื่อ" onClick={() => signer && delSigner(signer.id)}>🗑️</button>
+        </>}
+      </div>
+      {isAdmin && panel === 'name' && <div className="row" style={{ gap: 6, margin: '6px 0', flexWrap: 'wrap', padding: 6, background: '#f5f7fb', borderRadius: 10 }}>
+        <select className="input" style={{ flex: 1 }} aria-label="ดึงชื่อจากรายชื่อในแอป" value={add} onChange={(e) => setAdd(e.target.value)}>
+          <option value="">ดึงชื่อจากรายชื่อในแอป…</option>
+          {mem.members.filter((x) => !x.deleted && !st.signers.some((y) => y.mid === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+        <button type="button" style={ico} disabled={!add} onClick={() => { const x = mem.members.find((y) => y.id === add); if (x) addSigner(x.name, x.id); setAdd(''); setPanel('') }}>เพิ่ม</button>
+        <button type="button" style={ico} onClick={() => { const n = window.prompt('พิมพ์ชื่อผู้ลงนาม'); if (n) { addSigner(n); setPanel('') } }}>พิมพ์ชื่อเอง</button>
+      </div>}
+      {!isAdmin && <p className="muted small" style={{ margin: '2px 0' }}>เลือกได้เฉพาะชื่อของตนเอง{me ? ` · คุณคือ “${me.name}”` : ''} (ชื่อที่ 🔒 เป็นของผู้อื่น)</p>}
 
       <h3 style={{ margin: '12px 0 4px' }}>② เลือกตำแหน่งที่จะเซ็น</h3>
-      <select className="input" aria-label="ตำแหน่ง" disabled={!signer} value={chosen} onChange={(e) => { setSlotId(e.target.value); setMsg('') }}>
-        <option value="">— เลือกตำแหน่ง —</option>
-        {st.slots.map((x, i) => <option key={x.id} value={x.id} disabled={!!signs[x.id] && signs[x.id].by !== who}>{i + 1}. {x.label}{signs[x.id] && signs[x.id].by !== who ? ` (เซ็นแล้ว: ${signs[x.id].name})` : ''}</option>)}
-      </select>
+      <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+        <select className="input" style={{ flex: 1 }} aria-label="ตำแหน่ง" disabled={!signer} value={chosen} onChange={(e) => { setSlotId(e.target.value); setMsg('') }}>
+          <option value="">— เลือกตำแหน่ง —</option>
+          {st.slots.map((x, i) => <option key={x.id} value={x.id} disabled={!!signs[x.id] && signs[x.id].by !== who}>{i + 1}. {x.label}{signs[x.id] && signs[x.id].by !== who ? ` (เซ็นแล้ว: ${signs[x.id].name})` : ''}</option>)}
+        </select>
+        {isAdmin && <>
+          <button type="button" style={ico} disabled={!chosen} aria-label="แก้ชื่อตำแหน่งที่เลือก" title="แก้ตำแหน่ง" onClick={() => { if (!chosen) return; const n = window.prompt('แก้ชื่อตำแหน่ง', slotLabel(chosen)); if (n?.trim()) renameSlot(chosen, n.trim()) }}>✏️</button>
+          <button type="button" style={ico} aria-label="เพิ่มตำแหน่ง" title="เพิ่มตำแหน่ง" onClick={addSlot}>＋</button>
+          <button type="button" style={ico} disabled={!chosen} aria-label="ลบตำแหน่งที่เลือก" title="ลบตำแหน่ง" onClick={() => { if (chosen) { delSlot(chosen); setSlotId('') } }}>🗑️</button>
+        </>}
+      </div>
 
       <h3 style={{ margin: '12px 0 4px' }}>③ เซ็นชื่อ</h3>
       {existing && <div style={{ margin: '0 0 6px' }}><small className="muted">ลายเซ็นที่บันทึกไว้ ({when(existing.at)}) {myLocked ? ' · 🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้' : ` — เซ็นใหม่แล้วกดบันทึกเพื่อแก้ไข (ภายใน 24 ชม. นับจากเซ็นครั้งแรก)`}</small><br /><img src={existing.img} alt="ลายเซ็นเดิม" style={{ maxHeight: 70, border: '1px solid #ddd', borderRadius: 8, background: '#fff' }} /></div>}
@@ -154,35 +176,14 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
 
       <h3 style={{ margin: '14px 0 4px' }}>ช่องลงนามของเอกสารนี้ · เซ็นแล้ว <span style={{ color: done === st.slots.length ? '#1e7a3c' : '#a4262c' }}>{done}/{st.slots.length}</span></h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }} aria-label="ช่องลงนาม">
-        {st.slots.map((s, i) => { const g = signs[s.id]; return (
-          <div key={s.id} style={{ border: `2px ${g ? 'solid #1e7a3c' : 'dashed #999'}`, borderRadius: 12, padding: '8px 6px', textAlign: 'center', background: g ? '#eefaf1' : '#fff', color: '#14264a' }}>
+        {st.slots.map((s, i) => { const g = signs[s.id]; const draft = !g && !!signer && chosen === s.id; return (
+          <div key={s.id} style={{ border: `2px ${g ? 'solid #1e7a3c' : draft ? 'solid #b8860b' : 'dashed #999'}`, borderRadius: 12, padding: '8px 6px', textAlign: 'center', background: g ? '#eefaf1' : draft ? '#fff8e1' : '#fff', color: '#14264a' }}>
             <small className="muted">ช่อง {i + 1}</small>
-            <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain' }} /> : <span className="muted">รอลงนาม</span>}</div>
-            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}{lockedSig(g) ? ' 🔒' : ''}</small></>}{g && isAdmin && <><br /><button type="button" className="mini no-print" onClick={() => unlock(s.id)}>🔓 ปลดล็อก/ลบ</button></>}</div>
+            <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain' }} /> : draft && img ? <img src={img} alt="ตัวอย่างลายเซ็น" style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain', opacity: 0.8 }} /> : <span className="muted">รอลงนาม</span>}</div>
+            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : draft ? <b style={{ color: '#b8860b' }}>( {signer!.name} ) · ตัวอย่าง</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}{lockedSig(g) ? ' 🔒' : ''}</small></>}{g && isAdmin && <><br /><button type="button" className="mini no-print" onClick={() => unlock(s.id)}>🔓 ปลดล็อก/ลบ</button></>}</div>
           </div>) })}
       </div>
 
-      {isAdmin && <details style={{ marginTop: 14 }}>
-        <summary><b>⚙️ ตั้งค่า (แอดมิน): รายชื่อผู้ลงนาม · ตำแหน่ง</b></summary>
-        <h4 style={{ margin: '8px 0 4px' }}>รายชื่อผู้ลงนาม ({st.signers.length})</h4>
-        {st.signers.map((s) => <div key={s.id} className="row" style={{ gap: 6, alignItems: 'center', margin: '3px 0' }}>
-          <input className="input" aria-label="ชื่อผู้ลงนาม" style={{ flex: 1 }} value={s.name} onChange={(e) => renameSigner(s.id, e.target.value)} />{s.mid && <small title="ดึงจากรายชื่อในแอป">🔗</small>}
-          <button type="button" style={ico} aria-label={`ลบชื่อ ${s.name}`} onClick={() => delSigner(s.id)}>🗑️</button></div>)}
-        <div className="row" style={{ gap: 6, alignItems: 'center', margin: '6px 0', flexWrap: 'wrap' }}>
-          <select className="input" style={{ flex: 1 }} aria-label="เลือกจากรายชื่อในแอป" value={add} onChange={(e) => setAdd(e.target.value)}>
-            <option value="">＋ ดึงชื่อจากรายชื่อในแอป…</option>
-            {mem.members.filter((x) => !x.deleted && !st.signers.some((y) => y.mid === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-          <button type="button" style={ico} disabled={!add} onClick={() => { const x = mem.members.find((y) => y.id === add); if (x) addSigner(x.name, x.id); setAdd('') }}>＋ เพิ่ม</button>
-          <button type="button" style={ico} onClick={() => { const n = window.prompt('พิมพ์ชื่อผู้ลงนาม'); if (n) addSigner(n) }}>＋ พิมพ์ชื่อเอง</button>
-        </div>
-        <h4 style={{ margin: '10px 0 4px' }}>ตำแหน่ง ({st.slots.length})</h4>
-        {st.slots.map((s, i) => <div key={s.id} className="row" style={{ gap: 6, alignItems: 'center', margin: '3px 0' }}>
-          <b>{i + 1}.</b><input className="input" aria-label="ชื่อตำแหน่ง" style={{ flex: 1 }} value={s.label} onChange={(e) => renameSlot(s.id, e.target.value)} />
-          <button type="button" style={ico} aria-label={`ลบตำแหน่ง ${s.label}`} onClick={() => delSlot(s.id)}>🗑️</button></div>)}
-        <button type="button" style={ico} onClick={addSlot}>＋ เพิ่มตำแหน่ง</button>
-        <label className="row" style={{ gap: 8, alignItems: 'center', margin: '10px 0', padding: 8, borderRadius: 10, background: test ? '#fff3cd' : '#f5f5f5' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={test} onChange={(e) => setTest(e.target.checked)} /><span><b>🧪 ทดลองเซ็นแทนทุกชื่อ (เฉพาะต้นแบบ)</b></span></label>
-      </details>}
       </>}
     </div>
   )
