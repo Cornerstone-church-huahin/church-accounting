@@ -147,7 +147,6 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 16, fontWeight: 700, color: '#ffd978' }}>{monthName(cur.m)} {be(cur.y)}</div>
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
-        {weeks.map((w, i) => <Fragment key={w}>{renderBlock({ icon: '📅', title: `อาทิตย์ที่ ${i + 1} · ${range(w)}`, week: w })}</Fragment>)}
         {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '', color: '#c2570c', band: { tint: '#fff3e8', hint: 'ทำตามคิวตัดต่อ', add: '＋ เพิ่มงานตัดต่อใหญ่ (ถ้าจำเป็น)' } })}
         <div style={{ border: '2.5px solid #6a3fa0', borderRadius: 12, padding: 6, background: '#f6f0fc' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4, background: '#6a3fa0', color: '#fff', borderRadius: 8, padding: '5px 8px' }}>
@@ -157,6 +156,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           {renderTable({ rows: [...ctRows, ...jobs.filter((j) => j.week === CT && !isFixed(j))], week: CT })}
           {canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label="เพิ่มคอนเทนต์" onClick={() => store.put([{ id: `mj-cname-${slots + 1}`, month: 'tpl', week: CT, title: `คอนเทนต์ที่ ${slots + 1}`, steps: 0, updated: 0 } as MediaJob])}>＋ เพิ่มคอนเทนต์ที่ {slots + 1} (ถ้าจำเป็น · จะขึ้นทุกเดือน)</button>}
         </div>
+        {weeks.map((w, i) => <Fragment key={w}>{renderBlock({ icon: '📅', title: `อาทิตย์ที่ ${i + 1} · ${range(w)}`, week: w })}</Fragment>)}
       </div>
       {rooms.length > 0 && (
         <div style={{ display: 'grid', gap: 8 }} className="no-print">
