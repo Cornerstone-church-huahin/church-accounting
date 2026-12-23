@@ -43,4 +43,13 @@ describe('ปักหมุดด่วน ⇄ ตารางงาน', () =>
     const r = planPinSync({ trips: [], acts: first.putActs, plans: [plan], since })
     expect(r.planPuts[0].slotNotes).toEqual({ บ่าย: 'ประชุม' })
   })
+  it('รถคันที่สองร่วมเส้นทางเดิม = กิจกรรมเดียว แต่มีรถ 2 คันตามจริง', () => {
+    const second = trip({ id: 'trip-2', vehicle: 'van', shareOf: 'trip-1', destAt: at(15) + 1000, riders: ['ค'] })
+    const r = planPinSync({ trips: [trip(), second], acts: [], plans: [], since })
+    const a = r.putActs.find((x) => x.slot === 'บ่าย')!
+    expect(r.putActs.length).toBe(2)
+    expect(a.vehicle).toBe('jazz'); expect(a.extraCars).toEqual([{ vehicle: 'van', doers: ['ค'] }])
+    const again = planPinSync({ trips: [trip(), second], acts: r.putActs, plans: r.planPuts as VisitPlan[], since })
+    expect(again.putActs).toEqual([])
+  })
 })
