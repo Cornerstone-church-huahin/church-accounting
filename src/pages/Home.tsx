@@ -96,7 +96,7 @@ export default function Home({ tab: tabProp, onTab }: { tab?: HomeTab; onTab?: (
             <button type="button" className="stepbtn exttab exttab--yb" onClick={() => setTab('yboard')} aria-label="บอร์ดรายปี"><span className="stepbtn__top"><span>📊 บอร์ดรายปี</span></span><small>สถิติ + กราฟทั้งปี</small></button>
             <button type="button" className="stepbtn exttab exttab--cat" onClick={() => setTab('cat')} aria-label="แยกประเภท"><span className="stepbtn__top"><span>🗂️ แยกประเภท</span></span><small>กราฟงบ เทียบจ่ายจริง</small></button>
             {(['in', 'out'] as const).map((k) => stepBtn(k))}
-            <button type="button" className="stepbtn exttab exttab--sign" onClick={() => setTab('sign')} aria-label="เซ็นเอกสารออนไลน์ (ต้นแบบ)"><span className="stepbtn__top"><span>✍️ เซ็นเอกสาร</span></span><small>ต้นแบบ · ผู้มีอำนาจลงนาม</small></button>
+            <button type="button" className="stepbtn exttab exttab--sign" onClick={() => setTab('sign')} aria-label="เซ็น/ติดบอร์ด (ต้นแบบ)"><span className="stepbtn__top"><span>✍️ เซ็น/ติดบอร์ด</span></span><small>ต้นแบบ · ผู้มีอำนาจลงนาม</small></button>
           </div>
         </>
       )}

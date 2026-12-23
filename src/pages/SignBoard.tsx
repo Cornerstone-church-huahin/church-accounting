@@ -118,7 +118,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   return (
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack}>‹ กลับ</button>}
-      <h2 className="dash__h">✍️ เซ็นเอกสารออนไลน์ <small className="muted">(ต้นแบบ · เก็บในเครื่องนี้)</small></h2>
+      <h2 className="dash__h">✍️ เซ็น/ติดบอร์ด <small className="muted">(ต้นแบบ · เก็บในเครื่องนี้)</small></h2>
       <div className="row" style={{ gap: 8, margin: '6px 0' }}>
         <select className="input" style={{ flex: 1 }} aria-label="เลือกเดือน" value={m} onChange={(e) => { setM(Number(e.target.value)); setWk(''); reset(); setSlotId('') }}>
           {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k} · {monthName(k)}</option>)}
