@@ -1,7 +1,7 @@
 import { loadWeekAnchor, saveWeekAnchor } from '../lib/weekAnchor'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { LIGHT } from '../lib/lightBox'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Sheet from './Sheet'
 import MemberAvatar from './MemberAvatar'
 import { useChurchMembers, useSettings, useVisits } from '../lib/data'
@@ -564,12 +564,15 @@ export function VisitLab({ step }: { step?: string }) {
  */
 export function VisitHub({ step }: { step?: string }) {
   const ok = useCanViewVisits()
+  const [qs] = useSearchParams()
+  const solo = qs.get('solo') === '1' && step === '5' // เข้าจากปุ่มลัดหน้างานอภิบาล: แสดงเฉพาะหน้าเส้นทางรถ ไม่มีหัวเรื่อง/แถบ 1–7 ด้านบน
   if (!ok) return <p className="empty">ไม่มีสิทธิ์ดูงาน/การเยี่ยม</p>
   const n = step === '2' ? 2 : step === '3' ? 3 : step === '4' ? 4 : step === '5' ? 5 : step === '6' ? 6 : step === '7' ? 7 : 1
   // ปักหมุดด่วนอยู่ลำดับที่ 1 (รหัสหน้า 7) · ทุกคนที่มีสิทธิ์ดูงาน/การเยี่ยมเห็น ส่วนการปักหมุดตามสิทธิ์บันทึกของแต่ละคน
   const steps: [string, string, string][] = [['7', '📌', 'ปักหมุดด่วน'], ['1', '📅', 'วางแผน'], ['2', '📍', 'บันทึก/เช็คอิน'], ['3', '📊', 'รายงาน'], ['4', '📈', 'สถิติ'], ['5', '🧭', 'เส้นทางรถ'], ['6', '⛽', 'ค่าน้ำมัน']]
   return (
     <VisitNs.Provider value="">
+      {!solo && <>
       <div className="page-head no-print"><h1>🗓️ งาน/การเยี่ยม</h1><Link to="/meeting/4" className="mini">‹ งานอภิบาล</Link></div>
       <nav className="no-print" aria-label="ขั้นตอน (ใหม่)" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 8 }}>
         {steps.map(([k, ico, label], pos) => (
@@ -577,6 +580,7 @@ export function VisitHub({ step }: { step?: string }) {
             <span style={{ fontSize: 20 }} aria-hidden="true">{ico}</span><span>{pos + 1}. {label}</span>
           </Link>))}
       </nav>
+      </>}
       {n === 7 ? <QuickPin /> : n === 6 ? <><VehicleFuelReport ns="" /><details style={{ marginTop: 10 }}><summary><b>🚗 เที่ยวพิเศษนอกตาราง (กำหนดระยะเองได้ · มีจุดแวะ)</b></summary><p className="muted small" style={{ margin: '4px 0' }}>ปกติให้วางแผนและติ๊กกิจกรรมในตารางงานก่อน — ใช้ส่วนนี้เฉพาะทริปไกล/นอกตารางที่ต้องกำหนดระยะทางเอง</p><VehicleTripsPage ns="" /></details></> : n === 5 ? <VisitRoute ns="" byVehicle embedded /> : n === 4 ? <VisitStatsLab /> : <VisitTimetableLab mode={n === 1 ? 'plan' : n === 2 ? 'record' : 'report'} />}
     </VisitNs.Provider>
   )
