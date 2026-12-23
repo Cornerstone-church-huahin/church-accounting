@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useSharedStore } from './sharedStore'
+import { useMembers } from './members'
 import type { SharedItem } from './sync'
 
 /** เซ็น/ติดบอร์ด: ข้อมูลใช้ร่วมกันทุกเครื่อง (sign-board.json ในที่เก็บข้อมูลส่วนตัว) — รายชื่อ/ตำแหน่ง · ลายเซ็น · สิทธิ์ที่ส่งลิงก์ให้ */
@@ -14,6 +15,15 @@ export const DEFAULT_SLOTS: Slot[] = [
   { id: 'wd2', label: 'ผู้ถอนและนำจ่าย' }, { id: 'treas', label: 'เหรัญญิก (ผู้บันทึก)' }, { id: 'appr', label: 'ผู้อนุมัติตรวจสอบ' },
 ]
 export const DEFAULT_SIGNERS: Signer[] = Array.from({ length: 8 }, (_, i) => ({ id: `s${i + 1}`, name: `ผู้มีอำนาจ ${i + 1}` }))
+
+/** รายชื่อผู้ลงนามทั้งหมด = รายชื่อที่แอดมินพิมพ์เอง + สมาชิกที่เปิด “ผู้เซ็น” ในหน้าตั้งค่า (ผูกกับบัญชีสมาชิกโดยตรง) */
+export function useSigners(manual: Signer[]): Signer[] {
+  const mem = useMembers()
+  return useMemo(() => {
+    const fromMembers: Signer[] = mem.members.filter((x) => x.signer && !x.deleted).map((x) => ({ id: `m:${x.id}`, name: x.name, mid: x.id }))
+    return [...manual.filter((x) => !x.mid || !fromMembers.some((m) => m.mid === x.mid)), ...fromMembers]
+  }, [manual, mem.members])
+}
 
 export function useSignBoard(pollMs = 8_000) {
   const s = useSharedStore<Item>({ localKey: 'acct.signboard.v1', file: 'sign-board.json', label: 'เซ็น/ติดบอร์ด', writeCheck: () => true, pollMs })

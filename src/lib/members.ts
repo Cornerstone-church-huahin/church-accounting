@@ -128,6 +128,13 @@ export function useMembers() {
       announce()
       return true
     },
+    /** แอดมินเปิด/ปิด “ผู้ลงนาม” — คนที่เปิดไว้จะอยู่ในรายชื่อผู้ลงนามเอกสารบอร์ดและเซ็นผ่านลิงก์ได้ */
+    setSigner: (id: string, on: boolean) => {
+      if (!isAdmin) return false
+      const m = active.find((x) => x.id === id)
+      if (!m) return false
+      return store.put([{ ...m, signer: on || undefined }])
+    },
     /** แอดมินพักสิทธิ์ (ปิดชั่วคราว) / เปิดคืน โดยไม่ลบคน · พักแอดมินคนสุดท้ายไม่ได้ */
     /** แอดมินกำหนดกองทุน (และหมวด) ที่ผู้ดูแลกองทุนคนนั้นดูแล */
     setFunds: (id: string, funds: FundAssign[]) => {
