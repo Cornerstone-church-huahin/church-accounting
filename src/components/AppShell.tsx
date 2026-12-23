@@ -88,7 +88,8 @@ export default function AppShell() {
   const [theme, setThemePref] = useState<ThemePref>(getTheme)
   const full = can(role, 'detail')
   // ผู้ใช้ทั่วไปที่แอดมินยังไม่ได้กำหนดห้องงาน/ตำแหน่งให้: ยังไม่เห็นอะไร (สิทธิ์ทั้งหมดมาจากห้องงาน × ตำแหน่ง)
-  const noRights = role === 'viewer' && !!getSync() && myWorks().length === 0 && pathname !== '/join'
+  const isSignLink = pathname === '/sign' // หน้าเซ็นจากลิงก์: เห็นเฉพาะเอกสารที่ส่งให้ ไม่มีเมนู/ปุ่มไปหน้าอื่น
+  const noRights = role === 'viewer' && !!getSync() && myWorks().length === 0 && pathname !== '/join' && !isSignLink
   // ผู้ดูแลกองทุน: เห็นเมนูเดียวคือกองทุนที่ได้รับมอบหมาย (เข้าหน้ากองทุนนั้นทันที ไม่เห็นกองทุนอื่น/หน้าอื่น)
   const fk = role === 'fundkeeper' ? myFunds() ?? [] : null
   const fundNames = useIncomeTypes().list
@@ -123,10 +124,10 @@ export default function AppShell() {
 
   // เครื่องที่ยังไม่ได้เชื่อมต่อ (ไม่มีลิงก์เชิญ) ไม่แสดงหน้างานใดเลย: เห็นเฉพาะหน้าให้วางลิงก์เชิญ (ทั้ง Safari และแอปที่เพิ่มไว้หน้าจอโฮม)
   if (!SOLO_OK && !getSync() && !GATE_OPEN.includes(pathname)) return <ConnectGate />
-  if (role === 'worship' && pathname !== '/members' && pathname !== '/join') return <Navigate to="/members" replace />
+  if (role === 'worship' && pathname !== '/members' && pathname !== '/join' && !isSignLink) return <Navigate to="/members" replace />
   if (fk) {
     const fid = pathname.match(/^\/funds\/([^/]+)$/)?.[1]
-    const allowed = (fid && fk.some((f) => f.id === fid)) || pathname === '/join'
+    const allowed = (fid && fk.some((f) => f.id === fid)) || pathname === '/join' || isSignLink
     if (!allowed && fk.length > 0) return <Navigate to={`/funds/${fk[0].id}`} replace />
     if (!allowed) return <p className="empty" role="status" style={{ margin: '2rem 1rem' }}>ยังไม่ได้รับมอบหมายกองทุน — แจ้งแอดมินให้กำหนดกองทุนที่ท่านดูแล แล้วเปิดแอปใหม่</p>
   }
@@ -136,7 +137,7 @@ export default function AppShell() {
         <AutoRegroup />
         {getSync() && role !== 'pending' && role !== 'paused' && <StartupNotice />}
         <MigrateWorship />
-        <header className="topbar">
+        {!isSignLink && <header className="topbar">
           {/* โลโก้คริสตจักรซ้ายบน: หน้าหลัก ห้องงานทุกห้อง และหน้าที่ไม่มีที่ให้ย้อนกลับ (กดแล้วไปหน้าแรก) · หน้าอื่นเป็นปุ่มย้อนกลับ */}
           {ROOTS.includes(pathname) || pathname.startsWith('/meeting') || ((window.history.state as { idx?: number } | null)?.idx ?? 0) < 1 ? (
             <Link to="/" className="topbar__logo" aria-label="หน้าแรก บัญชีคริสตจักร"><Logo /></Link>
@@ -150,7 +151,7 @@ export default function AppShell() {
           <select id="year-sel" className="topbar__year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
             {[...years].sort((a, b) => b - a).map((y) => <option key={y} value={y}>ปี {be(y)}</option>)}
           </select>
-        </header>
+        </header>}
 
         <OpenInChrome />
         {ms.needAdmin && (
@@ -202,10 +203,10 @@ export default function AppShell() {
             <AppCredit />
           </main>
         ) : (
-          <main className="main">{workBack && <Link to={`/meeting/${workBack.n}`} state={{ home: Date.now() }} className="mini workback no-print">🏠 หน้า{workBack.name}</Link>}{noRights ? <NoRights /> : <Outlet />}<AppCredit /></main>
+          <main className="main">{workBack && !isSignLink && <Link to={`/meeting/${workBack.n}`} state={{ home: Date.now() }} className="mini workback no-print">🏠 หน้า{workBack.name}</Link>}{noRights ? <NoRights /> : <Outlet />}<AppCredit /></main>
         )}
 
-        <nav className="bottomnav" aria-label="เมนูหลัก">
+        {!isSignLink && <nav className="bottomnav" aria-label="เมนูหลัก">
           <ul style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }}>
             {TABS.map(({ to, label, Icon, end }) => (
               <li key={to}>
@@ -216,7 +217,7 @@ export default function AppShell() {
               </li>
             ))}
           </ul>
-        </nav>
+        </nav>}
       </div>
     </YearContext.Provider>
   )
