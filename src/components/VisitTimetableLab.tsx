@@ -237,6 +237,8 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
   const isAdmin = useRole() === 'admin'
   const acts = useActivityLog(ns)
   const doneAct = (d: string, slot: string, line: string) => acts.list.some((x) => x.id === activityId(d, slot, line))
+  /** จำนวนรถที่ไปกิจกรรมนี้ (รถคันที่สองที่ร่วมเส้นทางเดิมนับด้วย) — แสดงเมื่อมี 2 คันขึ้นไป */
+  const carsTag = (d: string, slot: string, line: string) => { const n = (acts.list.find((x) => x.id === activityId(d, slot, line))?.extraCars?.length ?? 0) + 1; return n > 1 ? <b style={{ fontStyle: 'normal', color: '#1e5fa8' }}> 🚗×{n}</b> : null }
   const saveVisitEdit = useSaveVisitEdit()
   const [fix, setFix] = useState<Visit | null>(null) // แอดมินแก้การบันทึกให้
   const [del, setDel] = useState<{ d: string; slot: SlotKey } | null>(null) // รายงาน: แอดมินยกเลิกการบันทึกที่บันทึกผิด
@@ -328,7 +330,7 @@ export default function VisitTimetableLab({ mode = 'plan' }: { mode?: 'plan' | '
                       const vsl = visits.list.filter((v) => v.date === d && slotOfVisit(v, pd) === sl.k)
                       return (
                         <td key={sl.k} style={{ ...cl, ...keep, background: sl.k === 'day' ? (P ? '#fff' : R ? 'linear-gradient(180deg, #f1faf7, #d6efe6)' : '#f6fcfa') : slotBg(i, TONE[sl.k].tint), cursor: canEdit || (report && isAdmin) ? 'pointer' : undefined }} onClick={() => open(d, sl.k)} aria-label={`${dayName(d)} ${sl.k === 'day' ? 'กิจกรรมช่วงเช้า' : `ภาค${sl.k}`}`}>
-                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2, cursor: report && isAdmin ? 'pointer' : undefined }} onClick={report && isAdmin ? (e) => { e.stopPropagation(); setLineFix({ d, slot: sl.k, line: l }) } : undefined}>{isOutLine(l) ? '' : '⛪ '}{l}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
+                          {activityLines(note).filter((l) => !report || doneAct(d, sl.k, l)).map((l) => <div key={l} style={{ fontStyle: 'italic', marginBottom: 2, cursor: report && isAdmin ? 'pointer' : undefined }} onClick={report && isAdmin ? (e) => { e.stopPropagation(); setLineFix({ d, slot: sl.k, line: l }) } : undefined}>{isOutLine(l) ? '' : '⛪ '}{l}{carsTag(d, sl.k, l)}{doneAct(d, sl.k, l) ? (report ? <GreenPin /> : ' ✓') : ''}</div>)}
                           {report ? vsl.map((v) => <div key={v.id} style={{ color: v.absent ? '#a4262c' : undefined }}>{++n}. {v.memberName.replace(/^place:/, '')}{v.absent ? ' ✗ ไม่พบ' : ''}{v.checkin ? <GreenPin /> : null}</div>) : null}
                           {report ? null : ppl.map((x) => <div key={x.id}>{++n}. {x.name}{seen.has(x.id) ? ' ✓' : ''}</div>)}
                           {report ? null : pls.map((p, j) => <div key={j} style={{ fontWeight: 700, color: sl.k === 'day' ? '#2e7d6b' : TONE[sl.k].dark }}>📍 {p}{seen.has(`place:${p}`) ? ' ✓' : ''}</div>)}
