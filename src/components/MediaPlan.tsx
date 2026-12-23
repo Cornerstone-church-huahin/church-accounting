@@ -102,7 +102,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
       </tbody>
     </table>
   )
-  const renderBlock = ({ title, week, icon, color = NAVY }: { title: string; week: string; icon: string; color?: string }) => {
+  const renderBlock = ({ title, week, icon, color = NAVY, band }: { title: string; week: string; icon: string; color?: string; /** แบบการ์ดสีเต็มแถบ (เหมือนการ์ดคอนเทนต์) พร้อมปุ่มเพิ่มด้านล่าง */ band?: { tint: string; hint: string; add: string } }) => {
     const mine = jobs.filter((j) => j.week === week && !isFixed(j))
     const fixed: MediaJob[] = week ? fixedOf(week) : []
     const rows = [...fixed, ...mine], p = progress(rows)
@@ -110,14 +110,22 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     const key = `${cur.y}-${cur.m}|${week}`
     const folded = allDone !== !!flip[key] // เสร็จครบทุกขั้น → พับ (กดเพื่อกางดู)
     return (
-      <div style={{ border: `${allDone ? 2.5 : color === NAVY ? 1.5 : 2.5}px solid ${allDone ? '#1e7a3c' : color}`, borderRadius: 10, padding: 6, background: allDone ? '#eaf6ee' : '#fff' }}>
+      <div style={{ border: `${allDone ? 2.5 : color === NAVY ? 1.5 : 2.5}px solid ${allDone ? '#1e7a3c' : color}`, borderRadius: band ? 12 : 10, padding: 6, background: allDone ? '#eaf6ee' : band ? band.tint : '#fff' }}>
+        {band ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4, background: allDone ? '#1e7a3c' : color, color: '#fff', borderRadius: 8, padding: '5px 8px' }}>
+            <b>{icon} {title}{allDone ? ' ✓' : ''}</b>
+            <span style={{ fontSize: 12 }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : band.hint}</span>
+          </div>
+        ) : (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
           <b style={{ color: allDone ? '#1e7a3c' : color }}>{icon} {title}{allDone ? ' ✓' : ''}</b>
           <span className="small" style={{ color: '#555' }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
           {canEdit && <button type="button" className="mini" aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่มงาน</button>}
         </div>
+        )}
         {allDone && <button type="button" className="mini no-print" style={{ marginBottom: 4 }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ เสร็จครบทุกขั้นแล้ว — แตะเพื่อกางดู' : '▲ พับเก็บ'}</button>}
         {!folded && renderTable({ rows, week })}
+        {band && canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>{band.add}</button>}
       </div>)
   }
   return (
@@ -138,7 +146,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
           <div style={{ fontSize: 13 }}>เสร็จครบทุกขั้น {sum.finished}/{sum.jobs} งาน · ความคืบหน้า {sum.pct}%</div>
         </div>
         {weeks.map((w, i) => <Fragment key={w}>{renderBlock({ icon: '📅', title: `อาทิตย์ที่ ${i + 1} · ${range(w)}`, week: w })}</Fragment>)}
-        {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '', color: '#c2570c' })}
+        {renderBlock({ icon: '🎞️', title: 'งานตัดต่อใหญ่ประจำเดือน', week: '', color: '#c2570c', band: { tint: '#fff3e8', hint: 'ทำตามคิวตัดต่อ', add: '＋ เพิ่มงานตัดต่อใหญ่ (ถ้าจำเป็น)' } })}
         <div style={{ border: '2.5px solid #6a3fa0', borderRadius: 12, padding: 6, background: '#f6f0fc' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4, background: '#6a3fa0', color: '#fff', borderRadius: 8, padding: '5px 8px' }}>
             <b>📣 คอนเทนต์ประจำเดือน</b>
