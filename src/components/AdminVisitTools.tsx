@@ -252,6 +252,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
         const src = tripOf(carFor)
         if (!src) return null
         const addCar = async (vid: string) => {
+          if (!adminEdit && src.date !== todayISO()) return setCarMsg('เพิ่มรถได้เฉพาะรอบของวันนี้ (วันก่อนหน้าให้แอดมินเป็นผู้เพิ่ม)')
           if (!vid || vid === src.vehicle) return setCarMsg('เลือกรถคนละคันกับรถเดิม')
           if (tlogs.list.some((x) => !x.deleted && x.shareOf === src.id && x.vehicle === vid)) return setCarMsg('รถคันนี้ถูกเพิ่มในรอบนี้แล้ว')
           const pts = tripPoints(src).map((p) => ({ ...p, at: p.at + 1000 })) // เลื่อน 1 วินาที ไม่ให้ชนกับจุดต้นฉบับ
@@ -319,7 +320,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
                       {adminEdit && s.ref && (() => { const r = s.ref, nm = r.k === 'trip' ? tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? '' : s.names.join(', '); return <> <button type="button" className="mini" aria-label="แก้จุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, nm)}>✕ ลบ</button></> })()}
                     </div></li>))}
-                  {byVehicle && vehicleOf(t[0].who) && (adminEdit || canAddCar) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{adminEdit && <><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button></>}{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return canAddCar && r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถคันใหม่ในเส้นทางเดิม</button> : null })()}</li>}
+                  {byVehicle && vehicleOf(t[0].who) && (adminEdit || (canAddCar && date === todayISO())) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{adminEdit && <><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button></>}{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return canAddCar && (adminEdit || date === todayISO()) && r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถคันใหม่ในเส้นทางเดิม</button> : null })()}</li>}
                   {church && <li style={LI}><Dot bg="#6b7280">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></div></li>}
                 </ul>
               </section>
