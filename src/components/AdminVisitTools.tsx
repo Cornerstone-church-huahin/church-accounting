@@ -159,10 +159,10 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
   const [carMsg, setCarMsg] = useState('')
   const [focus, setFocus] = useState<number | null>(null) // กดรูปรถ/สาย = ดูเส้นทางเฉพาะสายนั้นบนแผนที่
   const actDays = useLiveActs(ns)
-  const checkDays = useMemo(() => new Set([...visits.list.filter((v) => v.checkin && days.includes(v.date)).map((v) => v.date), ...actDays.list.filter((a) => a.checkin && days.includes(a.date)).map((a) => a.date)]), [visits.list, actDays.list, sunday]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tlogs = useTripLogs(ns)
+  const checkDays = useMemo(() => new Set([...visits.list.filter((v) => v.checkin && days.includes(v.date)).map((v) => v.date), ...actDays.list.filter((a) => a.checkin && days.includes(a.date)).map((a) => a.date), ...tlogs.list.filter((x) => !x.deleted && x.dest && days.includes(x.date)).map((x) => x.date)]), [visits.list, actDays.list, tlogs.list, sunday]) // eslint-disable-line react-hooks/exhaustive-deps
   const date = pickDay && days.includes(pickDay) ? pickDay : days.includes(todayISO()) ? todayISO() : days.find((d) => checkDays.has(d)) ?? days[0]
   const range = (() => { const [ya, ma, da] = days[0].split('-').map(Number), [yb, mb, db] = days[days.length - 1].split('-').map(Number); return ya === yb && ma === mb ? `${da}-${db} ${monthName(ma)} ${be(ya)}` : `${da} ${monthName(ma)} ${be(ya)} – ${db} ${monthName(mb)} ${be(yb)}` })()
-  const tlogs = useTripLogs(ns)
   const actLog = useLiveActs(ns)
   const tripOf = (id: string) => tlogs.list.find((x) => x.id === id)
   /** แก้/เพิ่มจุด (เฉพาะแอดมิน): ใช้ฟอร์มกลางเดียวกับหน้าปักหมุดด่วนและรายงาน (PointEditor) */
