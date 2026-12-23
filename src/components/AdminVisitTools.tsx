@@ -139,6 +139,7 @@ function ChurchPoint() {
 export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /** ชุดข้อมูล (-lab = ทดลอง) */ ns?: string; /** แยกสาย/สีตามยานพาหนะ แทนหัวหน้าทีม */ byVehicle?: boolean; embedded?: boolean } = {}) {
   const ok = useCanViewVisits()
   const adminEdit = useIsAdminZone()
+  const canAddCar = adminEdit || canWork(4, 'edit') // ทีมอภิบาล (เช่น เจ้าของรถ) เพิ่มรถคันที่สองในรอบได้ด้วย
   const visits = useVisits(true, ns)
   const st = useSettings()
   const church: Coord | null = typeof st.settings.churchLat === 'number' && typeof st.settings.churchLng === 'number' ? { lat: st.settings.churchLat, lng: st.settings.churchLng } : null
@@ -247,19 +248,19 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
     <>
       {!embedded && <Back title="🧭 รายงานเส้นทาง" />}
       {rateSheet && <VehicleRateSheet onClose={() => setRateSheet(false)} />}
-      {carFor && adminEdit && (() => {
+      {carFor && canAddCar && (() => {
         const src = tripOf(carFor)
         if (!src) return null
         const addCar = async (vid: string) => {
           if (!vid || vid === src.vehicle) return setCarMsg('เลือกรถคนละคันกับรถเดิม')
           if (tlogs.list.some((x) => !x.deleted && x.shareOf === src.id && x.vehicle === vid)) return setCarMsg('รถคันนี้ถูกเพิ่มในรอบนี้แล้ว')
           const pts = tripPoints(src).map((p) => ({ ...p, at: p.at + 1000 })) // เลื่อน 1 วินาที ไม่ให้ชนกับจุดต้นฉบับ
-          const copy = await rebuildTrip({ ...src, id: `trip-qp-sh-${Date.now().toString(36)}`, vehicle: vid, shareOf: src.id, at: src.at + 1000, updated: 0 }, pts, church)
+          const copy = await rebuildTrip({ ...src, id: `trip-qp-sh-${Date.now().toString(36)}`, vehicle: vid, shareOf: src.id, shareBy: getMe()?.name ?? '', at: src.at + 1000, updated: 0 }, pts, church)
           if (tlogs.put([copy])) { setCarFor(null); setCarMsg('') } else setCarMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
         }
         return (
           <Sheet title="🚗＋ เพิ่มรถอีกคัน (ไปงานเดียวกัน)" onClose={() => { setCarFor(null); setCarMsg('') }}>
-            <p className="small" style={{ margin: 0 }}>รอบเดิมใช้ <b>{vehicleLabel(src.vehicle)}</b> — เลือกรถคันที่สอง ระบบจะบันทึกเส้นทาง/ค่าน้ำมันของรถคันนั้นเพิ่มในรอบเดียวกัน (กิจกรรมไม่ซ้ำ)</p>
+            <p className="small" style={{ margin: 0 }}>รอบเดิมใช้ <b>{vehicleLabel(src.vehicle)}</b> — เลือกรถคันที่สอง รถคันที่สองจะ <b>ร่วมเส้นทางเดิม</b> ของรอบนี้ (ระบบจดไว้ว่าใครเป็นคนเพิ่ม) · นับระยะและค่าน้ำมันของรถคันนั้น กิจกรรมไม่ซ้ำ</p>
             <VehicleCards value="" onChange={(id) => void addCar(id)} />
             {carMsg && <p role="status" style={{ color: '#c0392b', margin: 0 }}>{carMsg}</p>}
             <button type="button" className="btn btn--block" onClick={() => { setCarFor(null); setCarMsg('') }}>ยกเลิก</button>
@@ -308,6 +309,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
             return (
               <section key={t[0].at} style={{ marginTop: 10, border: '1px solid #ddd', borderRadius: 12, padding: 10 }}>
                 {multi && <b style={{ color: inkOf(LINE_COL[lineOf(t) % LINE_COL.length]) }}>━ {byVehicle ? '🚗' : `สายที่ ${lineOf(t) + 1}`} <small style={{ color: '#555', fontWeight: 600 }}>({byVehicle ? whoName(t[0].who) : `หัวหน้า ${t[0].who || 'ไม่ระบุ'}`})</small> · </b>}<b>รอบที่ {ti + 1}</b> · {hhmm(t[0].at)} – {hhmm(t[t.length - 1].at)} · <b>{km(total)}</b>{church ? ' (ไป-กลับ)' : ''} · ⛽ <b>{bahtI(fuelBaht(total, rateOf(t[0].who)))}</b>
+                {(() => { const r0 = t[0].ref, tr = r0?.k === 'trip' ? tripOf(r0.id) : undefined, src = tr?.shareOf ? tripOf(tr.shareOf) : undefined; return tr?.shareOf ? <div className="small" style={{ margin: '4px 0', padding: '4px 8px', borderRadius: 8, background: '#eef4ff', border: '1px solid #9db8e8' }}>🔗 <b>รถคันที่สอง ร่วมเส้นทางเดิม</b>{src ? <> กับ {vehicleLabel(src.vehicle)} · {hhmm(src.destAt ?? src.at)}</> : null}{tr.shareBy ? <> · เพิ่มโดย <b>{tr.shareBy}</b></> : null}</div> : null })()}
                 <ul style={{ margin: '6px 0 0', padding: 0, listStyle: 'none' }}>
                   {church && <li style={LI}><Dot bg="#1e9e4a">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>คริสตจักร (ออกเดินทาง)</div></li>}
                   {t.map((s, i) => (
@@ -317,7 +319,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
                       {adminEdit && s.ref && (() => { const r = s.ref, nm = r.k === 'trip' ? tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? '' : s.names.join(', '); return <> <button type="button" className="mini" aria-label="แก้จุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, nm)}>✕ ลบ</button></> })()}
                     </div></li>))}
-                  {adminEdit && byVehicle && vehicleOf(t[0].who) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button>{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถอีกคัน</button> : null })()}</li>}
+                  {byVehicle && vehicleOf(t[0].who) && (adminEdit || canAddCar) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{adminEdit && <><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button></>}{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return canAddCar && r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถอีกคัน</button> : null })()}</li>}
                   {church && <li style={LI}><Dot bg="#6b7280">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></div></li>}
                 </ul>
               </section>
