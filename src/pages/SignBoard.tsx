@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSignBoard, type Sig, type Signer } from '../lib/signBoard'
 import { BoardNotice } from './Record'
-import { SigCtx } from '../components/NoticePaper'
+import { SigCtx, SigPickCtx } from '../components/NoticePaper'
 import { canWork, getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
 import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money'
@@ -78,6 +78,24 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const chosen = slotId
   const existing = signer && chosen && signs[chosen]?.by === signer.id ? signs[chosen] : undefined // คนเดียวเซ็นได้หลายตำแหน่ง (เซ็นแทนผู้ที่มาไม่ได้)
   const myLocked = !canManage && lockedSig(existing) // แอดมินแก้/ลบ/ปลดล็อกได้เสมอ
+  // ป๊อปอัพจัดการลายเซ็นที่ตำแหน่งที่แตะในใบ (แอดมิน/เหรัญญิก)
+  const [pop, setPop] = useState<string | null>(null)
+  const [popWho, setPopWho] = useState('')
+  const [popImg, setPopImg] = useState<string | null>(null)
+  const [popKey, setPopKey] = useState(0)
+  const pickSlot = (label: string) => { const sl = st.slots.find((x) => x.label === label); if (!sl) return; setPop(sl.id); setPopWho(signs[sl.id]?.by ?? who ?? ''); setPopImg(null); setPopKey((k) => k + 1) }
+  const popSave = () => {
+    const sg = st.signers.find((x) => x.id === popWho)
+    if (!pop || !sg) return window.alert('เลือกชื่อผู้ลงนามก่อน')
+    if (!popImg) return window.alert('เซ็นชื่อในช่องก่อน แล้วกดบันทึก')
+    put({ ...st, signs: { ...st.signs, [week]: { ...signs, [pop]: { by: sg.id, name: sg.name, img: popImg, at: Date.now(), first: signs[pop]?.by === sg.id ? (signs[pop].first ?? signs[pop].at) : Date.now() } } } })
+    setPop(null)
+  }
+  const popDelete = () => {
+    if (!pop || !signs[pop] || !window.confirm(`ลบลายเซ็นของ “${signs[pop].name}” ในตำแหน่ง ${slotLabel(pop)}?`)) return
+    const rest = { ...signs }; delete rest[pop]
+    put({ ...st, signs: { ...st.signs, [week]: rest } }); setPop(null)
+  }
   const sendLink = async () => {
     const sg = st.signers.find((x) => x.id === sendWho)
     if (!sg || !sendSlot || !week) return
@@ -144,18 +162,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         </select>
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
-            <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></SigCtx.Provider></div>
-      {canManage && <details style={{ margin: '8px 0' }}><summary><b>🧹 ลายเซ็นที่ลงแล้ว — ล้าง / เซ็นใหม่ / ส่งลิงก์ใหม่</b></summary>
-        {st.slots.filter((x) => signs[x.id]).length === 0 ? <p className="muted small" style={{ margin: '4px 0' }}>ยังไม่มีลายเซ็นในสัปดาห์นี้</p> : st.slots.filter((x) => signs[x.id]).map((x) => {
-          const g = signs[x.id]
-          return <div key={x.id} className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap', borderBottom: '1px solid #eee', padding: '4px 0' }}>
-            <span style={{ flex: 1, minWidth: 140 }}><b>{x.label}</b><br /><small className="muted">{g.name}</small></span>
-            <button type="button" style={ico} onClick={() => { if (window.confirm(`ล้างลายเซ็นของ “${g.name}” ในตำแหน่ง ${x.label}?`)) { const rest = { ...signs }; delete rest[x.id]; put({ ...st, signs: { ...st.signs, [week]: rest } }) } }}>🗑️ ล้าง</button>
-            <button type="button" style={ico} onClick={() => { setWho(g.by); setSlotId(x.id); reset(); setMsg(''); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }) }}>✍️ เซ็นใหม่</button>
-            <button type="button" style={ico} onClick={() => { setSendWho(g.by); setSendSlot(x.id); setSendOpen(true) }}>📤 ส่งลิงก์ใหม่</button>
-          </div>
-        })}
-      </details>}
+            {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
+      <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></SigPickCtx.Provider></SigCtx.Provider></div>
       {canSend && <details open={sendOpen} onToggle={(e) => setSendOpen((e.target as HTMLDetailsElement).open)} style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
         <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
         <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
@@ -209,6 +217,20 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
 
 
       </>}
+      {pop && canManage && <div role="dialog" aria-modal="true" aria-label="จัดการลายเซ็น" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => { if (e.target === e.currentTarget) setPop(null) }}>
+        <div style={{ background: '#fff', borderRadius: '16px 16px 0 0', padding: 14, width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto' }}>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 17 }}>✍️ {slotLabel(pop)}</b><button type="button" className="mini" onClick={() => setPop(null)}>✕ ปิด</button></div>
+          {signs[pop] ? <p style={{ margin: '6px 0' }}>ลงนามแล้วโดย <b>{signs[pop].name}</b><br /><img src={signs[pop].img} alt="ลายเซ็นปัจจุบัน" style={{ maxHeight: 60, border: '1px solid #ddd', borderRadius: 8 }} /></p> : <p className="muted" style={{ margin: '6px 0' }}>ยังไม่มีลายเซ็นในตำแหน่งนี้</p>}
+          <select className="input" aria-label="ชื่อผู้ลงนาม" value={popWho} onChange={(e) => setPopWho(e.target.value)}><option value="">— เลือกชื่อผู้เซ็น —</option>{st.signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <p className="muted small" style={{ margin: '6px 0 2px' }}>เซ็นใหม่ในช่องด้านล่าง (ทับลายเซ็นเดิม)</p>
+          <Pad key={popKey} onChange={setPopImg} />
+          <div className="row" style={{ gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn--gold" onClick={popSave}>💾 บันทึกลายเซ็นใหม่</button>
+            {signs[pop] && <button type="button" className="mini" onClick={popDelete}>🗑️ ลบลายเซ็น</button>}
+            <button type="button" className="mini" onClick={() => { setSendWho(popWho || signs[pop]?.by || ''); setSendSlot(pop); setSendOpen(true); setPop(null) }}>📤 ส่งลิงก์ให้เซ็น</button>
+          </div>
+        </div>
+      </div>}
     </div>
   )
 }
