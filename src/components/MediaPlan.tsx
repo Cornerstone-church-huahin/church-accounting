@@ -41,6 +41,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const lines = useMediaLines()
   const isAdmin = useRole() === 'admin'
   const [roomsOpen, setRoomsOpen] = useState(false)
+  const [flip, setFlip] = useState<Record<string, boolean>>({}) // การ์ดที่ผู้ใช้กดสลับ (เสร็จครบ = พับเป็นค่าตั้งต้น · ยังไม่เสร็จ = กางเป็นค่าตั้งต้น)
   const [pick, setPick] = useState(false) // มีหลายห้องไลน์: ให้เลือกห้องหลังติ๊กส่งงาน
   const rooms = lines.items.filter((x) => !x.deleted && isLineUrl(x.url))
   const today = todayISO()
@@ -84,7 +85,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
                 <b style={{ display: 'block', fontSize: COL2_FS, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title || '(ยังไม่ตั้งชื่อ)'}</b>
                 {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: COL2_FS, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
-              {j.steps >= 5 && (canEdit || j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 {j.postFiles?.length || j.postLink ? `หลักฐานโพสต์ (${(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})` : 'แนบหลักฐานโพสต์'}</button>}
+              {j.steps >= 5 && !!(j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 ({(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})</button>}
               {canEdit && isCt(j) && ctK(j) >= 2 && ctK(j) === slots && <button type="button" className="mini no-print" aria-label={`ลบ ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบ “${j.title}” ออกจากทุกเดือน?`)) store.remove(`mj-cname-${slots}`) }}>🗑 ลบ</button>}
               {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
@@ -105,14 +106,18 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
     const mine = jobs.filter((j) => j.week === week && !isFixed(j))
     const fixed: MediaJob[] = week ? fixedOf(week) : []
     const rows = [...fixed, ...mine], p = progress(rows)
+    const allDone = rows.length > 0 && p.finished === p.jobs
+    const key = `${cur.y}-${cur.m}|${week}`
+    const folded = allDone !== !!flip[key] // เสร็จครบทุกขั้น → พับ (กดเพื่อกางดู)
     return (
-      <div style={{ border: `${color === NAVY ? 1.5 : 2.5}px solid ${color}`, borderRadius: 10, padding: 6, background: '#fff' }}>
+      <div style={{ border: `${allDone ? 2.5 : color === NAVY ? 1.5 : 2.5}px solid ${allDone ? '#1e7a3c' : color}`, borderRadius: 10, padding: 6, background: allDone ? '#eaf6ee' : '#fff' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <b style={{ color }}>{icon} {title}</b>
+          <b style={{ color: allDone ? '#1e7a3c' : color }}>{icon} {title}{allDone ? ' ✓' : ''}</b>
           <span className="small" style={{ color: '#555' }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
           {canEdit && <button type="button" className="mini" aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่มงาน</button>}
         </div>
-        {renderTable({ rows, week })}
+        {allDone && <button type="button" className="mini no-print" style={{ marginBottom: 4 }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ เสร็จครบทุกขั้นแล้ว — แตะเพื่อกางดู' : '▲ พับเก็บ'}</button>}
+        {!folded && renderTable({ rows, week })}
       </div>)
   }
   return (
