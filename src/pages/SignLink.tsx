@@ -1,3 +1,4 @@
+import type React from 'react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BoardNotice } from './Record'
@@ -12,7 +13,7 @@ import { lockedSig, Pad } from './SignBoard'
 export default function SignLink() {
   const [q] = useSearchParams()
   const w = q.get('w') ?? '', slotId = q.get('s') ?? '', uid = q.get('u') ?? ''
-  const board = useSignBoard()
+  const board = useSignBoard(4_000)
   const st = board.st
   const isAdmin = useRole() === 'admin' || canWork(3, 'edit') // แอดมิน/เหรัญญิก: แก้/ลบ/เซ็นแทนได้เสมอ
   const me = getMe()
@@ -45,12 +46,14 @@ export default function SignLink() {
   }
   return (
     <div>
-      <h2 className="dash__h">✍️ ลงนามบอร์ดสัปดาห์ {weekRange(w)}</h2>
-      <p style={{ margin: '4px 0' }}>ในฐานะ <b>{slot.label}</b> · ชื่อ <b>{signer.name}</b></p>
+      <h2 className="dash__h" style={{ margin: '0 0 6px' }}>✍️ ลงนามบอร์ดสัปดาห์ {weekRange(w)}</h2>
       {!can && <p role="alert" style={{ color: '#c0392b' }}>ลิงก์นี้สำหรับ {signer.name} เท่านั้น{granted ? ' — เข้าแอปด้วยชื่อของตนเองแล้วเปิดลิงก์อีกครั้ง' : ' — ยังไม่ได้รับสิทธิ์ (ขอลิงก์ใหม่)'}</p>}
       <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><BoardNotice key={w} year={Number(w.slice(0, 4))} sunday={w} byCategory noTools /></SigCtx.Provider></div>
+      <div className="row" style={{ gap: 6, flexWrap: 'nowrap', margin: '8px 0' }} aria-label="ชื่อและตำแหน่ง (แก้ไม่ได้)">
+        <input className="input" style={{ flex: 1, minWidth: 0, fontSize: 16, WebkitAppearance: 'none' } as React.CSSProperties} readOnly value={signer.name} aria-label="ชื่อ" />
+        <input className="input" style={{ flex: 1, minWidth: 0, fontSize: 16, WebkitAppearance: 'none' } as React.CSSProperties} readOnly value={slot.label} aria-label="ตำแหน่ง" />
+      </div>
       {can && <>
-        <h3 style={{ margin: '8px 0 4px' }}>เซ็นชื่อ</h3>
         {locked && <p className="small" style={{ color: '#a4262c' }}>🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้</p>}
         <Pad key={padKey} onChange={setImg} />
         <div className="row" style={{ gap: 8, margin: '6px 0' }}>

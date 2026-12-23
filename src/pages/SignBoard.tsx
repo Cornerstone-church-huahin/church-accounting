@@ -42,7 +42,7 @@ export function Pad({ onChange }: { onChange: (img: string | null) => void }) {
   const clear = () => { const c = ref.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); onChange(null) }
   return (
     <div>
-      <canvas ref={ref} width={700} height={360} aria-label="ช่องเซ็นชื่อ" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ width: '100%', height: 220, border: '2px dashed #14264a', borderRadius: 12, background: '#fff', touchAction: 'none' }} />
+      <canvas ref={ref} width={700} height={360} aria-label="ช่องเซ็นชื่อ" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ width: '100%', height: 220, border: '2px dashed #14264a', borderRadius: 12, background: '#fff', touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as React.CSSProperties} />
       <button type="button" className="mini" onClick={clear}>🧹 ล้างลายเซ็น</button>
     </div>
   )
@@ -223,7 +223,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
 
       </>}
       {pop && canManage && <div role="dialog" aria-modal="true" aria-label="จัดการลายเซ็น" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => { if (e.target === e.currentTarget) setPop(null) }}>
-        <div style={{ background: '#fff', borderRadius: '16px 16px 0 0', padding: 14, width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto' }}>
+        <div style={{ background: '#fff', borderRadius: '16px 16px 0 0', padding: 14, width: '100%', maxWidth: 560, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 17 }}>✍️ {slotLabel(pop)}</b><button type="button" className="mini" onClick={() => setPop(null)}>✕ ปิด</button></div>
           {signs[pop] ? <p style={{ margin: '6px 0' }}>ลงนามแล้วโดย <b>{signs[pop].name}</b><br /><img src={signs[pop].img} alt="ลายเซ็นปัจจุบัน" style={{ maxHeight: 60, border: '1px solid #ddd', borderRadius: 8 }} /></p> : <p className="muted" style={{ margin: '6px 0' }}>ยังไม่มีลายเซ็นในตำแหน่งนี้</p>}
           <select className="input" aria-label="ชื่อผู้ลงนาม" value={popWho} onChange={(e) => setPopWho(e.target.value)}><option value="">— เลือกชื่อผู้เซ็น —</option>{st.signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>

@@ -15,8 +15,8 @@ export const DEFAULT_SLOTS: Slot[] = [
 ]
 export const DEFAULT_SIGNERS: Signer[] = Array.from({ length: 8 }, (_, i) => ({ id: `s${i + 1}`, name: `ผู้มีอำนาจ ${i + 1}` }))
 
-export function useSignBoard() {
-  const s = useSharedStore<Item>({ localKey: 'acct.signboard.v1', file: 'sign-board.json', label: 'เซ็น/ติดบอร์ด', writeCheck: () => true, pollMs: 15_000 })
+export function useSignBoard(pollMs = 8_000) {
+  const s = useSharedStore<Item>({ localKey: 'acct.signboard.v1', file: 'sign-board.json', label: 'เซ็น/ติดบอร์ด', writeCheck: () => true, pollMs })
   const st: Store = useMemo(() => {
     const cfg = s.items.find((x) => x.id === 'cfg')
     const out: Store = { signers: cfg?.signers ?? DEFAULT_SIGNERS, slots: cfg?.slots ?? DEFAULT_SLOTS, signs: {}, grants: {} }
