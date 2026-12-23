@@ -1,6 +1,7 @@
 import { cachedImage } from './imageCache'
 import { getBinary, getSync } from './sync'
 import { saveBlob, shareBlob } from './pdf'
+import { shareFilesNow } from './shareTap'
 
 /** รูปแนบที่เก็บใน repo ข้อมูล (หรือสำเนาในเครื่องถ้าไม่ได้ออนไลน์) → Blob */
 export async function loadAttachment(path: string): Promise<Blob> {
@@ -49,9 +50,8 @@ export const sharePdf = async (blobs: Blob[], base: string, title: string) => sh
 /** แชร์เป็นรูป (ทุกรูปในครั้งเดียว) · แชร์ไม่ได้ → ดาวน์โหลดรูปให้แทน */
 export async function shareImageFiles(blobs: Blob[], base: string, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
   const files = blobs.map((b, i) => new File([b], names(base, blobs)[i], { type: b.type || 'image/jpeg' }))
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files })) {
-    try { await navigator.share({ files, title }); return 'shared' } catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled' }
-  }
+  const r = await shareFilesNow(files, title)
+  if (r === 'shared' || r === 'cancelled') return r
   files.forEach((f) => saveBlob(f, f.name))
   return 'downloaded'
 }
