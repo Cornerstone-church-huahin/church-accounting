@@ -90,10 +90,13 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     if (myLocked) return setMsg('เกิน 24 ชั่วโมงแล้ว — ลายเซ็นนี้ถือเป็นหลักฐาน แก้ไขไม่ได้ (ติดต่อแอดมินเพื่อปลดล็อก)')
     if (!chosen) return setMsg('เลือกตำแหน่งที่จะเซ็นก่อน')
     if (!img) return setMsg('เซ็นชื่อในช่องก่อน แล้วจึงกดบันทึก')
-    if (signs[chosen] && signs[chosen].by !== signer.id) return setMsg(`ตำแหน่ง “${slotLabel(chosen)}” มีผู้เซ็นแล้ว (${signs[chosen].name})`)
-    if (mySlot && mySlot !== chosen) return setMsg(`ชื่อนี้เซ็นไว้ที่ “${slotLabel(mySlot)}” แล้ว — ลบลายเซ็นเดิมก่อนถ้าจะย้ายตำแหน่ง`)
+    if (!isAdmin && signs[chosen] && signs[chosen].by !== signer.id) return setMsg(`ตำแหน่ง “${slotLabel(chosen)}” มีผู้เซ็นแล้ว (${signs[chosen].name})`)
+    if (!isAdmin && mySlot && mySlot !== chosen) return setMsg(`ชื่อนี้เซ็นไว้ที่ “${slotLabel(mySlot)}” แล้ว — ลบลายเซ็นเดิมก่อนถ้าจะย้ายตำแหน่ง`)
     setMsg('')
-    put({ ...st, signs: { ...st.signs, [week]: { ...signs, [chosen]: { by: signer.id, name: signer.name, img, at: Date.now(), first: signs[chosen]?.first ?? signs[chosen]?.at ?? Date.now() } } } })
+    const keepFirst = signs[chosen]?.by === signer.id ? (signs[chosen].first ?? signs[chosen].at) : Date.now()
+    const base = { ...signs }
+    if (mySlot && mySlot !== chosen) delete base[mySlot] // แอดมินย้ายตำแหน่ง: เอาลายเซ็นเดิมของชื่อนี้ออก
+    put({ ...st, signs: { ...st.signs, [week]: { ...base, [chosen]: { by: signer.id, name: signer.name, img, at: Date.now(), first: keepFirst } } } })
     setSlotId(''); reset(); setMsg('')
   }
   const removeSig = () => {
@@ -103,6 +106,14 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     const { [mySlot]: _x, ...rest } = signs
     void _x
     put({ ...st, signs: { ...st.signs, [week]: rest } }); reset(); setMsg('')
+  }
+  /** แอดมิน: ลบลายเซ็นในตำแหน่งที่เลือก (ของใครก็ได้) — ใช้ตอนทดสอบ/แก้ความผิดพลาด */
+  const removeAtSlot = () => {
+    if (!isAdmin || !chosen || !signs[chosen]) return
+    if (!window.confirm(`ลบลายเซ็นของ “${signs[chosen].name}” ในตำแหน่ง ${slotLabel(chosen)}?`)) return
+    const { [chosen]: _x, ...rest } = signs
+    void _x
+    put({ ...st, signs: { ...st.signs, [week]: rest } }); setSlotId(''); reset(); setMsg('')
   }
   // แอดมินจัดการรายชื่อ/ตำแหน่ง
   const renameSigner = (id: string, name: string) => put({ ...st, signers: st.signers.map((x) => (x.id === id ? { ...x, name } : x)) })
@@ -136,9 +147,9 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
           <option value="">— เลือกชื่อ —</option>
           {st.signers.map((s) => <option key={s.id} value={s.id} disabled={!canUse(s)}>{s.name}{isMine(s) ? ' (คุณ)' : canUse(s) ? '' : ' 🔒'}</option>)}
         </select>
-        <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ตำแหน่ง" disabled={!signer} value={chosen} onChange={(e) => { setSlotId(e.target.value); setMsg('') }}>
+        <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ตำแหน่ง" disabled={!signer && !isAdmin} value={chosen} onChange={(e) => { setSlotId(e.target.value); setMsg('') }}>
           <option value="">— เลือกตำแหน่ง —</option>
-          {st.slots.map((x, i) => <option key={x.id} value={x.id} disabled={!!signs[x.id] && signs[x.id].by !== who}>{i + 1}. {x.label}{signs[x.id] && signs[x.id].by !== who ? ` (เซ็นแล้ว: ${signs[x.id].name})` : ''}</option>)}
+          {st.slots.map((x, i) => <option key={x.id} value={x.id} disabled={!isAdmin && !!signs[x.id] && signs[x.id].by !== who}>{i + 1}. {x.label}{signs[x.id] && signs[x.id].by !== who ? ` (เซ็นแล้ว: ${signs[x.id].name})` : ''}</option>)}
         </select>
       </div>
       {isAdmin && <div className="row" style={{ gap: 4, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap' }}>
@@ -166,7 +177,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       <Pad key={padKey} onChange={setImg} />
       <div className="row" style={{ gap: 8, margin: '6px 0', flexWrap: 'wrap' }}>
         <button type="button" className="btn btn--gold" disabled={!signer || !canUse(signer) || myLocked} onClick={save}>💾 บันทึก{existing ? ' (แก้ไข)' : ''}</button>
-        {existing && signer && canUse(signer) && !myLocked && <button type="button" className="mini" onClick={removeSig}>🗑️ ลบลายเซ็นของฉัน</button>}
+        {isAdmin && chosen && signs[chosen] ? <button type="button" className="mini" onClick={removeAtSlot}>🗑️ ลบลายเซ็นในตำแหน่งนี้ ({signs[chosen].name})</button>
+          : existing && signer && canUse(signer) && !myLocked && <button type="button" className="mini" onClick={removeSig}>🗑️ ลบลายเซ็นของฉัน</button>}
       </div>
       {msg && <p role="status" style={{ color: msg.startsWith('✓') ? '#1e7a3c' : '#c0392b', margin: '4px 0' }}>{msg}</p>}
 
