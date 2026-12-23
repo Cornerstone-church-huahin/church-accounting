@@ -116,13 +116,16 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
             <span style={{ fontSize: 12 }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : band.hint}</span>
           </div>
         ) : (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <b style={{ color: allDone ? '#1e7a3c' : color }}>{icon} {title}{allDone ? ' ✓' : ''}</b>
-          <span className="small" style={{ color: '#555' }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
-          {canEdit && <button type="button" className="mini" aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่มงาน</button>}
+        <div style={{ marginBottom: 4 }}>
+          <b style={{ display: 'block', color: allDone ? '#1e7a3c' : color, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{icon} {title}{allDone ? ' ✓' : ''}</b>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, flexWrap: 'wrap' }}>
+            <span className="small" style={{ color: '#555', fontSize: 12 }}>{rows.length ? `เสร็จ ${p.finished}/${p.jobs}` : ''}</span>
+            {canEdit && <button type="button" className="mini no-print" style={{ fontSize: 12, padding: '1px 8px' }} aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>＋ เพิ่ม</button>}
+            {allDone && <button type="button" className="mini no-print" style={{ fontSize: 12, padding: '1px 8px' }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ กางดู' : '▲ พับเก็บ'}</button>}
+          </div>
         </div>
         )}
-        {allDone && <button type="button" className="mini no-print" style={{ marginBottom: 4 }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ เสร็จครบทุกขั้นแล้ว — แตะเพื่อกางดู' : '▲ พับเก็บ'}</button>}
+        {band && allDone && <button type="button" className="mini no-print" style={{ fontSize: 12, padding: '1px 8px', marginBottom: 4 }} aria-expanded={!folded} onClick={() => setFlip({ ...flip, [key]: !flip[key] })}>{folded ? '▼ กางดู' : '▲ พับเก็บ'}</button>}
         {!folded && renderTable({ rows, week })}
         {band && canEdit && <button type="button" className="mini no-print" style={{ marginTop: 6 }} aria-label={`เพิ่มงาน ${title}`} onClick={() => setForm(blank(week))}>{band.add}</button>}
       </div>)
