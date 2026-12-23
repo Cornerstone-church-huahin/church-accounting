@@ -107,12 +107,15 @@ function OutTable({ p, noNames, catMode }: { p: Extract<Piece, { t: 'out' }>; no
 /** ช่องลงนามด้วยลายมือก่อนนำไปติดบอร์ด: เว้นที่เซ็น + เส้น + วงเล็บชื่อ + ตำแหน่ง */
 /** ลายเซ็นออนไลน์ที่ลงไว้แล้ว (ตามชื่อตำแหน่ง) → แสดงแทนช่องว่างในใบ · ใช้จากหน้า “เซ็น/ติดบอร์ด” */
 export const SigCtx = createContext<Record<string, { img: string; name: string }>>({})
+/** แอดมิน/เหรัญญิก: แตะที่ชื่อตำแหน่งในใบ → เปิดป๊อปอัพ ล้าง/เซ็นใหม่/ลบ (ส่งชื่อตำแหน่งกลับ) */
+export const SigPickCtx = createContext<((label: string) => void) | null>(null)
 function SigRow({ labels }: { labels: string[] }) {
   const sigs = useContext(SigCtx)
+  const pick = useContext(SigPickCtx)
   return (
     <div aria-label="ช่องลงนาม" style={{ display: 'grid', gridTemplateColumns: `repeat(${labels.length}, 1fr)`, gap: 22, margin: '8px 6px 2px', fontSize: 12.5, color: '#000', breakInside: 'avoid' }}>
       {labels.map((l) => (
-        <div key={l} style={{ textAlign: 'center' }}>
+        <div key={l} role={pick ? 'button' : undefined} tabIndex={pick ? 0 : undefined} onClick={pick ? () => pick(l) : undefined} onKeyDown={pick ? (e) => { if (e.key === 'Enter') pick(l) } : undefined} style={{ textAlign: 'center', ...(pick ? { cursor: 'pointer', outline: '1.5px dashed #b8860b', outlineOffset: 2, borderRadius: 4 } : {}) }}>
           <div style={{ height: sigs[l] ? 42 : 30, borderBottom: '1px solid #000', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>{sigs[l] && <img src={sigs[l].img} alt={`ลายเซ็น ${sigs[l].name}`} style={{ maxWidth: '85%', maxHeight: 40, objectFit: 'contain' }} />}</div>
           <div style={{ marginTop: 2 }}>{sigs[l] ? <b>( {sigs[l].name} )</b> : '( ........................................ )'}</div>
           <b>{l}</b>
