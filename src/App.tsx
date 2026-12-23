@@ -21,6 +21,7 @@ import DetailGate from './components/DetailGate'
 import Settings from './pages/Settings'
 import Install from './pages/Install'
 import Join from './pages/Join'
+import SignLink from './pages/SignLink'
 import MemberFormPage from './pages/MemberFormPage'
 
 // HashRouter: ใช้ได้บนทุก Static Hosting (GitHub Pages) โดยไม่ต้องตั้งค่า rewrite
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="land" element={<DetailGate><Land /></DetailGate>} />
           <Route path="meeting" element={<Meeting />} />
           <Route path="meeting/notes" element={<Notes />} />
+          <Route path="sign" element={<SignLink />} />
           <Route path="meeting/:n" element={<Meeting />} />
           <Route path="meeting/:n/:k" element={<Meeting />} />
           <Route path="meeting/:n/:k/:s" element={<Meeting />} />
