@@ -54,7 +54,8 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const go = (d: number) => setCur((c) => { const t = c.y * 12 + (c.m - 1) + d; return { y: Math.floor(t / 12), m: (t % 12) + 1 } })
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedGone = (id: string) => store.items.some((x) => x.id === id && x.deleted && x.month === month) // แถวประจำสัปดาห์ที่ผู้ใช้ลบแล้ว (เก็บเป็นรายการลบ ไม่สร้างกลับมาเอง)
+  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].filter(([id]) => !fixedGone(id)).map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const tpls = store.items.filter((x) => !x.deleted && x.id.startsWith('mj-cname-')) // ชื่อคอนเทนต์ (ใช้ซ้ำทุกเดือน)
   const slots = Math.max(1, ...tpls.map((x) => Number(x.id.slice(9)) || 1))
   const ctName = (k: number) => tpls.find((x) => x.id === `mj-cname-${k}`)?.title || `คอนเทนต์ที่ ${k}`
@@ -170,7 +171,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {proof && <PostProof job={proof} canEdit={canEdit} onClose={() => setProof(null)} onSave={(j) => { if (store.put([{ ...j, updated: 0 }])) setProof(null) }} />}
-      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} onDeleteSlot={isCt(form) && ctK(form) >= 2 && ctK(form) === slots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-cname-${slots}`)) setForm(null) } : undefined} />}
+      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (!window.confirm('ลบงานนี้?')) return; const ok = isFixed({ id }) ? store.put([{ ...form, id, month, deleted: true, updated: 0 } as MediaJob]) : store.remove(id); if (ok) setForm(null) }} onDeleteSlot={isCt(form) && ctK(form) >= 2 && ctK(form) === slots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-cname-${slots}`)) setForm(null) } : undefined} />}
     </section>
   )
 }
@@ -191,7 +192,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete, onDele
       <div className="field"><label htmlFor="mj-n">หมายเหตุ <span className="muted small">(แสดงเป็นบรรทัดที่ 2 ใต้ชื่องาน)</span></label><textarea id="mj-n" className="input" rows={3} value={t.note ?? ''} disabled={!canEdit} onChange={(e) => setT({ ...t, note: e.target.value })} /></div>
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ข้อมูล จัดทำ ส่งงาน อนุมัติ Line Page) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
-      {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
+      {canEdit && !isNew && (!isFixed(t) || /^mj-(fixed|sun)-/.test(t.id)) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
       {canEdit && onDeleteSlot && <button type="button" className="btn btn--danger btn--block" onClick={onDeleteSlot}>🗑 ลบคอนเทนต์นี้ (ออกจากทุกเดือน)</button>}
     </Sheet>
   )
