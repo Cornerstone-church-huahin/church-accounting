@@ -20,6 +20,7 @@ export default function ConnectGate() {
         <span aria-hidden="true" style={{ width: '5rem', height: '5rem', display: 'grid' }}><Logo /></span>
         <h1 style={{ margin: 0 }}>ห้องทำงานคริสตจักร</h1>
         <p style={{ margin: 0 }}><b>เครื่องนี้ยังไม่ได้เชื่อมต่อ</b></p>
+        {(() => { try { return !!localStorage.getItem('acct.pendingSign') } catch { return false } })() && <p role="status" style={{ margin: 0, padding: '0.5rem 0.7rem', borderRadius: 10, background: '#fff3cd', border: '1px solid #e0b100' }}>✍️ ท่านเปิดลิงก์<b>เซ็นเอกสาร</b> — เชื่อมต่อแอปครั้งแรกด้วยลิงก์เชิญด้านล่างก่อน (ครั้งเดียว) แล้วระบบจะพาไปหน้าเซ็นให้อัตโนมัติ</p>}
         <p className="pagehint" style={{ margin: 0 }}>วางลิงก์เชิญที่ได้รับจากแอดมิน (คัดลอกจากแชต LINE) เพื่อเข้าใช้งาน</p>
         <div className="field" style={{ width: '100%', textAlign: 'left' }}>
           <label htmlFor="cg-link">ลิงก์เชิญ</label>
