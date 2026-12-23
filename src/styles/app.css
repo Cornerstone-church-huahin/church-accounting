@@ -2014,3 +2014,6 @@ a.healthact { color: #b3261e; }
 .home--work .stepbtn small { font-size: clamp(0.54rem, 2.4vw, 0.66rem); }
 .mboard__sel { display: flex; gap: 6px; flex-wrap: wrap; margin: 0.3rem 0; }
 .mboard__sel button.on { background: #0f6e66; color: #fff; }
+
+/* กรอบแตะแก้ลายเซ็นในใบบอร์ด: ไม่ติดไปกับการพิมพ์ */
+@media print { [data-sigpick] { outline: none !important; cursor: auto !important; } }
