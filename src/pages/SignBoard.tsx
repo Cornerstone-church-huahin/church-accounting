@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSignBoard, type Sig, type Signer } from '../lib/signBoard'
 import { BoardNotice } from './Record'
 import { SigCtx } from '../components/NoticePaper'
-import { getMe } from '../lib/access'
+import { canWork, getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
 import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money'
 
@@ -10,21 +11,9 @@ import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money
  * ① เลือกชื่อผู้ลงนาม (แอดมินตั้งรายชื่อ/ดึงจากรายชื่อในแอป) · ② เลือกตำแหน่ง (แอดมินเพิ่ม/แก้/ลบตำแหน่งได้) · ③ ช่องเซ็นช่องเดียว → บันทึก → ลายเซ็นไปอยู่ในตำแหน่งที่เลือก
  * แต่ละคนใช้ได้เฉพาะชื่อของตนเอง · ลงแล้วแก้ไขซ้ำได้เฉพาะเจ้าของชื่อ · ต้นแบบนี้เก็บในเครื่องนี้เท่านั้น
  */
-type Slot = { id: string; label: string }
-type Signer = { id: string; name: string; mid?: string } // mid = รหัสผู้ใช้ในแอป (ถ้าดึงมาจากรายชื่อ)
-type Sig = { by: string; name: string; img: string; at: number; first?: number }
 /** แก้ไข/ลบลายเซ็นได้ไม่เกิน 24 ชม. นับจากครั้งแรกที่เซ็น · เกินแล้วถือเป็นหลักฐาน (แอดมินปลดล็อกให้เซ็นใหม่ได้) */
 const LOCK_MS = 24 * 3600 * 1000
-const lockedSig = (g?: Sig) => !!g && Date.now() - (g.first ?? g.at) > LOCK_MS
-type Store = { grants?: Record<string, Record<string, string[]>>; signers: Signer[]; slots: Slot[]; signs: Record<string, Record<string, Sig>> } // signs[วันอาทิตย์][slotId]
-const DEFAULT_SLOTS: Slot[] = [
-  { id: 'count', label: 'ผู้นับเงิน' }, { id: 'deposit', label: 'ผู้นำฝาก' }, { id: 'wd1', label: 'ผู้ถอนเงิน คนที่ 1' },
-  { id: 'wd2', label: 'ผู้ถอนและนำจ่าย' }, { id: 'treas', label: 'เหรัญญิก (ผู้บันทึก)' }, { id: 'appr', label: 'ผู้อนุมัติตรวจสอบ' },
-]
-const DEFAULT_SIGNERS: Signer[] = Array.from({ length: 8 }, (_, i) => ({ id: `s${i + 1}`, name: `ผู้มีอำนาจ ${i + 1}` }))
-const KEY = 'acct.signproto.v3'
-const load = (): Store => { try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (r?.signers && r?.slots) return r } catch { /* ignore */ } return { signers: DEFAULT_SIGNERS, slots: DEFAULT_SLOTS, signs: {} } }
-const keep = (s: Store) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignore */ } }
+export const lockedSig = (g?: Sig) => !!g && Date.now() - (g.first ?? g.at) > LOCK_MS
 const uid = () => Math.random().toString(36).slice(2, 8)
 
 /** ตัดขอบว่างรอบลายเซ็นให้พอดีเส้นหมึก (เหลือขอบเล็กน้อย) → ภาพกระชับ วางในช่องลงนามได้พอดีทุกขนาด */
@@ -40,7 +29,7 @@ function trimmed(c: HTMLCanvasElement): string {
 }
 
 /** ช่องเซ็นช่องเดียว (ใหญ่) · onChange ส่งภาพ PNG เมื่อเซ็น / null เมื่อล้าง */
-function Pad({ onChange }: { onChange: (img: string | null) => void }) {
+export function Pad({ onChange }: { onChange: (img: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   useEffect(() => { const g = ref.current!.getContext('2d')!; g.lineWidth = 3; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#0b1f4d' }, [])
@@ -63,7 +52,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const me = getMe()
   const today = todayISO()
   const [m, setM] = useState(() => (Number(today.slice(0, 4)) === year ? monthOf(today) : 1))
-  const [st, setSt] = useState<Store>(load)
+  const board = useSignBoard()
+  const st = board.st
   const [panel, setPanel] = useState<'' | 'name' | 'slot'>('') // แผงเพิ่มชื่อ/ตำแหน่ง (แอดมิน)
   const [msg, setMsg] = useState('')
   const [wk, setWk] = useState('')
@@ -72,16 +62,29 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [img, setImg] = useState<string | null>(null)
   const [padKey, setPadKey] = useState(0)
   const [add, setAdd] = useState('')
+  const [sendWho, setSendWho] = useState('')
+  const [sendSlot, setSendSlot] = useState('')
+  const [sendMsg, setSendMsg] = useState('')
+  const canSend = isAdmin || canWork(3, 'edit') // ส่งลิงก์ได้เฉพาะแอดมินกับเหรัญญิก
   const weeks = sundaysOf(year).filter((d) => monthOf(d) === m)
   const week = weeks.includes(wk) ? wk : (weeks.includes(today) ? today : weeks[0] ?? '')
   const signs = st.signs[week] ?? {}
-  const put = (next: Store) => { setSt(next); keep(next) }
+  const put = board.commit
   const isMine = (s: Signer) => !!me && ((!!s.mid && s.mid === me.id) || (!!me.name && s.name.trim() === me.name.trim()))
   const canUse = (s: Signer) => isMine(s) || isAdmin // แอดมินเซ็นแทนได้ทุกชื่อ · ผู้ใช้อื่นเซ็นได้เฉพาะชื่อตนเอง (ผู้ใช้อื่นเซ็นผ่านลิงก์ — ยังไม่เปิดใช้)
   const signer = st.signers.find((x) => x.id === who)
   const chosen = slotId
   const existing = signer && chosen && signs[chosen]?.by === signer.id ? signs[chosen] : undefined // คนเดียวเซ็นได้หลายตำแหน่ง (เซ็นแทนผู้ที่มาไม่ได้)
   const myLocked = !isAdmin && lockedSig(existing) // แอดมินแก้/ลบ/ปลดล็อกได้เสมอ
+  const sendLink = async () => {
+    const sg = st.signers.find((x) => x.id === sendWho)
+    if (!sg || !sendSlot || !week) return
+    setGrant(sg.id, sendSlot, true)
+    const url = `${location.origin}${location.pathname}#/sign?w=${week}&s=${sendSlot}&u=${sg.id}`
+    const text = `ขอเชิญ ${sg.name} ลงนามในฐานะ “${slotLabel(sendSlot)}” บอร์ดสัปดาห์ ${weekRange(week)}\n${url}`
+    try { if (navigator.share) { await navigator.share({ title: 'ลงนามเอกสารบอร์ด', text }); setSendMsg('✓ ส่งสิทธิ์แล้ว'); return } } catch { /* ยกเลิกการแชร์ → คัดลอกแทน */ }
+    try { await navigator.clipboard.writeText(text); setSendMsg('✓ คัดลอกข้อความ+ลิงก์แล้ว — วางส่งใน LINE ได้เลย') } catch { setSendMsg(text) }
+  }
   /** ผู้ใช้ทั่วไปเซ็นได้เฉพาะตำแหน่งที่แอดมินส่งสิทธิ์ให้ (สัปดาห์นี้ · ชื่อนี้) */
   const granted = (sid: string, slot: string) => isAdmin || !!st.grants?.[week]?.[sid]?.includes(slot)
   const setGrant = (sid: string, slot: string, on: boolean) => { const cur = st.grants?.[week]?.[sid] ?? []; const next = on ? [...new Set([...cur, slot])] : cur.filter((x) => x !== slot); put({ ...st, grants: { ...st.grants, [week]: { ...st.grants?.[week], [sid]: next } } }) }
@@ -140,6 +143,15 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
             <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></SigCtx.Provider></div>
+      {canSend && <details style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
+        <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
+        <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งให้" value={sendWho} onChange={(e) => setSendWho(e.target.value)}><option value="">ส่งให้…</option>{st.signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งในฐานะ" value={sendSlot} onChange={(e) => setSendSlot(e.target.value)}><option value="">ในฐานะ…</option>{st.slots.map((x, i) => <option key={x.id} value={x.id}>{i + 1}. {x.label}</option>)}</select>
+        </div>
+        <button type="button" className="btn btn--gold" style={{ marginTop: 6 }} disabled={!sendWho || !sendSlot} onClick={sendLink}>📤 ส่งลิงก์ (แชร์ไป LINE)</button>
+        {sendMsg && <p role="status" className="small" style={{ margin: '4px 0' }}>{sendMsg}</p>}
+      </details>}
 
       <h3 style={{ margin: '12px 0 4px' }}>เลือกชื่อ · ตำแหน่ง</h3>
       <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'nowrap' }}>
@@ -161,10 +173,6 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         <button type="button" style={ico} disabled={!chosen} aria-label="แก้ชื่อตำแหน่งที่เลือก" title="แก้ตำแหน่ง" onClick={() => { if (!chosen) return; const n = window.prompt('แก้ชื่อตำแหน่ง', slotLabel(chosen)); if (n?.trim()) renameSlot(chosen, n.trim()) }}>✏️</button>
           <button type="button" style={ico} aria-label="เพิ่มตำแหน่ง" title="เพิ่มตำแหน่ง" onClick={addSlot}>＋</button>
           <button type="button" style={ico} disabled={!chosen} aria-label="ลบตำแหน่งที่เลือก" title="ลบตำแหน่ง" onClick={() => { if (chosen) { delSlot(chosen); setSlotId('') } }}>🗑️</button>
-      </div>}
-      {isAdmin && signer && chosen && <div className="row" style={{ gap: 6, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap' }}>
-        <small className="muted">สิทธิ์ให้ผู้ใช้ทั่วไป ({signer.name} → {slotLabel(chosen)}):</small>
-        {st.grants?.[week]?.[signer.id]?.includes(chosen) ? <button type="button" style={ico} onClick={() => setGrant(signer.id, chosen, false)}>✓ ส่งสิทธิ์แล้ว · ยกเลิก</button> : <button type="button" style={ico} onClick={() => setGrant(signer.id, chosen, true)}>📤 ส่งสิทธิ์ตำแหน่งนี้</button>}
       </div>}
       {isAdmin && panel === 'name' && <div className="row" style={{ gap: 6, margin: '6px 0', flexWrap: 'wrap', padding: 6, background: '#f5f7fb', borderRadius: 10 }}>
         <select className="input" style={{ flex: 1 }} aria-label="ดึงชื่อจากรายชื่อในแอป" value={add} onChange={(e) => setAdd(e.target.value)}>
