@@ -6,7 +6,8 @@ import { BoardNotice } from './Record'
 import { SigCtx, SigPickCtx } from '../components/NoticePaper'
 import { canWork, getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
-import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money'
+import { sheetSunday, sundaysOf, todayISO, weekRange } from '../lib/money'
+import WeekBar from '../components/WeekBar'
 
 /**
  * ✍️ เซ็นเอกสารออนไลน์ — “ต้นแบบ (ไกด์)”: เอกสาร = ใบบอร์ดของแต่ละสัปดาห์
@@ -53,7 +54,6 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const mem = useMembers()
   const me = getMe()
   const today = todayISO()
-  const [m, setM] = useState(() => (Number(today.slice(0, 4)) === year ? monthOf(today) : 1))
   const board = useSignBoard()
   const st = board.st
   const signers = useSigners(st.signers)
@@ -71,8 +71,9 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [sendOpen, setSendOpen] = useState(false)
   const canManage = isAdmin || canWork(3, 'edit') // แอดมินกับเหรัญญิก: ส่งลิงก์ · เซ็นแทน · ล้าง/แก้/เซ็นใหม่ทุกตำแหน่ง
   const canSend = canManage
-  const weeks = sundaysOf(year).filter((d) => monthOf(d) === m)
-  const week = weeks.includes(wk) ? wk : (weeks.includes(today) ? today : weeks[0] ?? '')
+  const weeks = sundaysOf(year)
+  const nowWeek = sheetSunday(today)
+  const week = weeks.includes(wk) ? wk : (weeks.includes(nowWeek) ? nowWeek : weeks[0] ?? '')
   const signs = st.signs[week] ?? {}
   const put = board.commit
   const isMine = (s: Signer) => !!me && ((!!s.mid && s.mid === me.id) || (!!me.name && s.name.trim() === me.name.trim()))
@@ -158,14 +159,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack}>‹ กลับ</button>}
       <h2 className="dash__h">✍️ เซ็น/ติดบอร์ด <small className="muted">(ต้นแบบ)</small></h2>
-      <div className="row" style={{ gap: 8, margin: '6px 0' }}>
-        <select className="input" style={{ flex: 1 }} aria-label="เลือกเดือน" value={m} onChange={(e) => { setM(Number(e.target.value)); setWk(''); reset(); setSlotId('') }}>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k} · {monthName(k)}</option>)}
-        </select>
-        <select className="input" style={{ flex: 1 }} aria-label="เลือกสัปดาห์" value={week} onChange={(e) => { setWk(e.target.value); reset(); setSlotId('') }}>
-          {weeks.map((d, i) => <option key={d} value={d}>สัปดาห์ที่ {i + 1} · {weekRange(d)}</option>)}
-        </select>
-      </div>
+      <WeekBar sunday={week} sundays={weeks} onChange={(w) => { setWk(w); reset(); setSlotId('') }} />
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
             {week && <PdfTools compact els={() => pagesFor(week).current.filter(Boolean)} file={weekFileName(week)} title={`บอร์ด ${weekRange(week)} (พร้อมลายเซ็น)`} label="บอร์ดสัปดาห์นี้ พร้อมลายเซ็น" />}
       {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
