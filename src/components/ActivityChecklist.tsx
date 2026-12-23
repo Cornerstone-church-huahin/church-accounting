@@ -72,7 +72,7 @@ export default function ActivityChecklist({ date, slot, text, ns = '', onAdd, ve
               {rec && (rec.photos?.length || rec.checkin) && (
                 <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', marginLeft: 34, marginTop: 4 }}>
                   {rec.photos?.map((p) => <MemberAvatar key={p} path={p} name="📷" size={64} />)}
-                  {(rec.doers?.length || rec.vehicle || rec.place || vehicles) && <small className="muted" style={{ flexBasis: '100%' }}>{rec.doers?.length ? `👥 ${rec.doers.join(', ')}` : ''}{vehicles ? ` · ${actVehicle(rec) === NO_CAR ? '🚫' : '🚗'} ${vehicleLabel(actVehicle(rec))}` : ''}{rec.place ? ` · 📌 ${rec.place}` : ''}{rec.note ? ` · 📝 ${rec.note}` : ''}</small>}
+                  {(rec.doers?.length || rec.vehicle || rec.place || rec.extraCars?.length || vehicles) && <small className="muted" style={{ flexBasis: '100%' }}>{rec.doers?.length ? `👥 ${rec.doers.join(', ')}` : ''}{vehicles ? ` · ${actVehicle(rec) === NO_CAR ? '🚫' : '🚗'} ${vehicleLabel(actVehicle(rec))}` : ''}{rec.extraCars?.map((c) => ` · 🚗+ ${vehicleLabel(c.vehicle)}${c.doers?.length ? ` (👥 ${c.doers.join(', ')})` : ''}`).join('')}{rec.place ? ` · 📌 ${rec.place}` : ''}{rec.note ? ` · 📝 ${rec.note}` : ''}</small>}
                   {rec.checkin && <a className="mini" href={mapsLink(rec.checkin)} target="_blank" rel="noreferrer">📍 เช็คอินแล้ว · เปิดแผนที่</a>}
                   {isAdmin && !rec.qp && <button type="button" className="mini" onClick={() => setFix(rec)}>✎ แก้ (แอดมิน)</button>}
                 </div>)}

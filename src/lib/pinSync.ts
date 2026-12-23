@@ -5,7 +5,7 @@ type Slot = 'เช้า' | 'บ่าย' | 'ค่ำ'
 /** ภาคของวันตามเวลาที่ปักหมุด: ก่อน 12:00 เช้า · ก่อน 18:00 บ่าย · นอกนั้นค่ำ */
 export const slotOfTime = (at: number): Slot => { const h = new Date(at).getHours(); return h < 12 ? 'เช้า' : h < 18 ? 'บ่าย' : 'ค่ำ' }
 const ptsOf = (t: TripLog) => (t.dest ? [{ lat: t.dest.lat, lng: t.dest.lng, name: t.place || t.title, at: t.destAt ?? t.at, by: t.by, photos: t.destPhotos }, ...(t.stops ?? [])] : [])
-const same = (a: ActivityLog, b: ActivityLog) => a.at === b.at && a.by === b.by && a.vehicle === b.vehicle && a.qp === b.qp && (a.photos ?? []).join('|') === (b.photos ?? []).join('|') && a.checkin?.lat === b.checkin?.lat && a.checkin?.lng === b.checkin?.lng && (a.doers ?? []).join('|') === (b.doers ?? []).join('|')
+const same = (a: ActivityLog, b: ActivityLog) => a.at === b.at && a.by === b.by && a.vehicle === b.vehicle && a.qp === b.qp && (a.photos ?? []).join('|') === (b.photos ?? []).join('|') && JSON.stringify(a.extraCars ?? []) === JSON.stringify(b.extraCars ?? []) && a.checkin?.lat === b.checkin?.lat && a.checkin?.lng === b.checkin?.lng && (a.doers ?? []).join('|') === (b.doers ?? []).join('|')
 
 /**
  * ปักหมุดด่วน ⇄ ตารางงาน/การเยี่ยม: ทุกจุดที่ปักหมุดของรอบ (qp) = กิจกรรมที่ “ทำแล้ว” พร้อมเช็คอินในช่วง (เช้า/บ่าย/ค่ำ) ตามเวลา และมีบรรทัดกิจกรรมในแผนของวัน
@@ -20,6 +20,17 @@ export function planPinSync(a: { trips: TripLog[]; acts: ActivityLog[]; plans: V
       if (!line) continue
       const slot = slotOfTime(p.at), id = activityId(t.date, slot, line)
       want.set(id, { id, date: t.date, slot, text: line, by: p.by ?? t.by, at: p.at, ...(t.vehicle ? { vehicle: t.vehicle } : {}), ...(t.riders?.length ? { doers: t.riders } : {}), ...(p.photos?.length ? { photos: p.photos } : {}), checkin: { lat: p.lat, lng: p.lng }, qp: t.id, updated: 0 })
+    }
+  }
+  // รถคันที่สองที่ร่วมเส้นทางเดิม (shareOf) → ผูกเข้ากับกิจกรรมเดียวกัน (ไม่สร้างกิจกรรมซ้ำ)
+  for (const t of a.trips) {
+    if (!t.qp || !t.shareOf || t.deleted || t.date < a.since || !t.vehicle) continue
+    for (const p of ptsOf(t)) {
+      const line = activityLines(p.name)[0]
+      if (!line) continue
+      const w = want.get(activityId(t.date, slotOfTime(p.at - 1000), line))
+      if (!w || w.vehicle === t.vehicle || w.extraCars?.some((c) => c.vehicle === t.vehicle)) continue
+      w.extraCars = [...(w.extraCars ?? []), { vehicle: t.vehicle, ...(t.riders?.length ? { doers: t.riders } : {}) }]
     }
   }
   const have = new Map(a.acts.filter((x) => !x.deleted).map((x) => [x.id, x]))
