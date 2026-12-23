@@ -107,6 +107,13 @@ export default function AppShell() {
     return () => { window.removeEventListener(READONLY_EVENT, on); window.clearTimeout(t) }
   }, [])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  // ลิงก์เซ็นเอกสารที่เปิดบนเครื่องที่ยังไม่ได้เชื่อมต่อ: จำปลายทางไว้ → เชื่อมต่อ/อนุมัติแล้วเปิดหน้าเซ็นให้เลย
+  useEffect(() => {
+    try {
+      if (pathname === '/sign' && !getSync()) localStorage.setItem('acct.pendingSign', location.hash.replace(/^#/, ''))
+      else if (pathname === '/' && getSync() && role !== 'pending' && role !== 'paused') { const t = localStorage.getItem('acct.pendingSign'); if (t) { localStorage.removeItem('acct.pendingSign'); navigate(t, { replace: true }) } }
+    } catch { /* ignore */ }
+  }, [pathname, role, navigate])
   useEffect(() => { installFieldErrors() }, [])
   // ผู้ใช้ที่อนุมัติแล้ว (ไม่ใช่ผู้ดูอย่างเดียว/รออนุมัติ) ดึงรหัส Gemini ร่วมที่แอดมินแชร์ไว้
   const canRead = can(role, 'income') || can(role, 'voucherPay')
