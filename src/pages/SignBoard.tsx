@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BoardNotice } from './Record'
+import { SigCtx } from '../components/NoticePaper'
 import { getMe } from '../lib/access'
 import { useMembers, useRole } from '../lib/members'
 import { monthName, monthOf, sundaysOf, todayISO, weekRange } from '../lib/money'
@@ -24,7 +25,6 @@ const DEFAULT_SIGNERS: Signer[] = Array.from({ length: 8 }, (_, i) => ({ id: `s$
 const KEY = 'acct.signproto.v3'
 const load = (): Store => { try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (r?.signers && r?.slots) return r } catch { /* ignore */ } return { signers: DEFAULT_SIGNERS, slots: DEFAULT_SLOTS, signs: {} } }
 const keep = (s: Store) => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignore */ } }
-const when = (at: number) => new Date(at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' น.'
 const uid = () => Math.random().toString(36).slice(2, 8)
 
 /** ตัดขอบว่างรอบลายเซ็นให้พอดีเส้นหมึก (เหลือขอบเล็กน้อย) → ภาพกระชับ วางในช่องลงนามได้พอดีทุกขนาด */
@@ -81,7 +81,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const signer = st.signers.find((x) => x.id === who)
   const slotOf = (s: Signer) => st.slots.find((x) => signs[x.id]?.by === s.id)?.id
   const mySlot = signer ? slotOf(signer) : undefined
-  const myLocked = !!mySlot && lockedSig(signs[mySlot])
+  const myLocked = !isAdmin && !!mySlot && lockedSig(signs[mySlot]) // แอดมินแก้/ลบ/ปลดล็อกได้เสมอ
   const chosen = slotId || mySlot || ''
   const slotLabel = (id: string) => st.slots.find((x) => x.id === id)?.label ?? id
   const reset = () => { setImg(null); setPadKey((k) => k + 1) }
@@ -94,7 +94,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     if (mySlot && mySlot !== chosen) return setMsg(`ชื่อนี้เซ็นไว้ที่ “${slotLabel(mySlot)}” แล้ว — ลบลายเซ็นเดิมก่อนถ้าจะย้ายตำแหน่ง`)
     setMsg('')
     put({ ...st, signs: { ...st.signs, [week]: { ...signs, [chosen]: { by: signer.id, name: signer.name, img, at: Date.now(), first: signs[chosen]?.first ?? signs[chosen]?.at ?? Date.now() } } } })
-    setSlotId(''); reset(); setMsg('✓ บันทึกลายเซ็นแล้ว (กลับมาแก้ไขซ้ำได้โดยเลือกชื่อเดิม)')
+    setSlotId(''); reset(); setMsg('')
   }
   const removeSig = () => {
     if (!signer || !canUse(signer) || !mySlot) return
@@ -111,8 +111,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const renameSlot = (id: string, label: string) => put({ ...st, slots: st.slots.map((x) => (x.id === id ? { ...x, label } : x)) })
   const delSlot = (id: string) => { if (window.confirm('ลบตำแหน่งนี้? (ลายเซ็นที่เซ็นไว้ในตำแหน่งนี้จะไม่แสดง)')) put({ ...st, slots: st.slots.filter((x) => x.id !== id) }) }
   const addSlot = () => { const l = window.prompt('ชื่อตำแหน่งใหม่'); if (l?.trim()) put({ ...st, slots: [...st.slots, { id: uid(), label: l.trim() }] }) }
-  const unlock = (slot: string) => { if (!isAdmin || !window.confirm(`แอดมินปลดล็อก: ลบลายเซ็นช่อง “${slotLabel(slot)}” เพื่อให้เจ้าของชื่อเซ็นใหม่?`)) return; const { [slot]: _x, ...rest } = signs; void _x; put({ ...st, signs: { ...st.signs, [week]: rest } }) }
-  const done = st.slots.filter((x) => signs[x.id]).length
+  const docSigs: Record<string, { img: string; name: string }> = {}
+  for (const x of st.slots) { const g = signs[x.id]; if (g) docSigs[x.label] = { img: g.img, name: g.name } }
   const ico: React.CSSProperties = { border: '1px solid #c9cfdd', borderRadius: 8, background: '#fff', padding: '1px 6px', cursor: 'pointer', fontSize: 14 }
   const existing = mySlot ? signs[mySlot] : undefined
   return (
@@ -128,7 +128,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         </select>
       </div>
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
-            <div style={{ margin: '6px 0', overflowX: 'auto' }}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></div>
+            <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><BoardNotice key={week} year={year} sunday={week} byCategory noTools /></SigCtx.Provider></div>
 
       <h3 style={{ margin: '12px 0 4px' }}>เลือกชื่อ · ตำแหน่ง</h3>
       <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'nowrap' }}>
@@ -162,7 +162,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       {!isAdmin && <p className="muted small" style={{ margin: '2px 0' }}>เลือกได้เฉพาะชื่อของตนเอง{me ? ` · คุณคือ “${me.name}”` : ''} (ชื่อที่ 🔒 เป็นของผู้อื่น)</p>}
 
       <h3 style={{ margin: '8px 0 4px' }}>เซ็นชื่อ</h3>
-      {existing && <div style={{ margin: '0 0 6px' }}><small className="muted">ลายเซ็นที่บันทึกไว้ ({when(existing.at)}) {myLocked ? ' · 🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้' : ` — เซ็นใหม่แล้วกดบันทึกเพื่อแก้ไข (ภายใน 24 ชม. นับจากเซ็นครั้งแรก)`}</small><br /><img src={existing.img} alt="ลายเซ็นเดิม" style={{ maxHeight: 70, border: '1px solid #ddd', borderRadius: 8, background: '#fff' }} /></div>}
+      {myLocked && <p className="small" style={{ color: '#a4262c', margin: '0 0 6px' }}>🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้ (ติดต่อแอดมินเพื่อปลดล็อก)</p>}
       <Pad key={padKey} onChange={setImg} />
       <div className="row" style={{ gap: 8, margin: '6px 0', flexWrap: 'wrap' }}>
         <button type="button" className="btn btn--gold" disabled={!signer || !canUse(signer) || myLocked} onClick={save}>💾 บันทึก{existing ? ' (แก้ไข)' : ''}</button>
@@ -170,15 +170,6 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       </div>
       {msg && <p role="status" style={{ color: msg.startsWith('✓') ? '#1e7a3c' : '#c0392b', margin: '4px 0' }}>{msg}</p>}
 
-      <h3 style={{ margin: '14px 0 4px' }}>ช่องลงนามของเอกสารนี้ · เซ็นแล้ว <span style={{ color: done === st.slots.length ? '#1e7a3c' : '#a4262c' }}>{done}/{st.slots.length}</span></h3>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }} aria-label="ช่องลงนาม">
-        {st.slots.map((s, i) => { const g = signs[s.id]; const draft = !g && !!signer && chosen === s.id; return (
-          <div key={s.id} style={{ border: `2px ${g ? 'solid #1e7a3c' : draft ? 'solid #b8860b' : 'dashed #999'}`, borderRadius: 12, padding: '8px 6px', textAlign: 'center', background: g ? '#eefaf1' : draft ? '#fff8e1' : '#fff', color: '#14264a' }}>
-            <small className="muted">ช่อง {i + 1}</small>
-            <div style={{ height: 72, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>{g ? <img src={g.img} alt={`ลายเซ็น ${g.name}`} style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain' }} /> : draft && img ? <img src={img} alt="ตัวอย่างลายเซ็น" style={{ maxWidth: '92%', maxHeight: '100%', objectFit: 'contain', opacity: 0.8 }} /> : <span className="muted">รอลงนาม</span>}</div>
-            <div style={{ borderTop: '1px solid #14264a', paddingTop: 2, fontSize: 13 }}>{g ? <b>( {g.name} )</b> : draft ? <b style={{ color: '#b8860b' }}>( {signer!.name} ) · ตัวอย่าง</b> : '( ........ )'}<br />{s.label}{g && <><br /><small>{when(g.at)}{lockedSig(g) ? ' 🔒' : ''}</small></>}{g && isAdmin && <><br /><button type="button" className="mini no-print" onClick={() => unlock(s.id)}>🔓 ปลดล็อก/ลบ</button></>}</div>
-          </div>) })}
-      </div>
 
       </>}
     </div>
