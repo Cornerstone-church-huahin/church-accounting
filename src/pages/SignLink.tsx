@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { BoardNotice } from './Record'
 import { SigCtx } from '../components/NoticePaper'
-import { getMe } from '../lib/access'
+import { canWork, getMe } from '../lib/access'
 import { useRole } from '../lib/members'
 import { useSignBoard } from '../lib/signBoard'
 import { weekRange } from '../lib/money'
@@ -14,7 +14,7 @@ export default function SignLink() {
   const w = q.get('w') ?? '', slotId = q.get('s') ?? '', uid = q.get('u') ?? ''
   const board = useSignBoard()
   const st = board.st
-  const isAdmin = useRole() === 'admin'
+  const isAdmin = useRole() === 'admin' || canWork(3, 'edit') // แอดมิน/เหรัญญิก: แก้/ลบ/เซ็นแทนได้เสมอ
   const me = getMe()
   const [img, setImg] = useState<string | null>(null)
   const [padKey, setPadKey] = useState(0)
