@@ -259,7 +259,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
           if (tlogs.put([copy])) { setCarFor(null); setCarMsg('') } else setCarMsg('บันทึกไม่ได้ (สิทธิ์ไม่พอ)')
         }
         return (
-          <Sheet title="🚗＋ เพิ่มรถอีกคัน (ไปงานเดียวกัน)" onClose={() => { setCarFor(null); setCarMsg('') }}>
+          <Sheet title="🚗＋ เพิ่มรถคันใหม่ในเส้นทางเดิม" onClose={() => { setCarFor(null); setCarMsg('') }}>
             <p className="small" style={{ margin: 0 }}>รอบเดิมใช้ <b>{vehicleLabel(src.vehicle)}</b> — เลือกรถคันที่สอง รถคันที่สองจะ <b>ร่วมเส้นทางเดิม</b> ของรอบนี้ (ระบบจดไว้ว่าใครเป็นคนเพิ่ม) · นับระยะและค่าน้ำมันของรถคันนั้น กิจกรรมไม่ซ้ำ</p>
             <VehicleCards value="" onChange={(id) => void addCar(id)} />
             {carMsg && <p role="status" style={{ color: '#c0392b', margin: 0 }}>{carMsg}</p>}
@@ -319,7 +319,7 @@ export function VisitRoute({ ns = '', byVehicle = false, embedded = false }: { /
                       {' '}<a className="mini" href={mapsLink(s)} target="_blank" rel="noreferrer">แผนที่</a>
                       {adminEdit && s.ref && (() => { const r = s.ref, nm = r.k === 'trip' ? tripPoints(tripOf(r.id) ?? ({} as TripLog))[r.i]?.name ?? '' : s.names.join(', '); return <> <button type="button" className="mini" aria-label="แก้จุด" onClick={() => openEdit(r)}>✎ แก้</button> <button type="button" className="mini" aria-label="ลบจุด" style={{ color: '#c0392b' }} onClick={() => void delPt(r, nm)}>✕ ลบ</button></> })()}
                     </div></li>))}
-                  {byVehicle && vehicleOf(t[0].who) && (adminEdit || canAddCar) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{adminEdit && <><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button></>}{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return canAddCar && r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถอีกคัน</button> : null })()}</li>}
+                  {byVehicle && vehicleOf(t[0].who) && (adminEdit || canAddCar) && <li style={{ marginBottom: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>{adminEdit && <><button type="button" className="btn" onClick={() => openAdd(t, 'continue')}>＋ เพิ่มจุดต่อเนื่อง</button><button type="button" className="btn" onClick={() => openAdd(t, 'new')}>🚩 เริ่มรอบใหม่</button></>}{(() => { const r = [...t].reverse().find((x) => x.ref?.k === 'trip')?.ref; return canAddCar && r?.k === 'trip' && !tripOf(r.id)?.shareOf ? <button type="button" className="btn" onClick={() => setCarFor(r.id)}>🚗＋ เพิ่มรถคันใหม่ในเส้นทางเดิม</button> : null })()}</li>}
                   {church && <li style={LI}><Dot bg="#6b7280">⛪</Dot><div style={{ flex: 1, minWidth: 0 }}>กลับคริสตจักร <small className="muted">· +{km(legs[legs.length - 1].m)}{legs[legs.length - 1].road ? ` · ${mins(legs[legs.length - 1].s)}` : ''}</small></div></li>}
                 </ul>
               </section>
