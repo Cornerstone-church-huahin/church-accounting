@@ -5,7 +5,7 @@ import { BoardNotice } from './Record'
 import { SigCtx } from '../components/NoticePaper'
 import { canWork, getMe } from '../lib/access'
 import { useRole } from '../lib/members'
-import { useSignBoard } from '../lib/signBoard'
+import { useSigners, useSignBoard } from '../lib/signBoard'
 import { weekRange } from '../lib/money'
 import { lockedSig, Pad } from './SignBoard'
 
@@ -15,12 +15,13 @@ export default function SignLink() {
   const w = q.get('w') ?? '', slotId = q.get('s') ?? '', uid = q.get('u') ?? ''
   const board = useSignBoard(4_000)
   const st = board.st
+  const signers = useSigners(st.signers)
   const isAdmin = useRole() === 'admin' || canWork(3, 'edit') // แอดมิน/เหรัญญิก: แก้/ลบ/เซ็นแทนได้เสมอ
   const me = getMe()
   const [img, setImg] = useState<string | null>(null)
   const [padKey, setPadKey] = useState(0)
   const [msg, setMsg] = useState('')
-  const signer = st.signers.find((x) => x.id === uid)
+  const signer = signers.find((x) => x.id === uid)
   const slot = st.slots.find((x) => x.id === slotId)
   if (!w || !signer || !slot) return <p className="empty">ลิงก์ไม่ถูกต้องหรือหมดอายุ — ขอลิงก์ใหม่จากแอดมิน/เหรัญญิก</p>
   const mine = !!me && ((!!signer.mid && signer.mid === me.id) || (!!me.name && signer.name.trim() === me.name.trim()))

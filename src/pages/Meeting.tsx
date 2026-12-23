@@ -25,8 +25,8 @@ import DocLibrary from '../components/DocLibrary'
 import FoodRoster from '../components/FoodRoster'
 import WorkCalendar from '../components/WorkCalendar'
 import MediaPlan from '../components/MediaPlan'
-import { can, isRegistryHelper, myWorks } from '../lib/access'
-import { useRole } from '../lib/members'
+import { can, getMe, isRegistryHelper, myWorks } from '../lib/access'
+import { useMembers, useRole } from '../lib/members'
 import { canRole, canWork, myRole } from '../lib/access'
 import { useYear } from '../lib/year'
 import AccountTabs from '../components/AccountTabs'
@@ -293,13 +293,17 @@ function MeetingRoom() {
 function Hub({ home }: { home?: boolean }) {
   const role = useRole()
   const works = myWorks()
+  const mem = useMembers()
+  const meId = getMe()?.id
+  const iAmSigner = !!meId && mem.members.some((x) => x.id === meId && x.signer && !x.deleted) // แอดมินเปิด “ผู้เซ็น” ให้ → มีปุ่มเซ็น/ติดบอร์ดหน้าแรก
   // ผู้ดูแลงานเดียว: เข้าหน้าแรกแล้วเข้าห้องงานของตัวเองทันที (ไม่ผ่านหน้า "ห้องทำงานคริสตจักร" ที่เป็นของแอดมิน/หลายงาน)
   const shown = visibleWorks(works, { all: role === 'admin' || can(role, 'detail'), admin: role === 'admin' })
-  if (works.length === 1 && shown.length === 1) return <Navigate to={`/meeting/${works[0]}`} replace />
+  if (works.length === 1 && shown.length === 1 && !iAmSigner) return <Navigate to={`/meeting/${works[0]}`} replace />
   return (
     <div className={home ? `hubhome${can(role, 'settings') ? ' hubhome--cal' : ''}` : undefined}>
       <div className="page-head"><h1>🧑‍🤝‍🧑 ห้องทำงานคริสตจักร</h1>{can(role, 'settings') && <AnnounceAdmin />}<Link to="/meeting/notes" className="topbar__go" aria-label="บันทึกโน้ต" title="บันทึกโน้ต"><IconNote /></Link></div>
       {home && can(role, 'settings') && <CalToggle n={1} />}
+      {home && iAmSigner && <Link to="/signs" className="btile btile--fund" style={{ display: 'block', textAlign: 'center', margin: '8px 0', padding: '14px' }}><b>✍️ เซ็น/ติดบอร์ด</b><br /><small>เอกสารที่รอให้ท่านเซ็น</small></Link>}
       {home && <BalanceStrip compact />}
       <p className="home-label">เลือกแท็บ <span>(ทุกงานมีปุ่ม “ตารางงาน” ไว้บนสุด · งานเหรัญญิกและงานทะเบียนพร้อมใช้ · งานอื่นมีแท็บ 1–6 รอพัฒนา)</span></p>
       <nav className={`balance-tiles${home ? ' hubgrid' : ''}`} aria-label="โหมดประชุม แท็บ 1 ถึง 18">

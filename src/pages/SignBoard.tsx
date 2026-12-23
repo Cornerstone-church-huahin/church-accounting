@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSignBoard, type Sig, type Signer } from '../lib/signBoard'
+import { useSigners, useSignBoard, type Sig, type Signer } from '../lib/signBoard'
 import PdfTools from '../components/PdfTools'
 import { weekFileName } from '../lib/boardName'
 import { BoardNotice } from './Record'
@@ -56,6 +56,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [m, setM] = useState(() => (Number(today.slice(0, 4)) === year ? monthOf(today) : 1))
   const board = useSignBoard()
   const st = board.st
+  const signers = useSigners(st.signers)
   const [panel, setPanel] = useState<'' | 'name' | 'slot'>('') // แผงเพิ่มชื่อ/ตำแหน่ง (แอดมิน)
   const [msg, setMsg] = useState('')
   const [wk, setWk] = useState('')
@@ -76,7 +77,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const put = board.commit
   const isMine = (s: Signer) => !!me && ((!!s.mid && s.mid === me.id) || (!!me.name && s.name.trim() === me.name.trim()))
   const canUse = (s: Signer) => isMine(s) || canManage // แอดมินเซ็นแทนได้ทุกชื่อ · ผู้ใช้อื่นเซ็นได้เฉพาะชื่อตนเอง (ผู้ใช้อื่นเซ็นผ่านลิงก์ — ยังไม่เปิดใช้)
-  const signer = st.signers.find((x) => x.id === who)
+  const signer = signers.find((x) => x.id === who)
   const chosen = slotId
   const existing = signer && chosen && signs[chosen]?.by === signer.id ? signs[chosen] : undefined // คนเดียวเซ็นได้หลายตำแหน่ง (เซ็นแทนผู้ที่มาไม่ได้)
   const myLocked = !canManage && lockedSig(existing) // แอดมินแก้/ลบ/ปลดล็อกได้เสมอ
@@ -89,7 +90,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [popKey, setPopKey] = useState(0)
   const pickSlot = (label: string) => { const sl = st.slots.find((x) => x.label === label); if (!sl) return; setPop(sl.id); setPopWho(signs[sl.id]?.by ?? who ?? ''); setPopImg(null); setPopKey((k) => k + 1) }
   const popSave = () => {
-    const sg = st.signers.find((x) => x.id === popWho)
+    const sg = signers.find((x) => x.id === popWho)
     if (!pop || !sg) return window.alert('เลือกชื่อผู้ลงนามก่อน')
     if (!popImg) return window.alert('เซ็นชื่อในช่องก่อน แล้วกดบันทึก')
     put({ ...st, signs: { ...st.signs, [week]: { ...signs, [pop]: { by: sg.id, name: sg.name, img: popImg, at: Date.now(), first: signs[pop]?.by === sg.id ? (signs[pop].first ?? signs[pop].at) : Date.now() } } } })
@@ -101,7 +102,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     put({ ...st, signs: { ...st.signs, [week]: rest } }); setPop(null)
   }
   const sendLink = async () => {
-    const sg = st.signers.find((x) => x.id === sendWho)
+    const sg = signers.find((x) => x.id === sendWho)
     if (!sg || !sendSlot || !week) return
     setGrant(sg.id, sendSlot, true)
     const url = `${location.origin}${location.pathname}#/sign?w=${week}&s=${sendSlot}&u=${sg.id}`
@@ -172,7 +173,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       {canSend && <details open={sendOpen} onToggle={(e) => setSendOpen((e.target as HTMLDetailsElement).open)} style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
         <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
         <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งให้" value={sendWho} onChange={(e) => setSendWho(e.target.value)}><option value="">ส่งให้…</option>{st.signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งให้" value={sendWho} onChange={(e) => setSendWho(e.target.value)}><option value="">ส่งให้…</option>{signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งในฐานะ" value={sendSlot} onChange={(e) => setSendSlot(e.target.value)}><option value="">ในฐานะ…</option>{st.slots.map((x, i) => <option key={x.id} value={x.id}>{i + 1}. {x.label}</option>)}</select>
         </div>
         <button type="button" className="btn btn--gold" style={{ marginTop: 6 }} disabled={!sendWho || !sendSlot} onClick={sendLink}>📤 ส่งลิงก์ (แชร์ไป LINE)</button>
@@ -183,7 +184,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'nowrap' }}>
         <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ชื่อผู้ลงนาม" value={who} onChange={(e) => { setWho(e.target.value); setSlotId(''); reset(); setMsg('') }}>
           <option value="">— เลือกชื่อ —</option>
-          {st.signers.map((s) => <option key={s.id} value={s.id} disabled={!canUse(s)}>{s.name}{isMine(s) ? ' (คุณ)' : canUse(s) ? '' : ' 🔒'}</option>)}
+          {signers.map((s) => <option key={s.id} value={s.id} disabled={!canUse(s)}>{s.name}{isMine(s) ? ' (คุณ)' : canUse(s) ? '' : ' 🔒'}</option>)}
         </select>
         <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ตำแหน่ง" disabled={!signer && !canManage} value={chosen} onChange={(e) => { setSlotId(e.target.value); setMsg('') }}>
           <option value="">— เลือกตำแหน่ง —</option>
@@ -203,7 +204,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       {isAdmin && panel === 'name' && <div className="row" style={{ gap: 6, margin: '6px 0', flexWrap: 'wrap', padding: 6, background: '#f5f7fb', borderRadius: 10 }}>
         <select className="input" style={{ flex: 1 }} aria-label="ดึงชื่อจากรายชื่อในแอป" value={add} onChange={(e) => setAdd(e.target.value)}>
           <option value="">ดึงชื่อจากรายชื่อในแอป…</option>
-          {mem.members.filter((x) => !x.deleted && !st.signers.some((y) => y.mid === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          {mem.members.filter((x) => !x.deleted && !signers.some((y) => y.mid === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
         <button type="button" style={ico} disabled={!add} onClick={() => { const x = mem.members.find((y) => y.id === add); if (x) addSigner(x.name, x.id); setAdd(''); setPanel('') }}>เพิ่ม</button>
         <button type="button" style={ico} onClick={() => { const n = window.prompt('พิมพ์ชื่อผู้ลงนาม'); if (n) { addSigner(n); setPanel('') } }}>พิมพ์ชื่อเอง</button>
@@ -226,7 +227,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
         <div style={{ background: '#fff', borderRadius: '16px 16px 0 0', padding: 14, width: '100%', maxWidth: 560, maxHeight: '90dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}><b style={{ fontSize: 17 }}>✍️ {slotLabel(pop)}</b><button type="button" className="mini" onClick={() => setPop(null)}>✕ ปิด</button></div>
           {signs[pop] ? <p style={{ margin: '6px 0' }}>ลงนามแล้วโดย <b>{signs[pop].name}</b><br /><img src={signs[pop].img} alt="ลายเซ็นปัจจุบัน" style={{ maxHeight: 60, border: '1px solid #ddd', borderRadius: 8 }} /></p> : <p className="muted" style={{ margin: '6px 0' }}>ยังไม่มีลายเซ็นในตำแหน่งนี้</p>}
-          <select className="input" aria-label="ชื่อผู้ลงนาม" value={popWho} onChange={(e) => setPopWho(e.target.value)}><option value="">— เลือกชื่อผู้เซ็น —</option>{st.signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select className="input" aria-label="ชื่อผู้ลงนาม" value={popWho} onChange={(e) => setPopWho(e.target.value)}><option value="">— เลือกชื่อผู้เซ็น —</option>{signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
           <p className="muted small" style={{ margin: '6px 0 2px' }}>เซ็นใหม่ในช่องด้านล่าง (ทับลายเซ็นเดิม)</p>
           <Pad key={popKey} onChange={setPopImg} />
           <div className="row" style={{ gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
