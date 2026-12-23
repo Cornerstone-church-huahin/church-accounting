@@ -2008,6 +2008,7 @@ a.healthact { color: #b3261e; }
 /* บอร์ดรายเดือน/รายปี: ปุ่มบันทึกกว้าง 2 ช่อง → 4 แถวพอดีจอ */
 .exttab--cat { background: #b45309; }
 .exttab--mb { background: #0f6e66; }
+.exttab--sign { background: #6b2d8f; }
 .exttab--yb { background: #5b3a8c; }
 .home--work .stepbtn { min-height: 3.2rem; }
 .home--work .stepbtn small { font-size: clamp(0.54rem, 2.4vw, 0.66rem); }
