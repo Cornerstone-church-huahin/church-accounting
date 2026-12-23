@@ -86,8 +86,6 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
                 {(noteOf(j) || j.who) && <span style={{ display: 'block', fontSize: COL2_FS, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{noteOf(j)}{noteOf(j) && j.who ? ' · ' : ''}{j.who ? `👤 ${j.who}` : ''}</span>}
               </button>
               {j.steps >= 5 && !!(j.postLink || j.postFiles?.length) && <button type="button" className="mini no-print" aria-label={`หลักฐานโพสต์ ${j.title}`} style={{ marginTop: 4 }} onClick={() => setProof(j)}>📎 ({(j.postFiles?.length ?? 0) + (j.postLink ? 1 : 0)})</button>}
-              {canEdit && isCt(j) && ctK(j) >= 2 && ctK(j) === slots && <button type="button" className="mini no-print" aria-label={`ลบ ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบ “${j.title}” ออกจากทุกเดือน?`)) store.remove(`mj-cname-${slots}`) }}>🗑 ลบ</button>}
-              {canEdit && !isFixed(j) && <button type="button" className="mini no-print" aria-label={`ลบงาน ${j.title}`} style={{ marginTop: 4 }} onClick={() => { if (window.confirm(`ลบงาน “${j.title || 'ไม่มีชื่อ'}” ?`)) store.remove(j.id) }}>🗑 ลบ</button>}
             </td>
             {MEDIA_STEPS.map((s, i) => {
               const done = j.steps > i, next = j.steps === i, locked = i < lockOf(j)
@@ -172,12 +170,12 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
         </Sheet>)}
       {roomsOpen && <RoomsSheet items={lines.items.filter((x) => !x.deleted)} onClose={() => setRoomsOpen(false)} onSave={(list, removed) => { const ok = lines.put(list) && removed.every((id) => lines.remove(id)); if (ok) setRoomsOpen(false) }} />}
       {proof && <PostProof job={proof} canEdit={canEdit} onClose={() => setProof(null)} onSave={(j) => { if (store.put([{ ...j, updated: 0 }])) setProof(null) }} />}
-      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} />}
+      {form && <JobForm job={form} isNew={!store.items.some((x) => x.id === form.id && !x.deleted) && !isFixed(form)} weeks={weeks} canEdit={canEdit} onClose={() => setForm(null)} onSave={(j) => { if (saveJob(j)) setForm(null) }} onDelete={(id) => { if (window.confirm('ลบงานนี้?') && store.remove(id)) setForm(null) }} onDeleteSlot={isCt(form) && ctK(form) >= 2 && ctK(form) === slots ? () => { if (window.confirm(`ลบ “${form.title}” ออกจากทุกเดือน?`) && store.remove(`mj-cname-${slots}`)) setForm(null) } : undefined} />}
     </section>
   )
 }
 
-function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { job: MediaJob; isNew: boolean; weeks: string[]; canEdit: boolean; onClose: () => void; onSave: (j: MediaJob) => void; onDelete: (id: string) => void }) {
+function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete, onDeleteSlot }: { onDeleteSlot?: () => void; job: MediaJob; isNew: boolean; weeks: string[]; canEdit: boolean; onClose: () => void; onSave: (j: MediaJob) => void; onDelete: (id: string) => void }) {
   const [t, setT] = useState<MediaJob>(() => ({ ...job, note: noteOf(job) || undefined }))
   return (
     <Sheet title={isNew ? 'เพิ่มงานมีเดีย' : 'แก้งานมีเดีย'} onClose={onClose}>
@@ -194,6 +192,7 @@ function JobForm({ job, isNew, weeks, canEdit, onClose, onSave, onDelete }: { jo
       <p className="small muted" style={{ margin: 0 }}>ติ๊กขั้นตอน (ข้อมูล จัดทำ ส่งงาน อนุมัติ Line Page) ที่ตารางโดยตรง</p>
       {canEdit && <button type="button" className="btn btn--gold btn--block" disabled={!t.title.trim()} onClick={() => onSave({ ...t, title: t.title.trim(), updated: 0 })}>✓ บันทึก</button>}
       {canEdit && !isNew && !isFixed(t) && <button type="button" className="btn btn--danger btn--block" onClick={() => onDelete(t.id)}>🗑 ลบงานนี้</button>}
+      {canEdit && onDeleteSlot && <button type="button" className="btn btn--danger btn--block" onClick={onDeleteSlot}>🗑 ลบคอนเทนต์นี้ (ออกจากทุกเดือน)</button>}
     </Sheet>
   )
 }
