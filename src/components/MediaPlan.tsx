@@ -7,7 +7,7 @@ import { compressImage } from '../lib/image'
 import { cacheImage, cachedImage } from '../lib/imageCache'
 import { useMediaJobs, useMediaLines } from '../lib/data'
 import { useRole } from '../lib/members'
-import { isLineUrl, MEDIA_STEPS, prepWednesday, progress, sundaysOf, tapStep } from '../lib/mediaPlan'
+import { isLineUrl, MEDIA_STEPS, progress, sundaysOf, tapStep } from '../lib/mediaPlan'
 import { addDays, be, fmtDate, monthName, newId, todayISO } from '../lib/money'
 import type { MediaJob, MediaLine } from '../lib/types'
 
@@ -57,7 +57,7 @@ export default function MediaPlan({ canEdit }: { canEdit: boolean }) {
   const jobs = useMemo(() => store.items.filter((x) => !x.deleted && x.month === month), [store.items, month])
   const weeks = sundaysOf(cur.y, cur.m)
   const fixedGone = (id: string) => store.items.some((x) => x.id === id && x.deleted && x.month === month) // แถวประจำสัปดาห์ที่ผู้ใช้ลบแล้ว (เก็บเป็นรายการลบ ไม่สร้างกลับมาเอง)
-  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', prepWednesday(cur.y, cur.m)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].filter(([id]) => !fixedGone(id)).map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
+  const fixedOf = (week: string): MediaJob[] => [[FIX_SERVE(week), 'โพสต์ตารางรับใช้', addDays(week, -4)], [FIX_SUN(week), 'โพสต์การนมัสการ', week]].filter(([id]) => !fixedGone(id)).map(([id, title, due]) => { const st = jobs.find((j) => j.id === id); return { ...(st ?? { id, month, week, steps: 0, updated: 0 }), title, due, steps: Math.max(st?.steps ?? 0, lockOf({ id })) } as MediaJob }) // กำหนดเสร็จคำนวณใหม่เสมอ
   const tpls = store.items.filter((x) => !x.deleted && x.id.startsWith('mj-cname-')) // ชื่อคอนเทนต์ (ใช้ซ้ำทุกเดือน)
   const slots = Math.max(1, ...tpls.map((x) => Number(x.id.slice(9)) || 1))
   const ctName = (k: number) => tpls.find((x) => x.id === `mj-cname-${k}`)?.title || `คอนเทนต์ที่ ${k}`
