@@ -1,20 +1,23 @@
 import { useMemo, useState } from 'react'
 import Sheet from './Sheet'
-import { useChurchMembers, useDonors } from '../lib/data'
+import { useChurchMembers, useDonorExts, useDonors } from '../lib/data'
 import { newId } from '../lib/money'
 
 const clean = (s: string) => s.replace(/^place:/, '').trim()
-export interface DonorRef { id: string; name: string; nick?: string; from: 'donor' | 'member' }
+export interface DonorRef { id: string; name: string; nick?: string; from: 'donor' | 'member' | 'ext'; code?: string }
 
 /** รายชื่อผู้ถวายทั้งหมด = ผู้ถวายที่เพิ่มเอง + ทะเบียนสมาชิก (ถ้าเครื่องนี้เห็นทะเบียน) · ใช้ id เดียวกับที่เก็บใน IncomeEntry.donorId */
 export function useDonorDirectory() {
-  const ds = useDonors(), ms = useChurchMembers()
+  const ds = useDonors(), ms = useChurchMembers(), xs = useDonorExts()
   const list = useMemo<DonorRef[]>(() => [
     ...ds.items.filter((d) => !d.deleted).map((d) => ({ id: d.id, name: clean(d.name), nick: d.nick, from: 'donor' as const })),
-    ...ms.items.filter((m) => !m.deleted && clean(m.name)).map((m) => ({ id: m.id, name: clean(m.name), nick: m.nick, from: 'member' as const })),
-  ], [ds.items, ms.items])
+    ...ms.items.filter((m) => !m.deleted && clean(m.name)).map((m) => ({ id: m.id, name: clean(m.name), nick: m.nick, from: 'member' as const, code: (m.code ?? '').trim() || undefined })),
+    ...xs.items.filter((x) => !x.deleted && clean(x.name)).map((x) => ({ id: x.id, name: clean(x.name), from: 'ext' as const, code: x.code })),
+  ], [ds.items, ms.items, xs.items])
+  /** รหัสสมาชิก/รหัสผู้ถวายภายนอกของประวัติเดิม → ชื่อในระบบปัจจุบัน (ชื่อใหม่ชนะชื่อเก่าเสมอ) */
+  const byCode = (code: string) => list.find((x) => x.code === code)
   const nameOf = (id?: string) => (id ? list.find((x) => x.id === id)?.name ?? '' : '')
-  return { list, nameOf, add: (name: string, extra?: { nick?: string; tel?: string }) => { const id = newId('dn'); const ok = ds.put([{ id, updated: 0, name: name.trim(), ...(extra?.nick ? { nick: extra.nick } : {}), ...(extra?.tel ? { tel: extra.tel } : {}) }]); return ok ? id : null } }
+  return { list, nameOf, byCode, add: (name: string, extra?: { nick?: string; tel?: string }) => { const id = newId('dn'); const ok = ds.put([{ id, updated: 0, name: name.trim(), ...(extra?.nick ? { nick: extra.nick } : {}), ...(extra?.tel ? { tel: extra.tel } : {}) }]); return ok ? id : null } }
 }
 
 /** ช่องเลือกผู้ถวายในฟอร์มรายรับ: แตะ → ป๊อปอัพค้นหา เลือก หรือเพิ่มชื่อใหม่ (เก็บไว้ใช้ครั้งต่อไป/แดชบอร์ดผู้ถวาย) */
@@ -40,7 +43,7 @@ export default function DonorPicker({ value, onChange }: { value: string; onChan
           {msg && <p className="err">{msg}</p>}
           {q.trim() && !exact && <button type="button" className="btn btn--gold btn--block" style={{ marginBottom: 8 }} onClick={addNew}>➕ เพิ่มชื่อ “{q.trim()}” เป็นผู้ถวายใหม่</button>}
           {found.length === 0 && <p className="muted">ยังไม่มีรายชื่อ — พิมพ์ชื่อแล้วกดเพิ่ม</p>}
-          {found.map((x) => <button key={x.id} type="button" className="btn btn--block" style={{ textAlign: 'left', marginBottom: 6, borderColor: x.id === value ? '#1a56db' : undefined }} onClick={() => pick(x.id)}><b>{x.name}</b>{x.nick ? ` (${x.nick})` : ''}{x.from === 'member' && <small className="muted"> · ทะเบียนสมาชิก</small>}</button>)}
+          {found.map((x) => <button key={x.id} type="button" className="btn btn--block" style={{ textAlign: 'left', marginBottom: 6, borderColor: x.id === value ? '#1a56db' : undefined }} onClick={() => pick(x.id)}><b>{x.name}</b>{x.nick ? ` (${x.nick})` : ''}{x.from === 'member' && <small className="muted"> · ทะเบียนสมาชิก</small>}{x.from === 'ext' && <small className="muted"> · ผู้ถวายภายนอก</small>}</button>)}
         </Sheet>
       )}
     </div>

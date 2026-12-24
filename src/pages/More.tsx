@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { can, canWork, isWorkStaffOnly } from '../lib/access'
+import { can, isWorkStaffOnly } from '../lib/access'
 import { useRole } from '../lib/members'
 
 export default function More() {
@@ -11,7 +11,6 @@ export default function More() {
     { to: '/budget', icon: '📊', title: 'งบประมาณรายปี', sub: 'แยกหมวด ปรับเพิ่มลด ประวัติ งบฉุกเฉิน', show: true },
     { to: '/reports', icon: '🖨️', title: 'รายงาน (สัปดาห์ · เดือน · ปี)', sub: 'กราฟแท่ง พิมพ์ติดประกาศพร้อมช่องเซ็นชื่อ', show: true },
     { to: '/rounds/statement', icon: '🏦', title: 'เทียบสเตตเมนต์ธนาคาร', sub: 'อัปโหลดไฟล์ จับคู่กับยอดฝากและรายจ่าย', show: can(role, 'detail') },
-    { to: '/donors', icon: '👤', title: 'ผู้ถวาย', sub: 'รายชื่อผู้ถวาย ยอดรวม และประวัติเรียงตามวันที่', show: can(role, 'settings') || canWork(3, 'view') },
     { to: '/members', icon: '👥', title: 'สมาชิก', sub: 'ทะเบียนรายชื่อ ข้อมูลรายคน ตรวจคุณสมบัติ ลงชื่อนมัสการ', show: can(role, 'detail') },
   ]
   return (
