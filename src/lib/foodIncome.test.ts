@@ -14,3 +14,17 @@ describe('รายรับถวายอาหารแบบโอน', () =
     expect(b1.fundTotal - b0.fundTotal).toBe(0)
   })
 })
+
+import { splitByChannel } from './boardGroup'
+describe('แยกช่องทาง ตู้ถวาย/เงินสด/โอน', () => {
+  it('เงินสดส่งมอบแยกจากตู้ถวาย ยอดรวมเท่าเดิม', () => {
+    const r = { key: 'tt2', label: 'ประจำสัปดาห์', cashN: 2, cash: 15000, trN: 1, tr: 2000, amt: 17000, handN: 1, hand: 10000 }
+    const o = splitByChannel([r])
+    expect(o.map((x) => x.label)).toEqual(['ประจำสัปดาห์ (ตู้ถวาย)', 'ประจำสัปดาห์ (เงินสด)', 'ประจำสัปดาห์ (โอน)'])
+    expect(o.map((x) => x.amt)).toEqual([5000, 10000, 2000])
+  })
+  it('ข้อมูลเดิมที่ไม่มี hand = ตู้ถวายเหมือนเดิม', () => {
+    const o = splitByChannel([{ key: 'a', label: 'ก', cashN: 1, cash: 100, trN: 0, tr: 0, amt: 100 }])
+    expect(o.map((x) => x.label)).toEqual(['ก (ตู้ถวาย)'])
+  })
+})

@@ -96,6 +96,8 @@ export interface IncomeEntry extends SharedItem {
   typeId: string
   amount: number
   method: Method
+  /** true = เงินสดที่ส่งมอบโดยตรง (ไม่ได้หยอดตู้ถวาย) — ใช้เมื่อ method = cash · ว่าง = ตู้ถวาย (ข้อมูลเดิม) */
+  hand?: boolean
   /** เลขอ้างอิงการโอน (ถ้าเป็นเงินโอน) */
   ref?: string
   accountId?: string
