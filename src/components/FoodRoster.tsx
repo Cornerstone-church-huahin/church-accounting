@@ -87,7 +87,7 @@ export default function FoodRoster() {
     const recvDate = prev?.x.date ?? todayISO()
     const store = stores.find((st) => st === (Number(recvDate.slice(0, 4)) === new Date().getFullYear() + 1 ? incB : incA)) ?? incA
     if (!empty && way === 'transfer' && status === 'paid' && amt > 0) {
-      const entry: IncomeEntry = { id: incId(date), updated: 0, date: recvDate, typeId: 'tt5', amount: amt, method: 'transfer', note: `จากตารางถวายอาหาร · วันอาทิตย์ที่ ${shortThaiDate(date)}${donor.trim() ? ` · ${donor.trim()}` : ''}`, source: 'manual' }
+      const entry: IncomeEntry = { id: incId(date), updated: 0, date: recvDate, typeId: 'tt5', amount: amt, method: 'transfer', note: `${donor.trim()} ถวายอาหาร${occasion.trim() ? ` ${occasion.trim()}` : ''}`.trim(), source: 'manual' }
       ok = store.put([entry]) && ok
       if (store.items.some((x) => !x.deleted && x.id !== incId(date) && x.date === recvDate && x.amount === amt && x.typeId === 'tt5')) incNote = ' ⚠️ มีรายรับอาหารยอดและวันเดียวกันอยู่แล้ว ตรวจว่าไม่ซ้ำ'
     } else ok = drop(date) && ok
