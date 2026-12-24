@@ -118,7 +118,7 @@ function SigRow({ labels }: { labels: string[] }) {
         <div key={l} data-sigpick={pick ? '1' : undefined} role={pick ? 'button' : undefined} tabIndex={pick ? 0 : undefined} onClick={pick ? () => pick(l) : undefined} onKeyDown={pick ? (e) => { if (e.key === 'Enter') pick(l) } : undefined} style={{ textAlign: 'center', ...(pick ? { cursor: 'pointer', outline: '1.5px dashed #b8860b', outlineOffset: 2, borderRadius: 4 } : {}) }}>
           <div style={{ height: sigs[l] ? 42 : 30, borderBottom: '1px solid #000', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>{sigs[l] && <img src={sigs[l].img} alt={`ลายเซ็น ${sigs[l].name}`} style={{ maxWidth: '85%', maxHeight: 40, objectFit: 'contain' }} />}</div>
           <div style={{ marginTop: 2 }}>{sigs[l] ? <b>( {sigs[l].name} )</b> : '( ........................................ )'}</div>
-          <b>{l === 'ผู้ถอนและนำจ่าย' ? 'ผู้ถอนเงิน คนที่ 2 และนำจ่าย' : l}</b>
+          <b>{l === 'ผู้ถอนและนำจ่าย' ? 'ผู้ถอนร่วม คนที่ 2 และนำจ่าย' : l === 'ผู้ถอนเงิน คนที่ 1' ? 'ผู้ถอนร่วม คนที่ 1' : l}</b>
         </div>
       ))}
     </div>
