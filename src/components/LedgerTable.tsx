@@ -10,7 +10,7 @@ export default function LedgerTable({ band, labels, rows, total, tone, minRows =
     <div className={`ledger${tone ? ` ledger--${tone}` : ''}`} style={{ overflowX: 'auto' }}>
       {band && <div className="ledger__band">{band}</div>}
       <table className="tbl tbl--paper" aria-label={band ?? total} style={{ tableLayout: 'fixed' }}>
-        <colgroup><col style={{ width: '5%' }} /><col style={{ width: pendingCol ? '27%' : '31%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} />{pendingCol && <col style={{ width: '11%' }} />}<col style={{ width: pendingCol ? '12%' : '14%' }} /></colgroup>
+        <colgroup><col style={{ width: '5%' }} /><col style={{ width: pendingCol ? '33%' : '38%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} /><col style={{ width: '7%' }} /><col style={{ width: '11%' }} />{pendingCol && <col style={{ width: '10%' }} />}<col style={{ width: pendingCol ? '11%' : '12%' }} /></colgroup>
         <thead><tr><th>No.</th><th>{labels[0]}</th><th className="num">{labels[1]}</th><th className="num">จำนวนเงิน</th><th className="num vthick">{labels[2]}</th><th className="num">จำนวนเงิน</th>{pendingCol && <th className="num">ค้างจ่าย</th>}<th className="num">รวม</th></tr></thead>
         <tbody>
           {n === 0 && <tr><td colSpan={pendingCol ? 8 : 7} className="muted" style={{ textAlign: 'center' }}>ยังไม่มีรายการในช่วงนี้</td></tr>}

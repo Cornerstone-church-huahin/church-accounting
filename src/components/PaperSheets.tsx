@@ -417,7 +417,7 @@ export function IncomeSummaryPaper({ church, rows, heading, pagesRef, note, fund
           <>
             <PaperHead church={church} title="ใบบันทึกการถวาย" sub={`${heading}${pages.length > 1 ? ` · แผ่นที่ ${pi + 1}/${pages.length}` : ''}`} compact />
             <table className="sheetpaper sheetpaper--land tkind-in" aria-label="สรุปรายรับ (ใบบันทึกการถวาย)">
-              <colgroup><col style={{ width: '6%' }} /><col style={{ width: '34%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '12%' }} /></colgroup>
+              <colgroup><col style={{ width: '5%' }} /><col style={{ width: '42%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '12%' }} /></colgroup>
               <thead><tr><th>No.</th><th>รายการ</th><th>จำนวนซอง</th><th>จำนวนเงิน</th><th>จำนวนโอน</th><th>จำนวนเงิน</th><th>รวม</th></tr></thead>
               <tbody>
                 {Array.from({ length: ROWS }, (_, i) => {
