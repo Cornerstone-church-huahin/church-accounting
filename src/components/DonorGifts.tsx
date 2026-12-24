@@ -5,7 +5,8 @@ import Sheet from './Sheet'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
-import { useChurchMembers, useDonorExts, useDonorGifts, useIncome, useLoans } from '../lib/data'
+import { useChurchMembers, useDonorExts, useDonorGifts, useFoodSlots, useIncome, useLoans } from '../lib/data'
+import { useDonorDirectory } from './DonorPicker'
 import { GIFT_KINDS, checkImport, parseImportText, giftId, projectTotals, guessKind, isMonthlyGiver, kindInfo, missingMonths, missingWeeks, parseGiftLines } from '../lib/donorGifts'
 import { useRole } from '../lib/members'
 import { be, fmtBaht, fmtDate, monthName, todayISO, weekRange } from '../lib/money'
@@ -27,6 +28,9 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [tab, setTab] = useState<'rec' | 'mem' | 'rep'>('mem')
   const [editExt, setEditExt] = useState(false)
   const income = useIncome(year)
+  const incPrev = useIncome(year - 1), incNext = useIncome(year + 1)
+  const food = useFoodSlots()
+  const dir = useDonorDirectory()
   const loans = useLoans()
   const [code, setCode] = useState('')
   const [codeText, setCodeText] = useState('')
@@ -34,7 +38,24 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [paste, setPaste] = useState(false)
   const [msg, setMsg] = useState('')
 
-  const all = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
+  const old = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
+  /** รายรับจริงที่เลือกชื่อผู้ถวาย + ถวายอาหารเงินสดที่จ่ายแล้ว → แสดงต่อท้ายประวัติเดิมในหน้านี้ (รายรับจริงนับในยอดที่หน้ารายรับอยู่แล้ว · หน้านี้ไม่คำนวณเอง) */
+  const live = useMemo(() => {
+    const codeOf = (id: string) => { const p = dir.list.find((x) => x.id === id); return p?.code ?? `${p?.from === 'donor' ? 'D' : 'M'}:${id}` }
+    const refs = new Set(old.map((g) => g.ref).filter(Boolean) as string[])
+    const out: DonorGift[] = []
+    const kindOfType = (t: string): GiftKind => (t === 'tt1' ? 'tithe' : t === 'tt2' ? 'weekly' : t === 'tt3' ? 'thanks' : t === 'tt7' ? 'building' : 'other')
+    for (const x of [...incPrev.items, ...income.items, ...incNext.items]) {
+      if (x.deleted || !x.donorId || (x.ref && refs.has(x.ref))) continue
+      out.push({ id: `live-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount, kind: kindOfType(x.typeId), ...(x.ref ? { ref: x.ref } : {}), note: `${x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'}${x.note ? ` · ${x.note}` : ''}`, src: 'live' })
+    }
+    for (const x of food.items) {
+      if (x.deleted || !x.donorId || x.status !== 'paid' || x.way === 'transfer' || !(x.amount ?? 0)) continue // แบบโอนมีรายรับอยู่แล้ว ไม่นับซ้ำ
+      out.push({ id: `live-fs-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount as number, kind: 'other', note: `ถวายอาหาร เงินสด${x.occasion ? ` · ${x.occasion}` : ''}`, src: 'food' })
+    }
+    return out
+  }, [old, incPrev.items, income.items, incNext.items, food.items, dir.list])
+  const all = useMemo(() => [...old, ...live], [old, live])
   const people = useMemo(() => {
     const m = new Map<string, { code: string; n: number; total: number }>()
     for (const g of all) { const e = m.get(g.code) ?? { code: g.code, n: 0, total: 0 }; e.n++; if (g.kind !== 'loan') e.total += g.amount; m.set(g.code, e) }
@@ -42,7 +63,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     return [...m.values()].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
   }, [all, exts.items])
   const extOf = (c: string) => exts.items.find((x) => !x.deleted && x.code === c)
-  const nameOf = (c: string) => memberOf(c)?.name ?? extOf(c)?.name ?? `สมาชิก ${c}`
+  const nameOf = (c: string) => memberOf(c)?.name ?? extOf(c)?.name ?? ((/^[DM]:/.test(c) ? dir.nameOf(c.slice(2)) : '') || `สมาชิก ${c}`)
   const newExtCode = () => { let n = 1; const used = new Set([...exts.items.map((x) => x.code), ...store.items.map((g) => g.code)]); const fmt = (i: number) => `X${String(i).padStart(3, '0')}`; while (used.has(fmt(n))) n++; return fmt(n) }
   const importFile = async (f: File) => {
     let j: unknown
@@ -97,7 +118,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     <section className="card" aria-label="รายงานการโอนถวายรายบุคคล">
       <div className="row row--between no-print"><button type="button" className="mini" onClick={code ? () => setCode('') : onBack}>‹ {code ? 'รายชื่อผู้ถวาย' : 'กลับ'}</button><span className="small muted">🔒 เห็นเฉพาะแอดมิน</span></div>
       <h2>🙏 รายงานการโอนถวายรายบุคคล</h2>
-      <p className="small muted" style={{ margin: '2px 0' }}>📊 รายงานเท่านั้น ไม่กระทบยอดเงินจริง</p>
+      <p className="small muted" style={{ margin: '2px 0' }}>📊 หน้านี้เก็บประวัติ ไม่คำนวณยอดเอง · ประวัติเดิมไม่กระทบยอดเงิน · แถวป้าย “รายรับจริง” (ตั้งแต่สัปดาห์ 21 ธ.ค. 2569) มาจากหน้ารายรับซึ่งนับในเงินหมุนเวียนอยู่แล้ว</p>
       {msg && <p className="note" role="status" onClick={() => setMsg('')}>{msg}</p>}
 
       {!code && (
@@ -156,7 +177,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
 
           <h3>🙏 การถวาย ({gifts.length})</h3>
           {gifts.length === 0 && <p className="empty">ยังไม่มีรายการ</p>}
-          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onClick={() => setEdit(g)} />)}
+          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setMsg('รายการนี้มาจากหน้ารายรับ/ตารางถวายอาหาร — แก้ที่ต้นทาง') : setEdit(g))} />)}
 
           <h3 style={{ marginTop: 12, color: '#7a3fb0' }}>🤝 ให้คริสตจักรยืม ({lent.length}) · {fmtBaht(sum(lent))}</h3>
           {lent.length === 0 && <p className="empty">ไม่มีรายการให้ยืม</p>}
@@ -206,7 +227,8 @@ function GiftRow({ g, ok, onClick }: { g: DonorGift; ok: boolean; onClick: () =>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b>{fmtDate(g.date)}{g.time ? ` · ${g.time}` : ''}</b> <span className="small" style={{ background: k.color, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{g.kind === 'project' && g.project ? g.project : k.short}</span>{g.src === 'xlsx' && <span className="small muted"> · จากไฟล์เดิม</span>}
         <br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
-        {g.src !== 'xlsx' && <><br /><small style={{ color: ok ? '#1b6b3a' : '#8a6a00' }}>{ok ? (g.kind === 'loan' ? '✓ อยู่ในหนี้ภายนอกแล้ว' : '✓ อยู่ในบัญชีรายรับแล้ว') : (g.kind === 'loan' ? 'ยังไม่อยู่ในหนี้ภายนอก' : 'ยังไม่พบในบัญชีรายรับ')}</small></>}
+        {(g.src === 'live' || g.src === 'food') && <><br /><small style={{ fontWeight: 700, color: g.src === 'live' ? '#166534' : '#4b5563' }}>{g.src === 'live' ? '✓ รายรับจริง · นับในยอดเงินแล้ว (ที่หน้ารายรับ)' : 'รายงานอย่างเดียว · ไม่เข้ารายรับ'}</small></>}
+        {g.src !== 'xlsx' && g.src !== 'live' && g.src !== 'food' && <><br /><small style={{ color: ok ? '#1b6b3a' : '#8a6a00' }}>{ok ? (g.kind === 'loan' ? '✓ อยู่ในหนี้ภายนอกแล้ว' : '✓ อยู่ในบัญชีรายรับแล้ว') : (g.kind === 'loan' ? 'ยังไม่อยู่ในหนี้ภายนอก' : 'ยังไม่พบในบัญชีรายรับ')}</small></>}
       </span>
       <b className="num" style={{ fontSize: '1.05rem' }}>{fmtBaht(g.amount)}</b>
     </button>
