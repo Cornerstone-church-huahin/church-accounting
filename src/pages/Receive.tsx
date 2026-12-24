@@ -35,6 +35,7 @@ import type { MaskBoxes } from '../lib/slipMaskRender'
 import { loanIncomeRows, type FundScope } from '../lib/fundScope'
 import { isFundZone } from '../lib/funds'
 import { weekLoanLines } from '../lib/loans'
+import { incomeTypeName } from '../lib/typeName'
 
 type Sub = 'manual' | 'slip' | 'sheet' | 'total' | null
 
@@ -121,7 +122,7 @@ export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar,
   const sum = (xs: IncomeEntry[]) => xs.reduce((s, x) => s + x.amount, 0)
   const churchMembers = useChurchMembers().items
   const donorOf = (id?: string) => { const m = id ? churchMembers.find((x) => x.id === id && !x.deleted) : undefined; return m ? m.name.replace(/^place:/, '') : '' }
-  const typeName = (id: string) => (id === UNSORTED ? UNKNOWN_INCOME_LABEL : types.byId(id)?.name ?? '(รายการที่ถูกลบ)')
+  const typeName = (id: string) => (id === UNSORTED ? UNKNOWN_INCOME_LABEL : incomeTypeName(types.list, id))
   /** ลบรูปที่แนบออกจาก repo ข้อมูลด้วย (ถ้าทำไม่ได้ ไม่เป็นไร — รายการถูกลบแล้ว) */
   const dropFile = async (path?: string) => {
     const cfg = getSync()

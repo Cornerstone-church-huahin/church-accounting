@@ -38,6 +38,7 @@ export interface PeriodReport {
 }
 
 import { FUEL_CAT, FUEL_LABEL } from './fuelCharges'
+import { incomeTypeName } from './typeName'
 const isoInRange = (d: string, r: Range) => inRange(d, r.from, r.to)
 const sum = (xs: { amount: number }[]) => xs.reduce((s, x) => s + x.amount, 0)
 const baht = (x: number) => `${fmtBaht(x, { dec: x % 100 !== 0 })} บาท`
@@ -78,7 +79,7 @@ export function outLinesOf(r: Range, a: ReportInput): OutLine[] {
 /** รายรับทีละรายการของช่วง (ใบนับเงิน · รายการบันทึก · เงินเข้าสมุดที่ระบุประเภทไว้) */
 function incLinesOf(r: Range, a: ReportInput): IncLine[] {
   const out: IncLine[] = []
-  const name = (id: string) => a.types.find((t) => t.id === id)?.name ?? '(รายการที่ถูกลบ)'
+  const name = (id: string) => incomeTypeName(a.types, id)
   for (const rd of a.rounds) {
     if (rd.deleted || !isoInRange(rd.date, r)) continue
     for (const [id, v] of Object.entries(rd.lines)) if (v > 0) out.push({ key: `rd:${rd.id}:${id}`, typeId: id, date: rd.date, label: `${name(id)} · นับเงินถวาย`, amount: v, method: 'cash' })
