@@ -634,6 +634,8 @@ export interface DonorGift extends SharedItem {
 }
 
 /** ผู้ถวายภายนอก (ยังไม่มีรหัสสมาชิก): รหัสภายในขึ้นต้น X · เป็นบุคคลหรือกลุ่ม (เช่น กลุ่มอนุชน) · ย้ายเป็นรหัสจริงภายหลังได้ */
+/** ผู้ถวาย (เลือกตอนบันทึกรายรับ · เพิ่มเองได้) — เก็บเป็นข้อมูลภายใน ไม่แสดงในรายงาน/ใบติดบอร์ด */
+export interface Donor extends SharedItem { name: string; nick?: string; tel?: string; note?: string }
 export interface DonorExt extends SharedItem { code: string; name: string; group?: boolean }
 
 /** ตารางงานอนุชน (แยกจากงานอภิบาล): กิจกรรมในช่อง วัน × ภาค (เช้า/บ่าย/ค่ำ) · ทำแล้ว + จำนวนเยาวชนที่มา */
