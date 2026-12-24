@@ -42,11 +42,11 @@ export default function Donors() {
   if (!(can(role, 'settings') || canWork(3, 'view'))) return <NoAccess />
   const sel = open ? rows.find((r) => r.id === open) : undefined
   const hist = open ? all.filter((x) => x.donorId === open).sort((p, z) => z.date.localeCompare(p.date)) : []
-  const grand = all.reduce((s, x) => s + x.amount, 0)
   return (
     <>
       <div className="page-head"><Link to="/more" className="mini">‹ กลับ</Link><h1>👤 ผู้ถวาย</h1></div>
-      <p className="muted small">รายชื่อที่เลือกไว้ตอนบันทึกรายรับ · เรียงตามยอดถวาย · ข้อมูลภายใน ไม่แสดงในรายงานหรือใบติดบอร์ด · รวม {fmtBaht(grand)} บาท ({y + 543 - 2}–{y + 543 + 1})</p>
+      <div role="note" style={{ border: '2px solid #b45309', background: '#fff7ed', borderRadius: 10, padding: '8px 10px', margin: '6px 0', fontWeight: 700, fontSize: 14 }}>⚠️ หน้านี้เก็บประวัติเท่านั้น ไม่มีการคำนวณบวก-ลบกับยอดเงินส่วนอื่นของระบบ (เงินหมุนเวียน กองทุน รายงาน) — ยอดรวมต่อคนมีไว้ดูประวัติเท่านั้น</div>
+      <p className="muted small">รวมการถวายทุกช่องทาง (ตู้ถวาย เงินสด โอน) และถวายอาหาร (รวมที่จ่ายเงินสด) · เรียงตามยอด · ข้อมูลภายใน ไม่แสดงในรายงานหรือใบติดบอร์ด · ช่วงปี {y + 541}–{y + 544}</p>
       <div className="field"><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อผู้ถวาย" aria-label="ค้นหาผู้ถวาย" /></div>
       {rows.length === 0 && <p className="muted">ยังไม่มีรายการ — ตอนบันทึกรายรับ เลือก “ชื่อผู้ถวาย” ในฟอร์ม แล้วจะมาแสดงที่นี่</p>}
       <ul className="list card">
@@ -54,6 +54,7 @@ export default function Donors() {
       </ul>
       {sel && (
         <Sheet title={`ประวัติการถวาย · ${sel.name}`} onClose={() => setOpen(null)}>
+          <p className="small" style={{ color: '#b45309', fontWeight: 700 }}>เก็บประวัติเท่านั้น ไม่มีการคำนวณกับส่วนอื่น</p>
           <p><b>รวม {fmtBaht(sel.total)} บาท</b> · {sel.n} ครั้ง</p>
           {hist.length === 0 && <p className="muted">ยังไม่มีรายการถวาย</p>}
           <ul className="list">
