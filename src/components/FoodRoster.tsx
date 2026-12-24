@@ -75,20 +75,21 @@ export default function FoodRoster() {
     else out.push({ id, updated: 0, date, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, ...(way ? { way } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(slips.length ? { slip: slips[0], slips } : {}) })
     slots.put(out)
     // โอนเข้าบัญชี + จ่ายแล้ว → ลงรายรับเงินหมุนเวียน (ประเภท “อาหารวันอาทิตย์”) อัตโนมัติ · อย่างอื่น/เงินสด/รายการเดิม = รายงานอย่างเดียว
-    const incOf = (d: string) => (Number(d.slice(0, 4)) === new Date().getFullYear() + 1 ? incB : incA)
-    const incId = (d: string) => `food-inc-${d}`
-    const inScopeEarly = (d: string) => [new Date().getFullYear(), new Date().getFullYear() + 1].includes(Number(d.slice(0, 4)))
-    const drop = (d: string) => { if (!inScopeEarly(d)) return true; const st = incOf(d); if (st.items.some((x) => x.id === incId(d) && !x.deleted)) return st.remove(incId(d)); return true }
+    const incId = (d: string) => `food-inc-${d}` // 1 รายรับต่อ 1 วันอาทิตย์ในตาราง
+    const stores = [incA, incB]
+    const findInc = (d: string) => { for (const st of stores) { const x = st.items.find((y) => y.id === incId(d) && !y.deleted); if (x) return { st, x } } return null }
+    const drop = (d: string) => { const f = findInc(d); return f ? f.st.remove(incId(d)) : true }
     let incNote = ''
     let ok = true
+    const prev = findInc(moved ? edit : date)
     if (moved) ok = drop(edit) && ok
-    const inScope = (d: string) => [new Date().getFullYear(), new Date().getFullYear() + 1].includes(Number(d.slice(0, 4)))
-    if (!empty && way === 'transfer' && status === 'paid' && amt > 0 && !inScope(date)) ok = false
-    else if (!empty && way === 'transfer' && status === 'paid' && amt > 0) {
-      const st = incOf(date)
-      const entry: IncomeEntry = { id: incId(date), updated: 0, date, typeId: 'tt5', amount: amt, method: 'transfer', note: `จากตารางถวายอาหาร${donor.trim() ? ` · ${donor.trim()}` : ''}`, source: 'manual' }
-      ok = st.put([entry]) && ok
-      if (st.items.some((x) => !x.deleted && x.id !== incId(date) && x.date === date && x.amount === amt && x.typeId === 'tt5')) incNote = ' ⚠️ มีรายรับอาหารยอดและวันเดียวกันอยู่แล้ว ตรวจว่าไม่ซ้ำ'
+    // วันที่ลงรายรับ = วันที่ได้รับเงินจริง (วันที่กด “จ่ายแล้ว + โอน” ครั้งแรก) ไม่ใช่วันอาทิตย์ที่จองไว้ — แก้ไขภายหลังวันที่ไม่เปลี่ยน
+    const recvDate = prev?.x.date ?? todayISO()
+    const store = stores.find((st) => st === (Number(recvDate.slice(0, 4)) === new Date().getFullYear() + 1 ? incB : incA)) ?? incA
+    if (!empty && way === 'transfer' && status === 'paid' && amt > 0) {
+      const entry: IncomeEntry = { id: incId(date), updated: 0, date: recvDate, typeId: 'tt5', amount: amt, method: 'transfer', note: `จากตารางถวายอาหาร · วันอาทิตย์ที่ ${shortThaiDate(date)}${donor.trim() ? ` · ${donor.trim()}` : ''}`, source: 'manual' }
+      ok = store.put([entry]) && ok
+      if (store.items.some((x) => !x.deleted && x.id !== incId(date) && x.date === recvDate && x.amount === amt && x.typeId === 'tt5')) incNote = ' ⚠️ มีรายรับอาหารยอดและวันเดียวกันอยู่แล้ว ตรวจว่าไม่ซ้ำ'
     } else ok = drop(date) && ok
     setEdit(null)
     const base = moved ? `บันทึกแล้ว (ย้ายไปวันที่ ${shortThaiDate(date)})` : 'บันทึกแล้ว'
