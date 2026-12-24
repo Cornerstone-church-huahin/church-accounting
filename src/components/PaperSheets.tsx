@@ -11,6 +11,7 @@ import type { FundLine, FundSheets } from '../lib/fundSheet'
 import ScaledPage from './ScaledPage'
 import PdfTools from './PdfTools'
 import { IconBlank, IconDownload, IconPrint, IconScan, IconShare } from './ToolIcons'
+import { incomeTypeName } from '../lib/typeName'
 
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const chunk = <T,>(xs: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out.length ? out : [[]] }
@@ -157,7 +158,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
   const isFund = (x: IncomeEntry) => !!types.find((t) => t.id === x.typeId)?.fund
   const split = !scope && (!!blank || types.some((t) => t.fund))
   const pages = chunk(all, ROWS).map((rows, gi, arr) => ({ rows, gi, gn: arr.length }))
-  const name = (id: string) => types.find((t) => t.id === id)?.name ?? (id === '' ? UNKNOWN_INCOME_LABEL : '(รายการที่ถูกลบ)')
+  const name = (id: string) => id === '' ? UNKNOWN_INCOME_LABEL : incomeTypeName(types, id)
   /** ชื่อแถวในใบ: ประเภทถวาย + รหัสสมาชิก (เฉพาะเลขรหัส — ไม่ใส่ชื่อบุคคลที่อาจพิมพ์ไว้ในช่องผู้ถวาย) */
   const label = (x: IncomeEntry) => name(x.typeId) + (x.memberNo && /^\d{2,6}$/.test(x.memberNo.trim()) ? ` ${x.memberNo.trim()}` : '')
   const sum = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k).reduce((s, x) => s + x.amount, 0)

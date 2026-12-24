@@ -17,6 +17,7 @@ import { UNKNOWN_INCOME_LABEL, UNSORTED, type IncomeEntry, type Method } from '.
 import { compressImage } from '../lib/image'
 import { getBinary, getSync, putBinary } from '../lib/sync'
 import { useYear } from '../lib/year'
+import { incomeTypeName } from '../lib/typeName'
 
 export default function Income() {
   const role = useRole()
@@ -44,7 +45,7 @@ function IncomeList({ year }: { year: number }) {
   const unk = unknownBankIn(pb.items, inc.items).filter((l) => !month || monthOf(lineDate(l)) === month)
   const unkSum = unk.reduce((s, l) => s + l.amount, 0)
   const total = rows.reduce((s, x) => s + x.amount, 0) + unkSum
-  const typeName = (id: string) => (id === UNSORTED ? UNKNOWN_INCOME_LABEL : types.byId(id)?.name ?? '(รายการที่ถูกลบ)')
+  const typeName = (id: string) => (id === UNSORTED ? UNKNOWN_INCOME_LABEL : incomeTypeName(types.list, id))
   const canWrite = can(role, 'income')
   return (
     <>

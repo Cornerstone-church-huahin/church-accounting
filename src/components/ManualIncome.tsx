@@ -6,6 +6,7 @@ import MoneyInput from './MoneyInput'
 import { fmtBaht, fmtDate, newId } from '../lib/money'
 import type { FundActivity, FundSub, IncomeEntry, IncomeType } from '../lib/types'
 import { SubField } from './RowEditors'
+import { incomeTypeName } from '../lib/typeName'
 
 const intOrNull = (s: string) => { const n = parseInt(s.replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : null }
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
@@ -32,7 +33,7 @@ export default function ManualIncome({ types, entries, defaultDate, canWrite, on
   const [note, setNote] = useState('')
   const [subId, setSubId] = useState(defaultSub ?? '')
   const [err, setErr] = useState('')
-  const typeName = (id: string) => types.find((t) => t.id === id)?.name ?? (id === '' ? UNKNOWN_INCOME_LABEL : '(รายการที่ถูกลบ)')
+  const typeName = (id: string) => id === '' ? UNKNOWN_INCOME_LABEL : incomeTypeName(types, id)
 
   const save = () => {
     const errs: string[] = []
