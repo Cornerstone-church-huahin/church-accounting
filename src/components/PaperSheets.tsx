@@ -183,7 +183,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
         <>
           <div style={{ fontWeight: 800, fontSize: 13.5, background: tint, borderLeft: `6px solid ${color}`, padding: '2px 8px', margin: '4px 0 2px' }}>{title}</div>
           <table className="sheetpaper sheetpaper--full sheetpaper--inc tkind-in" aria-label={`ใบบันทึกการถวาย ${title} (A4)`}>
-            <colgroup><col style={{ width: '11%' }} /><col style={{ width: '6%' }} /><col style={{ width: '25%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '8%' }} /><col style={{ width: '12%' }} /><col style={{ width: '12%' }} /><col style={{ width: '6%' }} /></colgroup>
+            <colgroup><col style={{ width: '10%' }} /><col style={{ width: '4%' }} /><col style={{ width: '40%' }} /><col style={{ width: '5%' }} /><col style={{ width: '10%' }} /><col style={{ width: '5%' }} /><col style={{ width: '10%' }} /><col style={{ width: '10%' }} /><col style={{ width: '6%' }} /></colgroup>
             <thead><tr><th>วันที่</th><th>No.</th><th>รายการ</th><th>ซอง</th><th>เงินสด</th><th>โอน</th><th>เงินโอน</th><th>รวม</th><th style={{ fontSize: 10 }}>ไฟล์แนบ</th></tr></thead>
             <tbody>
               {Array.from({ length: per }, (_, i) => {
@@ -242,7 +242,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
           <>
             <PaperHead church={church} title="ใบบันทึกการถวาย" sub={`${heading}${gn > 1 ? ` · แผ่นที่ ${gi + 1}/${gn}` : ''}`} compact />
             <table className="sheetpaper sheetpaper--land tkind-in" aria-label="ใบบันทึกการถวาย (A4 แนวนอน)">
-              <colgroup><col style={{ width: '9%' }} /><col style={{ width: '5%' }} /><col style={{ width: '26%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /><col style={{ width: '8%' }} /><col style={{ width: '11%' }} /><col style={{ width: '14%' }} /><col style={{ width: '8%' }} /></colgroup>
+              <colgroup><col style={{ width: '9%' }} /><col style={{ width: '4%' }} /><col style={{ width: '32%' }} /><col style={{ width: '7%' }} /><col style={{ width: '10%' }} /><col style={{ width: '7%' }} /><col style={{ width: '10%' }} /><col style={{ width: '13%' }} /><col style={{ width: '8%' }} /></colgroup>
               <thead><tr><th>วันที่</th><th>No.</th><th>รายการ</th><th>จำนวนซอง</th><th>จำนวนเงิน</th><th>จำนวนโอน</th><th>จำนวนเงิน</th><th>รวม</th><th>ไฟล์แนบ</th></tr></thead>
               <tbody>
                 {Array.from({ length: ROWS }, (_, i) => {
