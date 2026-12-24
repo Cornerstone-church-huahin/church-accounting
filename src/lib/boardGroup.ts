@@ -3,10 +3,8 @@ import type { IncomeType } from './types'
 
 /** ใบติดบอร์ด: รายรับไม่แจ้งชื่อบุคคล — รายการที่ผู้ใช้เพิ่มเอง (ชื่อคน/ชื่อเฉพาะ) รวมเป็น “ถวายอื่น ๆ” หรือหมวดที่กำหนดไว้ (boardCat) */
 export const BOARD_OTHER = 'ถวายอื่น ๆ'
-const STANDARD = new Set(DEFAULT_INCOME_TYPES.filter((t) => !t.fund).map((t) => t.id))
 /** ชื่อหมวดมาตรฐานที่เลือกได้บนบอร์ด */
 export const STANDARD_BOARD = DEFAULT_INCOME_TYPES.filter((t) => !t.fund).map((t) => t.name)
-const STANDARD_NAMES = new Set(DEFAULT_INCOME_TYPES.filter((t) => !t.fund).map((t) => t.name))
 
 /** ชื่อหมวดของแถวรายรับหนึ่งแถวบนใบติดบอร์ด (key = id ประเภท) */
 export function boardLabel(key: string, label: string, types: IncomeType[]): string {
@@ -14,10 +12,8 @@ export function boardLabel(key: string, label: string, types: IncomeType[]): str
   const t = types.find((x) => x.id === key)
   const cat = t?.boardCat?.trim()
   if (cat) return cat
-  if (STANDARD.has(key)) return t?.name ?? label
-  // รายการที่เพิ่มเองแต่ตั้งชื่อตรงกับหมวดมาตรฐาน (เช่นแก้ชื่อเป็น “สิบลด”) = อยู่หมวดนั้น
-  const nm = (t?.name ?? label).trim()
-  return STANDARD_NAMES.has(nm) ? nm : BOARD_OTHER
+  // แสดงตามหมวดหลักที่เลือกไว้เสมอ (เช่น “เพื่อคริสตจักร”) — ถ้าอยากให้บอร์ดใช้ชื่ออื่น ตั้ง boardCat ที่ประเภทนั้น
+  return (t?.name ?? label).trim() || BOARD_OTHER
 }
 
 /** รวมแถวที่หมวดเดียวกันเป็นแถวเดียว (คงลำดับตามที่เจอก่อน · “ถวายอื่น ๆ” ไว้ท้ายสุด) */
