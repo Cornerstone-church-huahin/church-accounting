@@ -3,8 +3,8 @@ import FoodRosterPaper from './FoodRosterPaper'
 import Sheet from './Sheet'
 import PdfTools from './PdfTools'
 import { canRole, canWork } from '../lib/access'
-import { useFoodPay, useFoodSlots, useSettings } from '../lib/data'
-import type { FoodSlot } from '../lib/types'
+import { useFoodPay, useFoodSlots, useIncome, useSettings } from '../lib/data'
+import type { FoodSlot, IncomeEntry } from '../lib/types'
 import { foodFile } from '../lib/blankFood'
 import { monthPages, shortThaiDate, slipList, isSunday, type YM, MONTHS_PER_SHEET } from '../lib/foodRoster'
 import { useRole } from '../lib/members'
@@ -36,6 +36,7 @@ export default function FoodRoster() {
   const church = settings.churchName.split(' ')[0]
   const slots = useFoodSlots()
   const foodPay = useFoodPay()
+  const incA = useIncome(new Date().getFullYear()), incB = useIncome(new Date().getFullYear() + 1) // รายรับของปีนี้/ปีหน้า (ตารางถวายอาหารคร่อมปีได้)
   const [pf, setPf] = useState({ bank: '', accName: '', accNo: '', note: '' })
   const [payOpen, setPayOpen] = useState(false)
   const today = todayISO()
@@ -47,6 +48,7 @@ export default function FoodRoster() {
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [status, setStatus] = useState<'booked' | 'paid'>('booked')
+  const [way, setWay] = useState<'cash' | 'transfer'>('cash')
   const [slips, setSlips] = useState<string[]>([])
   const [dateStr, setDateStr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,7 +57,7 @@ export default function FoodRoster() {
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const pages = monthPages(start, count)
 
-  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setStatus(s?.status ?? 'booked'); setSlips(slipList(s)); setDateStr(date); setEdit(date) }
+  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setStatus(s?.status ?? 'booked'); setWay(s?.way ?? 'cash'); setSlips(slipList(s)); setDateStr(date); setEdit(date) }
   const save = () => {
     if (!edit) return
     const date = dateStr || edit
@@ -69,9 +71,27 @@ export default function FoodRoster() {
     const out: FoodSlot[] = []
     if (moved) out.push({ id: `food-${edit}`, updated: 0, date: edit, donor: '', occasion: '', deleted: true })
     if (empty) { if (!moved) out.push({ id, updated: 0, date, donor: '', occasion: '', deleted: true }) }
-    else out.push({ id, updated: 0, date, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, ...(note.trim() ? { note: note.trim() } : {}), ...(slips.length ? { slip: slips[0], slips } : {}) })
+    else out.push({ id, updated: 0, date, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, way, ...(note.trim() ? { note: note.trim() } : {}), ...(slips.length ? { slip: slips[0], slips } : {}) })
     slots.put(out)
-    setEdit(null); setMsg(moved ? `บันทึกแล้ว (ย้ายไปวันที่ ${shortThaiDate(date)})` : 'บันทึกแล้ว')
+    // โอนเข้าบัญชี + จ่ายแล้ว → ลงรายรับเงินหมุนเวียน (ประเภท “อาหารวันอาทิตย์”) อัตโนมัติ · อย่างอื่น/เงินสด/รายการเดิม = รายงานอย่างเดียว
+    const incOf = (d: string) => (Number(d.slice(0, 4)) === new Date().getFullYear() + 1 ? incB : incA)
+    const incId = (d: string) => `food-inc-${d}`
+    const inScopeEarly = (d: string) => [new Date().getFullYear(), new Date().getFullYear() + 1].includes(Number(d.slice(0, 4)))
+    const drop = (d: string) => { if (!inScopeEarly(d)) return true; const st = incOf(d); if (st.items.some((x) => x.id === incId(d) && !x.deleted)) return st.remove(incId(d)); return true }
+    let incNote = ''
+    let ok = true
+    if (moved) ok = drop(edit) && ok
+    const inScope = (d: string) => [new Date().getFullYear(), new Date().getFullYear() + 1].includes(Number(d.slice(0, 4)))
+    if (!empty && way === 'transfer' && status === 'paid' && amt > 0 && !inScope(date)) ok = false
+    else if (!empty && way === 'transfer' && status === 'paid' && amt > 0) {
+      const st = incOf(date)
+      const entry: IncomeEntry = { id: incId(date), updated: 0, date, typeId: 'tt5', amount: amt, method: 'transfer', note: `จากตารางถวายอาหาร${donor.trim() ? ` · ${donor.trim()}` : ''}`, source: 'manual' }
+      ok = st.put([entry]) && ok
+      if (st.items.some((x) => !x.deleted && x.id !== incId(date) && x.date === date && x.amount === amt && x.typeId === 'tt5')) incNote = ' ⚠️ มีรายรับอาหารยอดและวันเดียวกันอยู่แล้ว ตรวจว่าไม่ซ้ำ'
+    } else ok = drop(date) && ok
+    setEdit(null)
+    const base = moved ? `บันทึกแล้ว (ย้ายไปวันที่ ${shortThaiDate(date)})` : 'บันทึกแล้ว'
+    setMsg(ok ? base + (way === 'transfer' && status === 'paid' && amt > 0 ? ' · ลงรายรับเงินหมุนเวียนแล้ว' : '') + incNote : `${base} แต่ลงรายรับไม่ได้ (ไม่มีสิทธิ์บันทึกรายรับ) — ให้เหรัญญิกเปิดรายการนี้แล้วกดบันทึกอีกครั้ง`)
   }
   const els = () => refs.current.filter((e): e is HTMLDivElement => !!e)
   const file = foodFile(start, count, false)
@@ -91,6 +111,12 @@ export default function FoodRoster() {
               <button type="button" id="fr-status" role="radio" aria-checked={status === 'booked'} className={`btn ${status === 'booked' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setStatus('booked')}>จอง</button>
               <button type="button" role="radio" aria-checked={status === 'paid'} className={`btn ${status === 'paid' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setStatus('paid')}>✓ จ่ายแล้ว</button>
             </div></div>
+          <div className="field"><label>วิธีถวาย</label>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }} role="radiogroup" aria-label="วิธีถวาย">
+              <button type="button" role="radio" aria-checked={way === 'cash'} className={`btn ${way === 'cash' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setWay('cash')}>💵 เงินสดให้แม่ครัว</button>
+              <button type="button" role="radio" aria-checked={way === 'transfer'} className={`btn ${way === 'transfer' ? 'btn--gold' : 'btn--ghost'}`} onClick={() => setWay('transfer')}>🏦 โอนเข้าบัญชี</button>
+            </div>
+            <span className="small muted">{way === 'transfer' ? 'โอนเข้าบัญชีคริสตจักร + “จ่ายแล้ว” = นับเป็นรายรับเงินหมุนเวียนของสัปดาห์นั้น (ค่าอาหารที่เบิกหักจากเงินหมุนเวียนตามปกติ)' : 'เงินสดให้แม่ครัว = รายงานอย่างเดียว ไม่เข้าบัญชี (รายการเดิมทั้งหมดเป็นแบบนี้)'}</span></div>
           <div className="field"><label htmlFor="fr-note">หมายเหตุเพิ่มเติม (ไม่บังคับ)</label><textarea id="fr-note" className="input" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น โอนแล้ว / ขอเมนูไม่เผ็ด" /></div>
           <div className="field"><label htmlFor="fr-slip">สลิปการโอน (ไม่บังคับ · เลือกได้หลายรูป){slips.length ? ` — ${slips.length} รูป` : ''}</label>
             <input id="fr-slip" className="input" type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (!fs.length) return; setBusy(true); (async () => { const ps: string[] = []; for (const f of fs) ps.push(await uploadSlip(f)); setSlips((a) => [...a, ...ps]); setMsg(`แนบสลิป ${ps.length} รูปแล้ว`) })().catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false)) }} />
