@@ -500,7 +500,7 @@ export interface Visit extends SharedItem { date: string; /** ยานพาห
 
 // ---------- งานโรงครัว › ตารางถวายอาหาร ----------
 /** ผู้ถวายอาหารของวันอาทิตย์หนึ่ง: date = วันอาทิตย์ (ISO) · id = food-{date} (วันละหนึ่งรายการ) */
-export interface FoodSlot extends SharedItem { date: string; donor: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number; /** สถานะ: จอง / จ่ายแล้ว */ status?: 'booked' | 'paid'; /** วิธีถวาย: transfer = โอนเข้าบัญชีคริสตจักร (นับเป็นรายรับเงินหมุนเวียนเมื่อ “จ่ายแล้ว”) · cash/ไม่มี = เงินสดให้แม่ครัวหรือรายการเดิม (รายงานอย่างเดียว ไม่เข้าบัญชี) */ way?: 'cash' | 'transfer'; /** หมายเหตุเพิ่มเติม */ note?: string; /** ที่อยู่รูปสลิปที่แนบ (รุ่นเก่า 1 รูป — ใช้ slips แทน; slip = รูปแรก) */ slip?: string; /** รูปสลิปทั้งหมด (แนบได้หลายรูป) */ slips?: string[] }
+export interface FoodSlot extends SharedItem { date: string; donor: string; /** ผู้ถวายที่เลือกจากรายชื่อ (ใช้รวมในแดชบอร์ดผู้ถวาย) */ donorId?: string; occasion: string; /** จำนวนเงินที่ถวาย (สตางค์) */ amount?: number; /** สถานะ: จอง / จ่ายแล้ว */ status?: 'booked' | 'paid'; /** วิธีถวาย: transfer = โอนเข้าบัญชีคริสตจักร (นับเป็นรายรับเงินหมุนเวียนเมื่อ “จ่ายแล้ว”) · cash/ไม่มี = เงินสดให้แม่ครัวหรือรายการเดิม (รายงานอย่างเดียว ไม่เข้าบัญชี) */ way?: 'cash' | 'transfer'; /** หมายเหตุเพิ่มเติม */ note?: string; /** ที่อยู่รูปสลิปที่แนบ (รุ่นเก่า 1 รูป — ใช้ slips แทน; slip = รูปแรก) */ slip?: string; /** รูปสลิปทั้งหมด (แนบได้หลายรูป) */ slips?: string[] }
 
 /** บัญชีธนาคารรับถวายอาหาร (แสดงท้ายตารางถวายอาหาร) — รายการเดียว id = food-pay */
 export interface FoodPay extends SharedItem { bank: string; accName: string; accNo: string; note: string }

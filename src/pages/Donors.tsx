@@ -5,7 +5,8 @@ import Sheet from '../components/Sheet'
 import { useDonorDirectory } from '../components/DonorPicker'
 import { can, canWork } from '../lib/access'
 import { incomeTypeName } from '../lib/typeName'
-import { useIncome, useIncomeTypes } from '../lib/data'
+import { useFoodSlots, useIncome, useIncomeTypes } from '../lib/data'
+import type { IncomeEntry } from '../lib/types'
 import { useRole } from '../lib/members'
 import { fmtBaht, fmtDate, todayISO } from '../lib/money'
 
@@ -15,10 +16,17 @@ export default function Donors() {
   const y = Number(todayISO().slice(0, 4))
   const a = useIncome(y - 2), b = useIncome(y - 1), c = useIncome(y), d = useIncome(y + 1)
   const types = useIncomeTypes()
+  const food = useFoodSlots()
   const dir = useDonorDirectory()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-  const all = useMemo(() => [...a.items, ...b.items, ...c.items, ...d.items].filter((x) => !x.deleted && x.donorId), [a.items, b.items, c.items, d.items])
+  const all = useMemo(() => {
+    const inc = [...a.items, ...b.items, ...c.items, ...d.items].filter((x) => !x.deleted && x.donorId)
+    // ถวายอาหารที่จ่ายแล้วแบบเงินสด/รายการเดิม (ไม่ได้เป็นรายรับ) นับรวมในประวัติผู้ถวายด้วย · แบบโอนมีรายรับอยู่แล้ว ไม่นับซ้ำ
+    const fs: IncomeEntry[] = food.items.filter((x) => !x.deleted && x.donorId && x.status === 'paid' && x.way !== 'transfer' && (x.amount ?? 0) > 0)
+      .map((x) => ({ id: `fs-${x.id}`, updated: x.updated, date: x.date, typeId: 'tt5', amount: x.amount as number, method: 'cash', hand: true, note: `ถวายอาหาร${x.occasion ? ` ${x.occasion}` : ''} (รายงานอย่างเดียว ไม่เข้ารายรับ)`, donorId: x.donorId }))
+    return [...inc, ...fs]
+  }, [a.items, b.items, c.items, d.items, food.items])
   const rows = useMemo(() => {
     const m = new Map<string, { id: string; name: string; total: number; n: number; last: string }>()
     for (const x of all) {

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import DonorPicker from './DonorPicker'
 import FoodRosterPaper from './FoodRosterPaper'
 import Sheet from './Sheet'
 import PdfTools from './PdfTools'
@@ -44,6 +45,7 @@ export default function FoodRoster() {
   const count = MONTHS_PER_SHEET
   const [edit, setEdit] = useState<string | null>(null)
   const [donor, setDonor] = useState('')
+  const [donorId, setDonorId] = useState('')
   const [occasion, setOccasion] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -57,7 +59,7 @@ export default function FoodRoster() {
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const pages = monthPages(start, count)
 
-  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setStatus(s?.status ?? 'booked'); setWay(s?.way ?? ''); setSlips(slipList(s)); setDateStr(date); setEdit(date) }
+  const open = (date: string) => { if (!canEdit) return; const s = slots.byDate.get(date); setDonor(s?.donor ?? ''); setDonorId(s?.donorId ?? ''); setOccasion(s?.occasion ?? ''); setAmount(s?.amount ? String(s.amount / 100) : ''); setNote(s?.note ?? ''); setStatus(s?.status ?? 'booked'); setWay(s?.way ?? ''); setSlips(slipList(s)); setDateStr(date); setEdit(date) }
   const save = () => {
     if (!edit) return
     const date = dateStr || edit
@@ -72,7 +74,7 @@ export default function FoodRoster() {
     const out: FoodSlot[] = []
     if (moved) out.push({ id: `food-${edit}`, updated: 0, date: edit, donor: '', occasion: '', deleted: true })
     if (empty) { if (!moved) out.push({ id, updated: 0, date, donor: '', occasion: '', deleted: true }) }
-    else out.push({ id, updated: 0, date, donor: donor.trim(), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, ...(way ? { way } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(slips.length ? { slip: slips[0], slips } : {}) })
+    else out.push({ id, updated: 0, date, donor: donor.trim(), ...(donorId ? { donorId } : {}), occasion: occasion.trim(), ...(amt > 0 ? { amount: amt } : {}), status, ...(way ? { way } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(slips.length ? { slip: slips[0], slips } : {}) })
     slots.put(out)
     // โอนเข้าบัญชี + จ่ายแล้ว → ลงรายรับเงินหมุนเวียน (ประเภท “อาหารวันอาทิตย์”) อัตโนมัติ · อย่างอื่น/เงินสด/รายการเดิม = รายงานอย่างเดียว
     const incId = (d: string) => `food-inc-${d}` // 1 รายรับต่อ 1 วันอาทิตย์ในตาราง
@@ -87,7 +89,7 @@ export default function FoodRoster() {
     const recvDate = prev?.x.date ?? todayISO()
     const store = stores.find((st) => st === (Number(recvDate.slice(0, 4)) === new Date().getFullYear() + 1 ? incB : incA)) ?? incA
     if (!empty && way === 'transfer' && status === 'paid' && amt > 0) {
-      const entry: IncomeEntry = { id: incId(date), updated: 0, date: recvDate, typeId: 'tt5', amount: amt, method: 'transfer', note: `${donor.trim()} ถวายอาหาร${occasion.trim() ? ` ${occasion.trim()}` : ''}`.trim(), source: 'manual' }
+      const entry: IncomeEntry = { id: incId(date), updated: 0, date: recvDate, typeId: 'tt5', amount: amt, method: 'transfer', ...(donorId ? { donorId } : {}), note: `${donor.trim()} ถวายอาหาร${occasion.trim() ? ` ${occasion.trim()}` : ''}`.trim(), source: 'manual' }
       ok = store.put([entry]) && ok
       if (store.items.some((x) => !x.deleted && x.id !== incId(date) && x.date === recvDate && x.amount === amt && x.typeId === 'tt5')) incNote = ' ⚠️ มีรายรับอาหารยอดและวันเดียวกันอยู่แล้ว ตรวจว่าไม่ซ้ำ'
     } else ok = drop(date) && ok
@@ -124,6 +126,7 @@ export default function FoodRoster() {
             <input id="fr-slip" className="input" type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; if (!fs.length) return; setBusy(true); (async () => { const ps: string[] = []; for (const f of fs) ps.push(await uploadSlip(f)); setSlips((a) => [...a, ...ps]); setMsg(`แนบสลิป ${ps.length} รูปแล้ว`) })().catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false)) }} />
             {busy && <span className="small muted">กำลังอัปโหลด…</span>}
             {!busy && slips.map((p) => <div key={p} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginTop: 6 }}><StoredImage path={p} alt="สลิปถวายอาหาร" /><button type="button" className="mini" onClick={() => setSlips((a) => a.filter((x) => x !== p))}>✕ เอารูปนี้ออก</button></div>)}</div>
+          <DonorPicker value={donorId} onChange={(id, nm) => { setDonorId(id); if (id && nm && !donor.trim()) setDonor(nm) }} />
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn btn--gold" disabled={busy} onClick={save}>บันทึก</button>
             {slots.byDate.get(edit) && <button type="button" className="btn btn--ghost" onClick={() => { slots.put([{ id: `food-${edit}`, updated: 0, date: edit, donor: '', occasion: '', deleted: true }]); setEdit(null); setMsg('ล้างชื่อแล้ว') }}>ล้างวันนี้</button>}

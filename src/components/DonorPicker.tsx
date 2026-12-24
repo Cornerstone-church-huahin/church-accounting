@@ -18,14 +18,14 @@ export function useDonorDirectory() {
 }
 
 /** ช่องเลือกผู้ถวายในฟอร์มรายรับ: แตะ → ป๊อปอัพค้นหา เลือก หรือเพิ่มชื่อใหม่ (เก็บไว้ใช้ครั้งต่อไป/แดชบอร์ดผู้ถวาย) */
-export default function DonorPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export default function DonorPicker({ value, onChange }: { value: string; onChange: (id: string, name?: string) => void }) {
   const dir = useDonorDirectory()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const [msg, setMsg] = useState('')
   const found = useMemo(() => { const k = q.trim().toLowerCase(); return (k ? dir.list.filter((x) => x.name.toLowerCase().includes(k) || (x.nick ?? '').toLowerCase().includes(k)) : dir.list).slice(0, 40) }, [dir.list, q])
-  const pick = (id: string) => { onChange(id); setOpen(false); setQ(''); setMsg('') }
-  const addNew = () => { const n = q.trim(); if (!n) return; const id = dir.add(n); if (!id) return setMsg('เพิ่มชื่อไม่ได้ (ไม่มีสิทธิ์บันทึก)'); pick(id) }
+  const pick = (id: string, name?: string) => { onChange(id, name ?? dir.nameOf(id)); setOpen(false); setQ(''); setMsg('') }
+  const addNew = () => { const n = q.trim(); if (!n) return; const id = dir.add(n); if (!id) return setMsg('เพิ่มชื่อไม่ได้ (ไม่มีสิทธิ์บันทึก)'); pick(id, n) }
   const exact = dir.list.some((x) => x.name === q.trim())
   return (
     <div className="field">
