@@ -4,14 +4,14 @@ import type { BudgetEntry, ExpenseEntry, Voucher } from './types'
 import type { LRow } from './weekLedger'
 
 /** แถวรายรับในใบ (เหมือนใบบันทึกการถวาย): ซอง/เงินสด · ครั้ง/โอน · รวม */
-export interface NoticeLine { key: string; label: string; cashN: number; cash: number; trN: number; tr: number; amt: number }
+export interface NoticeLine { key: string; label: string; cashN: number; cash: number; trN: number; tr: number; amt: number; /** ส่วนของ cash ที่เป็นเงินสดส่งมอบ (ไม่ใช่ตู้ถวาย) */ handN?: number; hand?: number }
 /** แถวรายจ่ายจริงทีละรายการ */
 export interface NoticeExpense { key: string; date: string; desc: string; amount: number; /** ผู้เบิก / ผู้วางบิล / ผู้สำรองจ่าย (แสดงในวงเล็บหลังรายการ) */ by?: string }
 export interface Notice { inc: NoticeLine[]; fund: NoticeLine[]; out: NoticeExpense[]; totalInc: number; totalFund: number; totalOut: number; /** รับ (ไม่รวมกองทุน) − จ่าย */ net: number }
 
 /** แถวที่เป็น "เงินเข้า/ออกสมุดที่ไม่ทราบที่มา" เป็นเรื่องภายในการกระทบยอด ไม่นำขึ้นใบประกาศ */
 const shown = (r: LRow) => !r.key.startsWith('__bank')
-const line = (r: LRow): NoticeLine => ({ key: r.key, label: r.label, cashN: r.cash.n, cash: r.cash.amt, trN: r.transfer.n, tr: r.transfer.amt, amt: r.cash.amt + r.transfer.amt })
+const line = (r: LRow): NoticeLine => ({ key: r.key, label: r.label, cashN: r.cash.n, cash: r.cash.amt, trN: r.transfer.n, tr: r.transfer.amt, amt: r.cash.amt + r.transfer.amt, ...(r.hand?.amt ? { handN: r.hand.n, hand: r.hand.amt } : {}) })
 
 /** ผู้วางบิล หรือผู้สำรองจ่าย (ถ้าไม่มี = ไม่แสดงชื่อ) */
 const by = (x: ExpenseEntry) => (x.biller || (x.channel === 'advance' ? x.who : '') || '').trim()

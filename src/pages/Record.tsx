@@ -46,7 +46,7 @@ export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /
     const n0 = weekNotice(L, expenseLines(range, { vouchers: input.vouchers, expenses: input.expenses, entries: input.entries }))
     if (!byCategory) return n0
     // ใบติดบอร์ด: รายรับไม่แจ้งชื่อบุคคล — รวมเป็นหมวด
-    const inc = splitByChannel(groupBoard(n0.inc, input.types, (a, b) => ({ ...a, cashN: a.cashN + b.cashN, cash: a.cash + b.cash, trN: a.trN + b.trN, tr: a.tr + b.tr, amt: a.amt + b.amt })))
+    const inc = splitByChannel(groupBoard(n0.inc, input.types, (a, b) => ({ ...a, cashN: a.cashN + b.cashN, cash: a.cash + b.cash, handN: (a.handN ?? 0) + (b.handN ?? 0), hand: (a.hand ?? 0) + (b.hand ?? 0), trN: a.trN + b.trN, tr: a.tr + b.tr, amt: a.amt + b.amt })))
     // รวมรายจ่ายเป็นหมวด (ชุดรายการเดียวกับใบละเอียด → ยอดรวมตรงกัน) เรียงมากไปน้อย
     const by = new Map<string, number>()
     for (const x of outLinesOf(range, input)) by.set(x.catLabel, (by.get(x.catLabel) ?? 0) + x.amount)

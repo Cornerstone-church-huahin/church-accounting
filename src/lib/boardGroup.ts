@@ -33,11 +33,13 @@ export function groupBoard<T extends { key: string; label: string }>(rows: T[], 
 }
 
 /** ทุกแถวรายรับบนบอร์ดระบุช่องทางให้ชัด: “สิบลด (ตู้ถวาย)” กับ “สิบลด (โอน)” — แถวที่มีทั้งสองช่องทางแยกเป็น 2 แถวตามความจริง */
-export function splitByChannel<T extends { key: string; label: string; cashN: number; cash: number; trN: number; tr: number; amt: number }>(rows: T[]): T[] {
+export function splitByChannel<T extends { key: string; label: string; cashN: number; cash: number; trN: number; tr: number; amt: number; handN?: number; hand?: number }>(rows: T[]): T[] {
   const out: T[] = []
   for (const r of rows) {
-    if (r.cash > 0) out.push({ ...r, key: `${r.key}:cash`, label: `${r.label} (ตู้ถวาย)`, trN: 0, tr: 0, amt: r.cash })
-    if (r.tr > 0) out.push({ ...r, key: `${r.key}:tr`, label: `${r.label} (โอน)`, cashN: 0, cash: 0, amt: r.tr })
+    const hand = Math.min(r.hand ?? 0, r.cash)
+    if (r.cash - hand > 0) out.push({ ...r, key: `${r.key}:cash`, label: `${r.label} (ตู้ถวาย)`, cashN: r.cashN - (r.handN ?? 0), cash: r.cash - hand, trN: 0, tr: 0, amt: r.cash - hand, handN: 0, hand: 0 })
+    if (hand > 0) out.push({ ...r, key: `${r.key}:hand`, label: `${r.label} (เงินสด)`, cashN: r.handN ?? 0, cash: hand, trN: 0, tr: 0, amt: hand, handN: 0, hand: 0 })
+    if (r.tr > 0) out.push({ ...r, key: `${r.key}:tr`, label: `${r.label} (โอน)`, cashN: 0, cash: 0, amt: r.tr, handN: 0, hand: 0 })
     if (!(r.cash > 0) && !(r.tr > 0)) out.push(r)
   }
   return out

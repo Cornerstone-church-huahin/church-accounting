@@ -8,7 +8,7 @@ import { UNKNOWN_INCOME_LABEL, UNSORTED, type PassbookLine, type BudgetEntry, ty
 import { incomeTypeName } from './typeName'
 
 export interface LSrc { n: number; amt: number }
-export interface LRow { key: string; label: string; cash: LSrc; transfer: LSrc; /** ค้างจ่าย: วางบิลที่ยังไม่จ่าย / สำรองจ่ายที่ยังไม่คืนเงิน (นับเป็นรายจ่ายแล้ว แต่เงินยังไม่ออก) */ pending?: LSrc }
+export interface LRow { key: string; label: string; cash: LSrc; transfer: LSrc; /** ส่วนของเงินสดที่ส่งมอบโดยตรง (ไม่ใช่ตู้ถวาย — เป็นส่วนย่อยของ cash) */ hand?: LSrc; /** ค้างจ่าย: วางบิลที่ยังไม่จ่าย / สำรองจ่ายที่ยังไม่คืนเงิน (นับเป็นรายจ่ายแล้ว แต่เงินยังไม่ออก) */ pending?: LSrc }
 export type SumKind = 'week' | 'month' | 'quarter' | 'year'
 /** ช่วงวันที่ของใบสรุป: สัปดาห์ = จันทร์–อาทิตย์ของใบวันอาทิตย์ · เดือน · ไตรมาส (1–4) · ปี */
 export function rangeOf(kind: SumKind, year: number, o: { sunday?: string; month?: number; quarter?: number } = {}): { from: string; to: string } {
@@ -46,11 +46,11 @@ export function computeLedger(a: {
   const ent = a.income.filter((x) => !x.roundId && inR(x.date))
   const rds = a.rounds.filter((r) => inR(r.date))
 
-  const m = new Map<string, { cash: LSrc; transfer: LSrc }>()
-  const at = (id: string) => { const c = m.get(id) ?? { cash: { n: 0, amt: 0 }, transfer: { n: 0, amt: 0 } }; m.set(id, c); return c }
+  const m = new Map<string, { cash: LSrc; transfer: LSrc; hand: LSrc }>()
+  const at = (id: string) => { const c = m.get(id) ?? { cash: { n: 0, amt: 0 }, transfer: { n: 0, amt: 0 }, hand: { n: 0, amt: 0 } }; m.set(id, c); return c }
   const order = new Map(a.types.map((t, i) => [t.id, t.order ?? i]))
   for (const r of rds) for (const [id, v] of Object.entries(r.lines)) if (v > 0) { const c = at(id).cash; c.amt += v; c.n += r.envelopes?.[id] ?? 1 }
-  for (const x of ent) { const c = at(x.unknown ? UNSORTED : x.typeId); const t = x.method === 'transfer' ? c.transfer : c.cash; t.amt += x.amount; t.n += x.count ?? 1 }
+  for (const x of ent) { const c = at(x.unknown ? UNSORTED : x.typeId); const t = x.method === 'transfer' ? c.transfer : c.cash; t.amt += x.amount; t.n += x.count ?? 1; if (x.hand && x.method !== 'transfer') { c.hand.amt += x.amount; c.hand.n += x.count ?? 1 } }
   // เงินเข้าสมุดที่ไม่มีสลิป: ถ้ามีลายมือ/หมายเหตุระบุประเภทไว้ (เช่น "สิบลด") ให้ลงประเภทนั้น · ไม่ได้ระบุเลย = ไม่ทราบที่มา
   const bankIn = unknownBankIn(a.passbook ?? [], a.income).filter((l) => inR(lineDate(l)))
   const bankUnknown: PassbookLine[] = []

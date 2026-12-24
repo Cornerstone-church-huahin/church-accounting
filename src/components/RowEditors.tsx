@@ -59,6 +59,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
   const nameOf = (id: string) => types.find((t) => t.id === id)?.name ?? ''
   const [label, setLabel] = useState(noteMode ? entry?.note ?? '' : entry?.note || nameOf(entry?.typeId ?? opts[0]?.id ?? ''))
   const [method, setMethod] = useState<'cash' | 'transfer'>(entry?.method ?? 'cash')
+  const [hand, setHand] = useState<boolean>(!!entry?.hand)
   const [count, setCount] = useState(entry?.count ? String(entry.count) : '')
   const [amount, setAmount] = useState<number | null>(entry?.amount ?? null)
   const [err, setErr] = useState('')
@@ -99,7 +100,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
       try { for (const f of picks) photos.push(await onUpload(f)) } catch (x) { setBusy(false); return setErr(x instanceof Error ? x.message : 'แนบรูปไม่สำเร็จ') }
       setBusy(false)
     }
-    const e = { ...rest, id: entry?.id ?? newId('in'), updated: 0, date, typeId: useType, amount, method, source: entry?.source ?? 'manual', ...(photos.length ? { photos } : {}), ...(subs?.length ? { subId } : {}), ...(n ? { count: n } : {}), ...(noteMode ? (typed ? { note: typed } : {}) : (donor ? { note: donor } : {})) } as IncomeEntry
+    const e = { ...rest, id: entry?.id ?? newId('in'), updated: 0, date, typeId: useType, amount, method, hand: method === 'cash' && hand ? true : undefined, source: entry?.source ?? 'manual', ...(photos.length ? { photos } : {}), ...(subs?.length ? { subId } : {}), ...(n ? { count: n } : {}), ...(noteMode ? (typed ? { note: typed } : {}) : (donor ? { note: donor } : {})) } as IncomeEntry
     const r = onSave(e)
     if (r) return setErr(r)
     for (const p of entry?.photos ?? []) if (!kept.some((k) => k.path === p.path)) onDropPhoto?.(p.path)
@@ -122,7 +123,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
         {!noteMode && typeId && label.trim() && label.trim() !== nameOf(typeId) && (
           <p className="small muted" role="note" style={{ margin: '0.25rem 0 0' }}>ข้อความนี้เก็บเป็นชื่อของแถวนี้ — ยังนับเป็นหมวด “{nameOf(typeId)}” (ไม่สร้างรายการใหม่ · ใบติดบอร์ดไม่แสดงชื่อ)</p>
         )}</div>
-      <div className="seg" role="group" aria-label="ช่องทาง"><button type="button" className={method === 'cash' ? 'on' : ''} onClick={() => setMethod('cash')}>เงินสด (ตู้ถวาย)</button><button type="button" className={method === 'transfer' ? 'on' : ''} onClick={() => setMethod('transfer')}>โอน</button></div>
+      <div className="seg" role="group" aria-label="ช่องทาง"><button type="button" className={method === 'cash' && !hand ? 'on' : ''} onClick={() => { setMethod('cash'); setHand(false) }}>ตู้ถวาย</button><button type="button" className={method === 'cash' && hand ? 'on' : ''} onClick={() => { setMethod('cash'); setHand(true) }}>เงินสด</button><button type="button" className={method === 'transfer' ? 'on' : ''} onClick={() => { setMethod('transfer'); setHand(false) }}>โอน</button></div>
       <div className="field"><label htmlFor="ire-count">{method === 'cash' ? 'จำนวนหน่วย/ซอง' : 'จำนวนโอน (ครั้ง)'}</label><input id="ire-count" className="input" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} placeholder="0" /></div>
       <div className="field"><label>จำนวนเงิน (บาท)</label><MoneyInput value={amount} onChange={setAmount} /></div>
       {onUpload && (
