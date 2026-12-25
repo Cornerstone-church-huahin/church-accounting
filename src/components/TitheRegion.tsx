@@ -41,6 +41,10 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
   const payOf = (i: number) => pays.items.find((p) => !p.deleted && p.id === `region7-${year}-${String(i + 1).padStart(2, '0')}`)
   const paidCount = months.filter((_, i) => (payOf(i)?.slips.length ?? 0) > 0).length
   const total = months.reduce((s, x) => s + x.amt, 0)
+  const isPaid = (i: number) => (payOf(i)?.slips.length ?? 0) > 0
+  const lastPaid = months.reduce((l, _, i) => (isPaid(i) ? i : l), -1)
+  /** เดือนที่มียอดสิบลดแต่ยังไม่จ่าย และอยู่ก่อนเดือนปัจจุบัน (หรือเดือนที่ผ่านมาแล้ว) */
+  const unpaid = months.map((m, i) => (m.amt > 0 && !isPaid(i) ? i : -1)).filter((i) => i >= 0)
   const sel = open != null ? { i: open, due: regionShare(months[open].amt), pay: payOf(open) } : null
 
   const save = (i: number, slips: string[]) => {
@@ -76,7 +80,11 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
       {tab === 'r7' && (
         <>
           <p className="small muted" style={{ margin: '2px 0 6px' }}>ส่งภาค 7 = <b>10% ของสิบลดที่รับ</b> ในแต่ละเดือน · แตะเดือนเพื่อแนบสลิปโอน · <b>มีสลิป = จ่ายแล้ว</b> ไม่มีสลิป = ยังไม่จ่าย · ที่นี่เก็บติดตามเท่านั้น ไม่กระทบยอดเงิน</p>
-          <div className="small" style={{ margin: '0 0 6px' }}>จ่ายแล้ว {paidCount} / {months.filter((m) => m.amt > 0).length} เดือน · ต้องส่งรวมทั้งปี <b>{fmtBaht(regionShare(total))}</b> บาท</div>
+          <div style={{ border: '2px solid #0e7490', background: '#ecfeff', borderRadius: 10, padding: '8px 10px', margin: '0 0 8px' }}>
+            <div style={{ fontWeight: 800 }}>{lastPaid >= 0 ? `✓ จ่ายแล้วถึงเดือน ${MONTHS[lastPaid]} ${be(year)}` : 'ยังไม่มีเดือนที่จ่ายแล้ว'}</div>
+            {unpaid.length > 0 && <div className="small" style={{ color: '#b45309', fontWeight: 700 }}>ค้างจ่าย: {unpaid.map((i) => MONTHS[i]).join(' · ')}</div>}
+            <div className="small muted">จ่ายแล้ว {paidCount} / {months.filter((m) => m.amt > 0).length} เดือน · ต้องส่งรวมทั้งปี {fmtBaht(regionShare(total))} บาท · แสดงผลอย่างเดียว ยังไม่คำนวณกับยอดเงินส่วนอื่น</div>
+          </div>
           <ul className="list">
             {months.map((m, i) => {
               if (!m.amt) return null
