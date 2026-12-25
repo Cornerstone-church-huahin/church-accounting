@@ -48,8 +48,10 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
       const ym = date.slice(0, 7); const t = m.get(ym) ?? { n: 0, amt: 0 }; t.amt += amt; t.n += n; m.set(ym, t)
       const s = sheetSunday(date); const w = wk.get(ym) ?? new Map(); const x = w.get(s) ?? { n: 0, amt: 0 }; x.n += n; x.amt += amt; w.set(s, x); wk.set(ym, w)
     }
-    for (const x of [...i1.items, ...i2.items, ...i3.items]) if (!x.deleted && !x.roundId && x.typeId === TITHE && !x.unknown) add(x.date, x.amount, x.count ?? 1)
-    for (const r of [...r1.items, ...r2.items, ...r3.items]) if (!r.deleted) add(r.date, r.lines[TITHE] ?? 0, r.envelopes?.[TITHE] ?? 1)
+    // ไฟล์รายปีมีรายการซ้อนกัน (รายการเดียวกันอยู่ได้หลายไฟล์) จึงรวมตาม id ก่อนนับ ไม่งั้นยอดซ้ำ
+    const uniq = <T extends { id: string; updated: number }>(l: T[]) => { const o = new Map<string, T>(); for (const x of l) { const p = o.get(x.id); if (!p || x.updated >= p.updated) o.set(x.id, x) } return [...o.values()] }
+    for (const x of uniq([...i1.items, ...i2.items, ...i3.items])) if (!x.deleted && !x.roundId && x.typeId === TITHE && !x.unknown) add(x.date, x.amount, x.count ?? 1)
+    for (const r of uniq([...r1.items, ...r2.items, ...r3.items])) if (!r.deleted) add(r.date, r.lines[TITHE] ?? 0, r.envelopes?.[TITHE] ?? 1)
     return { months: m, weeks: wk }
   }, [i1.items, i2.items, i3.items, r1.items, r2.items, r3.items])
   const [openM, setOpenM] = useState<Record<string, boolean>>({})
