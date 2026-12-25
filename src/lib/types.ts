@@ -636,6 +636,8 @@ export interface DonorGift extends SharedItem {
 /** ผู้ถวายภายนอก (ยังไม่มีรหัสสมาชิก): รหัสภายในขึ้นต้น X · เป็นบุคคลหรือกลุ่ม (เช่น กลุ่มอนุชน) · ย้ายเป็นรหัสจริงภายหลังได้ */
 /** ผู้ถวาย (เลือกตอนบันทึกรายรับ · เพิ่มเองได้) — เก็บเป็นข้อมูลภายใน ไม่แสดงในรายงาน/ใบติดบอร์ด */
 export interface Donor extends SharedItem { name: string; nick?: string; tel?: string; note?: string }
+/** ส่งสิบลด 10% ให้ภาค 7 รายเดือน: มีสลิปแนบ = จ่ายแล้ว (บันทึกติดตามอย่างเดียว ไม่กระทบยอดเงิน) · id = region7-YYYY-MM */
+export interface RegionPay extends SharedItem { ym: string; slips: string[]; paidDate?: string; note?: string }
 export interface DonorExt extends SharedItem { code: string; name: string; group?: boolean }
 
 /** ตารางงานอนุชน (แยกจากงานอภิบาล): กิจกรรมในช่อง วัน × ภาค (เช้า/บ่าย/ค่ำ) · ทำแล้ว + จำนวนเยาวชนที่มา */

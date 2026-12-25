@@ -28,3 +28,11 @@ describe('แยกช่องทาง ตู้ถวาย/เงินส�
     expect(o.map((x) => x.label)).toEqual(['ก (ตู้ถวาย)'])
   })
 })
+
+import { regionShare } from '../components/TitheRegion'
+describe('ส่งภาค 7 = 10% ของสิบลด', () => {
+  it('คิด 10% เป็นสตางค์', () => {
+    expect(regionShare(10000)).toBe(1000) // 100 บาท → 10 บาท
+    expect(regionShare(123456)).toBe(12346)
+  })
+})
