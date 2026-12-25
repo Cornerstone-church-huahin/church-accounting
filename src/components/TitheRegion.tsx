@@ -5,12 +5,18 @@ import { useIncome, useRegionPays, useRounds } from '../lib/data'
 import { compressImage } from '../lib/image'
 import { cacheImage } from '../lib/imageCache'
 import { getSync, putBinary } from '../lib/sync'
-import { be, fmtBaht, todayISO } from '../lib/money'
+import { parseRegionText, type ParsedRegion } from '../lib/regionPay'
+import { be, fmtBaht, fmtDate, todayISO } from '../lib/money'
+import type { RegionPay } from '../lib/types'
 
 const TITHE = 'tt1'
+const CFG = 'region7-cfg'
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 /** ส่งภาค = 10% ของสิบลดที่รับ (ปัดเศษสตางค์ขึ้นเป็นสตางค์เต็ม) */
 export const regionShare = (satang: number) => Math.round(satang * 0.1)
+const ymLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`
+const isPaid = (p?: RegionPay) => !!p && (p.slips.length > 0 || !!p.legacyPaid)
+const payKey = (ym: string) => `region7-${ym}`
 
 async function uploadSlip(file: File): Promise<string> {
   const { data, ext } = await compressImage(file, 1200, 0.8)
@@ -21,15 +27,17 @@ async function uploadSlip(file: File): Promise<string> {
   return path
 }
 
-/** สิบลด + ส่งภาค 7: แท็บ 1 ยอดสิบลดรายเดือน · แท็บ 2 ยอดที่ต้องส่งภาค (10%) พร้อมสถานะจ่ายแล้ว (ต้องมีสลิป) · เก็บติดตามอย่างเดียว ไม่กระทบยอดเงิน */
+/** สิบลด + ส่งภาค 7: แท็บ 1 ยอดสิบลดรายเดือน · แท็บ 2 ยอดที่ต้องส่งภาค (10%) พร้อมสถานะจ่ายแล้ว (ต้องมีสลิป) + ประวัติการส่งย้อนหลัง · เก็บติดตามอย่างเดียว ไม่กระทบยอดเงิน */
 export default function TitheRegion({ year, onBack }: { year: number; onBack: () => void }) {
   const inc = useIncome(year)
   const rounds = useRounds(year)
   const pays = useRegionPays()
   const [tab, setTab] = useState<'tithe' | 'r7'>('tithe')
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null) // ym ของเดือนที่เปิดแนบสลิป
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [imp, setImp] = useState<{ text: string; r: ParsedRegion | null; paid: Record<string, boolean> } | null>(null)
+  const [cfgEdit, setCfgEdit] = useState(false)
 
   const months = useMemo(() => {
     const m = Array.from({ length: 12 }, () => ({ n: 0, amt: 0 }))
@@ -38,27 +46,46 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
     for (const r of rounds.items) if (!r.deleted) add(r.date, r.lines[TITHE] ?? 0, r.envelopes?.[TITHE] ?? 1)
     return m
   }, [inc.items, rounds.items, year])
-  const payOf = (i: number) => pays.items.find((p) => !p.deleted && p.id === `region7-${year}-${String(i + 1).padStart(2, '0')}`)
-  const paidCount = months.filter((_, i) => (payOf(i)?.slips.length ?? 0) > 0).length
+  const all = useMemo(() => pays.items.filter((p) => !p.deleted && p.id !== CFG), [pays.items])
+  const cfg = pays.items.find((p) => !p.deleted && p.id === CFG)
+  const byYm = (ym: string) => all.find((p) => p.id === payKey(ym))
+  const ymOf = (i: number) => `${year}-${String(i + 1).padStart(2, '0')}`
   const total = months.reduce((s, x) => s + x.amt, 0)
-  const isPaid = (i: number) => (payOf(i)?.slips.length ?? 0) > 0
-  const lastPaid = months.reduce((l, _, i) => (isPaid(i) ? i : l), -1)
-  /** เดือนที่มียอดสิบลดแต่ยังไม่จ่าย และอยู่ก่อนเดือนปัจจุบัน (หรือเดือนที่ผ่านมาแล้ว) */
-  const unpaid = months.map((m, i) => (m.amt > 0 && !isPaid(i) ? i : -1)).filter((i) => i >= 0)
-  const sel = open != null ? { i: open, due: regionShare(months[open].amt), pay: payOf(open) } : null
+  /** เดือนล่าสุดที่จ่ายแล้วจากทุกปี (รวมประวัติเดิม) */
+  const lastPaid = all.filter(isPaid).reduce((l, p) => { const e = p.toYm ?? p.ym; return e > l ? e : l }, '')
+  const yearRows = months.map((m, i) => ({ i, ym: ymOf(i), m, pay: byYm(ymOf(i)) })).filter((r) => r.m.amt > 0 || r.pay)
+  const unpaid = yearRows.filter((r) => r.m.amt > 0 && !isPaid(r.pay) && r.ym < todayISO().slice(0, 7)).map((r) => MONTHS[r.i])
+  const history = [...all].sort((a, b) => b.ym.localeCompare(a.ym))
+  const sel = open ? { ym: open, pay: byYm(open), tithe: months[Number(open.slice(5, 7)) - 1]?.amt ?? 0 } : null
 
-  const save = (i: number, slips: string[]) => {
-    const id = `region7-${year}-${String(i + 1).padStart(2, '0')}`
-    const old = payOf(i)
-    const ok = pays.put([{ id, updated: 0, ym: `${year}-${String(i + 1).padStart(2, '0')}`, slips, ...(slips.length ? { paidDate: old?.paidDate ?? todayISO() } : {}) }])
+  const savePay = (ym: string, patch: Partial<RegionPay>) => {
+    const old = byYm(ym)
+    const ok = pays.put([{ ...(old ?? { slips: [] }), id: payKey(ym), updated: 0, ym, slips: old?.slips ?? [], ...patch } as RegionPay])
     if (!ok) setMsg('บันทึกไม่ได้ (ไม่มีสิทธิ์)')
+    return ok
   }
-  const attach = (i: number, files: File[]) => {
+  const setSlips = (ym: string, slips: string[]) => savePay(ym, { slips, ...(slips.length ? { paidDate: byYm(ym)?.paidDate ?? todayISO() } : {}) })
+  const attach = (ym: string, files: File[]) => {
     if (!files.length) return
     setBusy(true)
-    ;(async () => { const ps: string[] = []; for (const f of files) ps.push(await uploadSlip(f)); save(i, [...(payOf(i)?.slips ?? []), ...ps]); setMsg(`แนบสลิป ${ps.length} รูปแล้ว`) })().catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false))
+    ;(async () => { const ps: string[] = []; for (const f of files) ps.push(await uploadSlip(f)); setSlips(ym, [...(byYm(ym)?.slips ?? []), ...ps]); setMsg(`แนบสลิป ${ps.length} รูปแล้ว`) })().catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false))
+  }
+  const readImport = () => { if (imp) { const r = parseRegionText(imp.text); setImp({ ...imp, r, paid: Object.fromEntries(r.rows.map((x) => [x.ym, !!x.paidDate])) }) } }
+  const saveImport = () => {
+    if (!imp?.r) return
+    const items: RegionPay[] = []
+    for (const x of imp.r.rows) {
+      const old = byYm(x.ym)
+      items.push({ ...(old ?? { slips: [] }), id: payKey(x.ym), updated: 0, ym: x.ym, slips: old?.slips ?? [], amount: x.amount, ...(x.paidDate ? { paidDate: x.paidDate } : {}), legacyPaid: !!imp.paid[x.ym] } as RegionPay)
+    }
+    for (const l of imp.r.lumps) items.push({ id: `region7-lump-${l.from}`, updated: 0, ym: l.from, toYm: l.to, slips: [], amount: l.amount, legacyPaid: true, note: 'ยอดรวมช่วง (ไม่แยกรายเดือน)' })
+    const a = imp.r.account
+    if (a.no || a.name || a.bank) items.push({ ...(cfg ?? { slips: [] }), id: CFG, updated: 0, ym: 'cfg', slips: [], ...(a.bank ? { bank: a.bank } : {}), ...(a.name ? { accName: a.name } : {}), ...(a.no ? { accNo: a.no } : {}) } as RegionPay)
+    if (!items.length) return setMsg('ไม่มีรายการให้บันทึก')
+    if (pays.put(items)) { setMsg(`นำเข้าประวัติแล้ว ${imp.r.rows.length} เดือน${imp.r.lumps.length ? ` + ยอดรวมช่วง ${imp.r.lumps.length}` : ''}`); setImp(null) } else setMsg('นำเข้าไม่ได้ (ไม่มีสิทธิ์)')
   }
   const seg = (k: 'tithe' | 'r7', t: string) => <button type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t}</button>
+  const tag = (p: RegionPay) => (p.slips.length ? { t: '✓ มีสลิป', c: '#166534' } : p.legacyPaid ? { t: '✓ ประวัติเดิม · ไม่มีสลิป', c: '#0e7490' } : { t: p.amount ? 'มียอดนำส่ง · ไม่ระบุว่าจ่ายแล้ว' : '☐ ยังไม่จ่าย', c: '#b45309' })
   return (
     <section className="card" aria-label="สิบลดและส่งภาค 7">
       <button type="button" className="mini no-print" onClick={onBack}>‹ กลับ</button>
@@ -79,33 +106,74 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
       )}
       {tab === 'r7' && (
         <>
-          <p className="small muted" style={{ margin: '2px 0 6px' }}>ส่งภาค 7 = <b>10% ของสิบลดที่รับ</b> ในแต่ละเดือน · แตะเดือนเพื่อแนบสลิปโอน · <b>มีสลิป = จ่ายแล้ว</b> ไม่มีสลิป = ยังไม่จ่าย · ที่นี่เก็บติดตามเท่านั้น ไม่กระทบยอดเงิน</p>
           <div style={{ border: '2px solid #0e7490', background: '#ecfeff', borderRadius: 10, padding: '8px 10px', margin: '0 0 8px' }}>
-            <div style={{ fontWeight: 800 }}>{lastPaid >= 0 ? `✓ จ่ายแล้วถึงเดือน ${MONTHS[lastPaid]} ${be(year)}` : 'ยังไม่มีเดือนที่จ่ายแล้ว'}</div>
-            {unpaid.length > 0 && <div className="small" style={{ color: '#b45309', fontWeight: 700 }}>ค้างจ่าย: {unpaid.map((i) => MONTHS[i]).join(' · ')}</div>}
-            <div className="small muted">จ่ายแล้ว {paidCount} / {months.filter((m) => m.amt > 0).length} เดือน · ต้องส่งรวมทั้งปี {fmtBaht(regionShare(total))} บาท · แสดงผลอย่างเดียว ยังไม่คำนวณกับยอดเงินส่วนอื่น</div>
+            <div style={{ fontWeight: 800 }}>{lastPaid ? `✓ จ่ายแล้วถึงเดือน ${ymLabel(lastPaid)}` : 'ยังไม่มีเดือนที่จ่ายแล้ว'}</div>
+            {unpaid.length > 0 && <div className="small" style={{ color: '#b45309', fontWeight: 700 }}>ปี {be(year)} ค้างจ่าย: {unpaid.join(' · ')}</div>}
+            <div className="small muted">ส่งภาค 7 = 10% ของสิบลดที่รับในเดือนนั้น · แตะเดือนเพื่อแนบสลิป (มีสลิป = จ่ายแล้ว) · แสดงผลอย่างเดียว ยังไม่คำนวณกับยอดเงินส่วนอื่น</div>
           </div>
+          <div className="small" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 8px', margin: '0 0 8px' }}>
+            🏦 บัญชีภาค 7: {cfg?.accNo ? <b>{cfg.bank ? `${cfg.bank} · ` : ''}{cfg.accNo}{cfg.accName ? ` · ${cfg.accName}` : ''}</b> : <span className="muted">ยังไม่ได้ใส่</span>} <button type="button" className="mini" onClick={() => setCfgEdit(true)}>แก้ไข</button>
+          </div>
+          <div className="row" style={{ gap: 6, margin: '0 0 8px' }}><button type="button" className="btn" onClick={() => setImp({ text: '', r: null, paid: {} })}>📋 วางข้อมูลเดิม (ย้อนหลัง)</button></div>
+          <b className="small">ปี {be(year)}</b>
           <ul className="list">
-            {months.map((m, i) => {
-              if (!m.amt) return null
-              const paid = (payOf(i)?.slips.length ?? 0) > 0
-              return <li key={i}><button type="button" className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(i)}><span className="grow"><b>{MONTHS[i]}</b> <span className="muted small">สิบลด {fmtBaht(m.amt)}</span></span><b>{fmtBaht(regionShare(m.amt))}</b><span style={{ marginLeft: 8, fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✓ จ่ายแล้ว' : '☐ ยังไม่จ่าย'}</span></button></li>
+            {yearRows.map(({ i, ym, m, pay }) => {
+              const paid = isPaid(pay)
+              return <li key={ym}><button type="button" className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(ym)}><span className="grow"><b>{MONTHS[i]}</b> <span className="muted small">{m.amt ? `สิบลด ${fmtBaht(m.amt)}` : 'ไม่มียอดสิบลดในแอป'}</span>{pay?.amount ? <><br /><span className="small">จ่ายจริง {fmtBaht(pay.amount)}{pay.paidDate ? ` · ${fmtDate(pay.paidDate)}` : ''}</span></> : null}</span>{m.amt > 0 && <b>{fmtBaht(regionShare(m.amt))}</b>}<span style={{ marginLeft: 8, fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✓ จ่ายแล้ว' : '☐ ยังไม่จ่าย'}</span></button></li>
             })}
           </ul>
-          {total === 0 && <p className="muted">ยังไม่มียอดสิบลดในปีนี้</p>}
+          {yearRows.length === 0 && <p className="muted">ยังไม่มียอดสิบลดหรือประวัติในปีนี้</p>}
+          <b className="small">ประวัติการส่งย้อนหลังทั้งหมด ({history.length} รายการ)</b>
+          {history.length === 0 && <p className="muted small">ยังไม่มี — กด “วางข้อมูลเดิม” เพื่อนำเข้า</p>}
+          <ul className="list">
+            {history.map((p) => { const t = tag(p); return <li key={p.id} className="item"><span className="grow"><b>{p.toYm ? `${ymLabel(p.ym)} – ${ymLabel(p.toYm)} (รวม)` : ymLabel(p.ym)}</b><br /><span className="small" style={{ color: t.c, fontWeight: 700 }}>{t.t}</span>{p.paidDate && <span className="small muted"> · ชำระ {fmtDate(p.paidDate)}</span>}</span><b>{p.amount ? fmtBaht(p.amount) : ''}</b></li> })}
+          </ul>
         </>
       )}
       {sel && (
-        <Sheet title={`ส่งภาค 7 · ${MONTHS[sel.i]} ${be(year)}`} onClose={() => setOpen(null)}>
-          <p>ต้องส่ง <b>{fmtBaht(sel.due)}</b> บาท (10% ของสิบลด {fmtBaht(months[sel.i].amt)})</p>
-          <p style={{ fontWeight: 800, color: sel.pay?.slips.length ? '#166534' : '#b45309' }}>{sel.pay?.slips.length ? `✓ จ่ายแล้ว${sel.pay.paidDate ? ` · แนบสลิปครั้งแรก ${sel.pay.paidDate}` : ''}` : '☐ ยังไม่จ่าย — แนบสลิปโอนเพื่อเปลี่ยนเป็นจ่ายแล้ว'}</p>
+        <Sheet title={`ส่งภาค 7 · ${ymLabel(sel.ym)}`} onClose={() => setOpen(null)}>
+          {sel.tithe > 0 && <p>ต้องส่ง <b>{fmtBaht(regionShare(sel.tithe))}</b> บาท (10% ของสิบลด {fmtBaht(sel.tithe)})</p>}
+          {sel.pay?.amount ? <p>จ่ายจริง (ตามประวัติ) <b>{fmtBaht(sel.pay.amount)}</b> บาท{sel.pay.paidDate ? ` · ${fmtDate(sel.pay.paidDate)}` : ''}</p> : null}
+          <p style={{ fontWeight: 800, color: isPaid(sel.pay) ? '#166534' : '#b45309' }}>{isPaid(sel.pay) ? `✓ จ่ายแล้ว${sel.pay?.slips.length ? '' : ' (ประวัติเดิม · ไม่มีสลิป)'}` : '☐ ยังไม่จ่าย — แนบสลิปโอนเพื่อเปลี่ยนเป็นจ่ายแล้ว'}</p>
           <div className="field"><label htmlFor="r7-slip">สลิปการโอน (เลือกได้หลายรูป)</label>
-            <input id="r7-slip" className="input" type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; attach(sel.i, fs) }} />
+            <input id="r7-slip" className="input" type="file" accept="image/*" multiple disabled={busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; attach(sel.ym, fs) }} />
             {busy && <span className="small muted">กำลังอัปโหลด…</span>}
-            {sel.pay?.slips.map((p) => <div key={p} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginTop: 6 }}><StoredImage path={p} alt="สลิปส่งภาค 7" /><button type="button" className="mini" onClick={() => { if (confirm('ลบสลิปนี้? ถ้าไม่เหลือสลิป เดือนนี้จะกลับเป็นยังไม่จ่าย')) save(sel.i, (sel.pay?.slips ?? []).filter((x) => x !== p)) }}>ลบสลิปนี้</button></div>)}
+            {sel.pay?.slips.map((p) => <div key={p} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginTop: 6 }}><StoredImage path={p} alt="สลิปส่งภาค 7" /><button type="button" className="mini" onClick={() => { if (confirm('ลบสลิปนี้? ถ้าไม่เหลือสลิปและไม่ใช่ประวัติเดิม เดือนนี้จะกลับเป็นยังไม่จ่าย')) setSlips(sel.ym, (sel.pay?.slips ?? []).filter((x) => x !== p)) }}>ลบสลิปนี้</button></div>)}
           </div>
         </Sheet>
       )}
+      {imp && (
+        <Sheet title="วางข้อมูลเดิม · ส่งสิบลดภาค 7" onClose={() => setImp(null)}>
+          <p className="small muted">วางข้อความจากโน้ต (เดือน · วันที่ชำระ · ยอด · เลขบัญชีภาค 7) แล้วกด “อ่านข้อมูล” ตรวจปีและยอดก่อนบันทึก · ปีที่ไม่ได้เขียนไว้นับต่อเนื่องจากเดือนก่อนหน้า</p>
+          <textarea className="input" rows={7} value={imp.text} onChange={(e) => setImp({ ...imp, text: e.target.value, r: null })} placeholder={'ประจำปี 2566\nของเดือน ก.พ ชำระวันที่ 28 กพ 3,292\n...'} aria-label="ข้อความประวัติ" />
+          <button type="button" className="btn btn--gold" disabled={!imp.text.trim()} onClick={readImport}>อ่านข้อมูล</button>
+          {imp.r && (
+            <>
+              <p className="small" style={{ marginTop: 8 }}>อ่านได้ {imp.r.rows.length} เดือน{imp.r.lumps.length ? ` + ยอดรวมช่วง ${imp.r.lumps.length}` : ''}{imp.r.account.no ? ` · บัญชี ${imp.r.account.no}` : ''}{imp.r.skipped.length ? ` · ข้าม ${imp.r.skipped.length} บรรทัด` : ''}</p>
+              <ul className="list">
+                {imp.r.lumps.map((l) => <li key={l.from} className="item"><span className="grow"><b>{ymLabel(l.from)} – {ymLabel(l.to)}</b><br /><span className="small muted">ยอดรวมช่วง (ไม่แยกรายเดือน)</span></span><b>{fmtBaht(l.amount)}</b></li>)}
+                {imp.r.rows.map((x) => <li key={x.ym} className="item"><label className="row" style={{ gap: 8, alignItems: 'center', width: '100%' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!imp.paid[x.ym]} onChange={(e) => setImp({ ...imp, paid: { ...imp.paid, [x.ym]: e.target.checked } })} /><span className="grow"><b>{ymLabel(x.ym)}</b><br /><span className="small muted">{x.paidDate ? `ชำระ ${fmtDate(x.paidDate)}` : 'ไม่ระบุวันที่ชำระ'}</span></span><b>{fmtBaht(x.amount)}</b></label></li>)}
+              </ul>
+              <p className="small muted">ติ๊ก = จ่ายแล้ว (ประวัติเดิม · ไม่มีสลิป) · รายการที่มีวันที่ชำระติ๊กให้อัตโนมัติ · ถ้าปีผิด ให้แก้ข้อความแล้วอ่านใหม่</p>
+              {imp.r.skipped.length > 0 && <details><summary className="small muted">บรรทัดที่ข้าม ({imp.r.skipped.length})</summary>{imp.r.skipped.map((s, i) => <div key={i} className="small muted">{s}</div>)}</details>}
+              <button type="button" className="btn btn--gold btn--block" onClick={saveImport}>บันทึกประวัติ</button>
+            </>
+          )}
+        </Sheet>
+      )}
+      {cfgEdit && <CfgSheet cfg={cfg} onClose={() => setCfgEdit(false)} onSave={(v) => { if (pays.put([{ ...(cfg ?? { slips: [] }), id: CFG, updated: 0, ym: 'cfg', slips: [], ...v } as RegionPay])) setCfgEdit(false); else setMsg('บันทึกไม่ได้ (ไม่มีสิทธิ์)') }} />}
     </section>
+  )
+}
+
+function CfgSheet({ cfg, onClose, onSave }: { cfg?: RegionPay; onClose: () => void; onSave: (v: { bank: string; accName: string; accNo: string }) => void }) {
+  const [bank, setBank] = useState(cfg?.bank ?? ''), [accName, setAccName] = useState(cfg?.accName ?? ''), [accNo, setAccNo] = useState(cfg?.accNo ?? '')
+  return (
+    <Sheet title="บัญชีรับสิบลดภาค 7" onClose={onClose}>
+      <div className="field"><label htmlFor="c-bank">ธนาคาร</label><input id="c-bank" className="input" value={bank} onChange={(e) => setBank(e.target.value)} /></div>
+      <div className="field"><label htmlFor="c-name">ชื่อบัญชี</label><input id="c-name" className="input" value={accName} onChange={(e) => setAccName(e.target.value)} /></div>
+      <div className="field"><label htmlFor="c-no">เลขบัญชี</label><input id="c-no" className="input" inputMode="numeric" value={accNo} onChange={(e) => setAccNo(e.target.value)} /></div>
+      <button type="button" className="btn btn--gold" onClick={() => onSave({ bank: bank.trim(), accName: accName.trim(), accNo: accNo.trim() })}>บันทึก</button>
+    </Sheet>
   )
 }
