@@ -16,6 +16,8 @@ const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.'
 export const regionShare = (satang: number) => Math.round(satang * 0.1)
 const ymLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`
 const isPaid = (p?: RegionPay) => !!p && (p.slips.length > 0 || !!p.legacyPaid)
+/** จำนวนเดือนที่วันชำระห่างจากเดือนที่ส่ง */
+const lagMonths = (ym: string, paid: string) => (Number(paid.slice(0, 4)) - Number(ym.slice(0, 4))) * 12 + Number(paid.slice(5, 7)) - Number(ym.slice(5, 7))
 const payKey = (ym: string) => `region7-${ym}`
 
 async function uploadSlip(file: File): Promise<string> {
@@ -80,7 +82,7 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
     setBusy(true)
     ;(async () => { const ps: string[] = []; for (const f of files) ps.push(await uploadSlip(f)); setSlips(ym, [...(byYm(ym)?.slips ?? []), ...ps]); setMsg(`แนบสลิป ${ps.length} รูปแล้ว`) })().catch((x: Error) => setMsg(x.message || 'แนบสลิปไม่สำเร็จ')).finally(() => setBusy(false))
   }
-  const readImport = () => { if (imp) { const r = parseRegionText(imp.text); setImp({ ...imp, r, paid: Object.fromEntries(r.rows.map((x) => [x.ym, !!x.paidDate])) }) } }
+  const readImport = () => { if (imp) { const r = parseRegionText(imp.text); setImp({ ...imp, r, paid: Object.fromEntries(r.rows.map((x) => [x.ym, true])) }) } }
   const saveImport = () => {
     if (!imp?.r) return
     const items: RegionPay[] = []
@@ -168,9 +170,9 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
               <p className="small" style={{ marginTop: 8 }}>อ่านได้ {imp.r.rows.length} เดือน{imp.r.lumps.length ? ` + ยอดรวมช่วง ${imp.r.lumps.length}` : ''}{imp.r.account.no ? ` · บัญชี ${imp.r.account.no}` : ''}{imp.r.skipped.length ? ` · ข้าม ${imp.r.skipped.length} บรรทัด` : ''}</p>
               <ul className="list">
                 {imp.r.lumps.map((l) => <li key={l.from} className="item"><span className="grow"><b>{ymLabel(l.from)} – {ymLabel(l.to)}</b><br /><span className="small muted">ยอดรวมช่วง (ไม่แยกรายเดือน)</span></span><b>{fmtBaht(l.amount)}</b></li>)}
-                {imp.r.rows.map((x) => <li key={x.ym} className="item"><label className="row" style={{ gap: 8, alignItems: 'center', width: '100%' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!imp.paid[x.ym]} onChange={(e) => setImp({ ...imp, paid: { ...imp.paid, [x.ym]: e.target.checked } })} /><span className="grow"><b>{ymLabel(x.ym)}</b><br /><span className="small muted">{x.paidDate ? `ชำระ ${fmtDate(x.paidDate)}` : 'ไม่ระบุวันที่ชำระ'}</span></span><b>{fmtBaht(x.amount)}</b></label></li>)}
+                {imp.r.rows.map((x) => <li key={x.ym} className="item"><label className="row" style={{ gap: 8, alignItems: 'center', width: '100%' }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!imp.paid[x.ym]} onChange={(e) => setImp({ ...imp, paid: { ...imp.paid, [x.ym]: e.target.checked } })} /><span className="grow"><b>{ymLabel(x.ym)}</b><br /><span className="small muted">{x.paidDate ? `ชำระ ${fmtDate(x.paidDate)}` : 'ไม่ระบุวันที่ชำระ'}</span>{x.paidDate && lagMonths(x.ym, x.paidDate) > 4 && <span className="small" style={{ color: '#b45309', fontWeight: 700 }}> ⚠ ชำระห่างจากเดือนนี้ {lagMonths(x.ym, x.paidDate)} เดือน ตรวจวันที่อีกครั้ง</span>}</span><b>{fmtBaht(x.amount)}</b></label></li>)}
               </ul>
-              <p className="small muted">ติ๊ก = จ่ายแล้ว (ประวัติเดิม · ไม่มีสลิป) · รายการที่มีวันที่ชำระติ๊กให้อัตโนมัติ · ถ้าปีผิด ให้แก้ข้อความแล้วอ่านใหม่</p>
+              <p className="small muted">ติ๊ก = จ่ายแล้ว (ประวัติเดิม · ไม่มีสลิป) · ติ๊กให้ทุกเดือนแล้ว เอาออกเฉพาะเดือนที่ยังไม่ได้จ่าย · ถ้าปีผิด ให้แก้ข้อความแล้วอ่านใหม่</p>
               {imp.r.skipped.length > 0 && <details><summary className="small muted">บรรทัดที่ข้าม ({imp.r.skipped.length})</summary>{imp.r.skipped.map((s, i) => <div key={i} className="small muted">{s}</div>)}</details>}
               <button type="button" className="btn btn--gold btn--block" onClick={saveImport}>บันทึกประวัติ</button>
             </>
