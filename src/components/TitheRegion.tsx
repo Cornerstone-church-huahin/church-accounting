@@ -6,7 +6,7 @@ import { compressImage } from '../lib/image'
 import { cacheImage } from '../lib/imageCache'
 import { getSync, putBinary } from '../lib/sync'
 import { parseRegionText, type ParsedRegion } from '../lib/regionPay'
-import { be, fmtBaht, fmtDate, todayISO } from '../lib/money'
+import { be, fmtBaht, fmtDate, sheetSunday, todayISO } from '../lib/money'
 import type { RegionPay } from '../lib/types'
 
 const TITHE = 'tt1'
@@ -39,13 +39,19 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
   const [imp, setImp] = useState<{ text: string; r: ParsedRegion | null; paid: Record<string, boolean> } | null>(null)
   const [cfgEdit, setCfgEdit] = useState(false)
 
-  const months = useMemo(() => {
+  const { months, weeks } = useMemo(() => {
     const m = Array.from({ length: 12 }, () => ({ n: 0, amt: 0 }))
-    const add = (date: string, amt: number, n: number) => { if (Number(date.slice(0, 4)) !== year || !(amt > 0)) return; const i = Number(date.slice(5, 7)) - 1; m[i].amt += amt; m[i].n += n }
+    const wk = Array.from({ length: 12 }, () => new Map<string, { n: number; amt: number }>()) // เดือน → สัปดาห์ (วันอาทิตย์ของใบ) → ยอด
+    const add = (date: string, amt: number, n: number) => {
+      if (Number(date.slice(0, 4)) !== year || !(amt > 0)) return
+      const i = Number(date.slice(5, 7)) - 1; m[i].amt += amt; m[i].n += n
+      const s = sheetSunday(date); const w = wk[i].get(s) ?? { n: 0, amt: 0 }; w.n += n; w.amt += amt; wk[i].set(s, w)
+    }
     for (const x of inc.items) if (!x.deleted && !x.roundId && x.typeId === TITHE && !x.unknown) add(x.date, x.amount, x.count ?? 1)
     for (const r of rounds.items) if (!r.deleted) add(r.date, r.lines[TITHE] ?? 0, r.envelopes?.[TITHE] ?? 1)
-    return m
+    return { months: m, weeks: wk }
   }, [inc.items, rounds.items, year])
+  const [openM, setOpenM] = useState<Record<number, boolean>>({})
   const all = useMemo(() => pays.items.filter((p) => !p.deleted && p.id !== CFG), [pays.items])
   const cfg = pays.items.find((p) => !p.deleted && p.id === CFG)
   const byYm = (ym: string) => all.find((p) => p.id === payKey(ym))
@@ -53,8 +59,8 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
   const total = months.reduce((s, x) => s + x.amt, 0)
   /** เดือนล่าสุดที่จ่ายแล้วจากทุกปี (รวมประวัติเดิม) */
   const lastPaid = all.filter(isPaid).reduce((l, p) => { const e = p.toYm ?? p.ym; return e > l ? e : l }, '')
-  const yearRows = months.map((m, i) => ({ i, ym: ymOf(i), m, pay: byYm(ymOf(i)) })).filter((r) => r.m.amt > 0 || r.pay)
-  const unpaid = yearRows.filter((r) => r.m.amt > 0 && !isPaid(r.pay) && r.ym < todayISO().slice(0, 7)).map((r) => MONTHS[r.i])
+  const yearRows = months.map((m, i) => ({ i, ym: ymOf(i), m, pay: byYm(ymOf(i)) })).filter((r) => r.m.amt > 0 || r.pay).reverse() // เดือนล่าสุดอยู่บน
+  const unpaid = [...yearRows].reverse().filter((r) => r.m.amt > 0 && !isPaid(r.pay) && r.ym < todayISO().slice(0, 7)).map((r) => MONTHS[r.i])
   const history = [...all].sort((a, b) => b.ym.localeCompare(a.ym))
   const sel = open ? { ym: open, pay: byYm(open), tithe: months[Number(open.slice(5, 7)) - 1]?.amt ?? 0 } : null
 
@@ -94,14 +100,20 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
       {msg && <p className="note" role="status" onClick={() => setMsg('')}>{msg}</p>}
       {tab === 'tithe' && (
         <>
-          <p className="small muted" style={{ margin: '2px 0 6px' }}>ยอดสิบลดที่รับจากสมาชิกแต่ละเดือน (ตู้ถวาย เงินสด และโอน) · ดูอย่างเดียว</p>
-          <table className="tbl" style={{ width: '100%' }}>
-            <thead><tr><th>เดือน</th><th className="num">ครั้ง</th><th className="num">ยอดสิบลด (บาท)</th></tr></thead>
-            <tbody>
-              {months.map((m, i) => <tr key={i}><td>{MONTHS[i]}</td><td className="num">{m.n || ''}</td><td className="num">{m.amt ? fmtBaht(m.amt) : '–'}</td></tr>)}
-              <tr><td><b>รวมปี</b></td><td className="num"><b>{months.reduce((s, x) => s + x.n, 0) || ''}</b></td><td className="num"><b>{fmtBaht(total)}</b></td></tr>
-            </tbody>
-          </table>
+          <p className="small muted" style={{ margin: '2px 0 6px' }}>ยอดสิบลดที่รับจากสมาชิก (ตู้ถวาย เงินสด และโอน) เดือนล่าสุดอยู่บน · แตะเดือนเพื่อดูรายสัปดาห์ (แตะอีกครั้งเพื่อซ่อน) · ดูอย่างเดียว</p>
+          <ul className="list">
+            {[...months.keys()].reverse().filter((i) => months[i].amt > 0).map((i) => {
+              const m = months[i], ws = [...weeks[i].entries()].sort((a, b) => b[0].localeCompare(a[0])), o = !!openM[i]
+              return (
+                <li key={i}>
+                  <button type="button" className="item" style={{ width: '100%', textAlign: 'left' }} aria-expanded={o} onClick={() => setOpenM({ ...openM, [i]: !o })}><span className="grow"><b>{o ? '▼' : '▶'} {MONTHS[i]} {be(year)}</b><br /><span className="muted small">{m.n} ครั้ง · {ws.length} สัปดาห์</span></span><b>{fmtBaht(m.amt)}</b></button>
+                  {o && <ul className="list" style={{ margin: '0 0 6px 18px' }}>{ws.map(([s, w]) => <li key={s} className="item"><span className="grow">สัปดาห์ใบวันอาทิตย์ {fmtDate(s)}<br /><span className="muted small">{w.n} ครั้ง</span></span><b>{fmtBaht(w.amt)}</b></li>)}</ul>}
+                </li>
+              )
+            })}
+          </ul>
+          {total === 0 && <p className="muted">ยังไม่มียอดสิบลดในปีนี้</p>}
+          <div className="row row--between" style={{ padding: '6px 4px' }}><b>รวมปี {be(year)} ({months.reduce((s, x) => s + x.n, 0)} ครั้ง)</b><b>{fmtBaht(total)}</b></div>
         </>
       )}
       {tab === 'r7' && (
@@ -119,7 +131,7 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
           <ul className="list">
             {yearRows.map(({ i, ym, m, pay }) => {
               const paid = isPaid(pay)
-              return <li key={ym}><button type="button" className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(ym)}><span className="grow"><b>{MONTHS[i]}</b> <span className="muted small">{m.amt ? `สิบลด ${fmtBaht(m.amt)}` : 'ไม่มียอดสิบลดในแอป'}</span>{pay?.amount ? <><br /><span className="small">จ่ายจริง {fmtBaht(pay.amount)}{pay.paidDate ? ` · ${fmtDate(pay.paidDate)}` : ''}</span></> : null}</span>{m.amt > 0 && <b>{fmtBaht(regionShare(m.amt))}</b>}<span style={{ marginLeft: 8, fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✓ จ่ายแล้ว' : '☐ ยังไม่จ่าย'}</span></button></li>
+              return <li key={ym}><button type="button" className="item" style={{ width: '100%', textAlign: 'left' }} onClick={() => setOpen(ym)}><span className="grow"><b>{MONTHS[i]}</b> <span className="muted small">{m.amt ? `สิบลด ${fmtBaht(m.amt)}` : 'ไม่มียอดสิบลดในแอป'}</span>{pay?.amount ? <><br /><span className="small">จ่ายจริง {fmtBaht(pay.amount)}{pay.paidDate ? ` · ${fmtDate(pay.paidDate)}` : ''}</span></> : null}</span>{m.amt > 0 && <b style={{ marginLeft: 10 }}>ส่ง {fmtBaht(regionShare(m.amt))}</b>}<span style={{ marginLeft: 8, fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✓ จ่ายแล้ว' : '☐ ยังไม่จ่าย'}</span></button></li>
             })}
           </ul>
           {yearRows.length === 0 && <p className="muted">ยังไม่มียอดสิบลดหรือประวัติในปีนี้</p>}
