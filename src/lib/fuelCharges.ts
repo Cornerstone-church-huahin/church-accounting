@@ -99,3 +99,24 @@ export function fuelExpenses(charges: FuelCharge[], paid: Record<string, string>
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 }
+
+/**
+ * แสดงในใบเบิก-จ่าย: ค่าน้ำมันอัตโนมัติของคนเดียวกัน (เดือนเดียวกัน สถานะเดียวกัน) รวมเป็น 1 แถว เช่น “ค่าน้ำมัน อ.กฤต (21–23, 27 ธ.ค.)”
+ * ใช้เพื่อประหยัดที่บนใบเท่านั้น — รายการจริงยังแยกรายวัน (ติดตามการจ่ายคืนรายวันได้เหมือนเดิม) ยอดรวมเท่าเดิม
+ */
+export function mergeFuelRows(rows: ExpenseEntry[]): ExpenseEntry[] {
+  const grp = new Map<string, ExpenseEntry[]>()
+  const out: ExpenseEntry[] = []
+  for (const r of rows) {
+    if (r.derived !== 'fuel' || !r.id.startsWith('fuel:')) { out.push(r); continue }
+    const k = `${r.who ?? r.biller ?? ''}|${r.date.slice(0, 7)}|${r.status ?? ''}`
+    const g = grp.get(k); if (g) g.push(r); else grp.set(k, [r])
+  }
+  for (const g of grp.values()) {
+    if (g.length === 1) { out.push(g[0]); continue }
+    const first = g[0], owner = first.who ?? first.biller ?? ''
+    const last = g.reduce((m, x) => (x.date > m ? x.date : m), first.date)
+    out.push({ ...first, date: last, amount: g.reduce((s, x) => s + x.amount, 0), desc: fuelDesc(owner, daysText(g.map((x) => x.date))) })
+  }
+  return out
+}

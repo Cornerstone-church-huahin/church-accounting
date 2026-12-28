@@ -119,3 +119,19 @@ describe('ปักหมุดด่วนรวมในรอบเส้น�
     expect(ch.map((c) => c.meters)).toEqual([10000])
   })
 })
+
+import { mergeFuelRows } from './fuelCharges'
+describe('รวมแถวค่าน้ำมันบนใบเบิก', () => {
+  const f = (id: string, date: string, amount: number, who = 'อ.กฤต', status: 'open' | 'paid' = 'open') => ({ id, updated: 1, channel: 'bill' as const, date, amount, desc: fuelDesc(who, String(Number(date.slice(8)))), derived: 'fuel' as const, who, biller: who, status })
+  it('คนเดียวกัน เดือนเดียวกัน → 1 แถว รวมยอด รวมวัน', () => {
+    const m = mergeFuelRows([f('fuel:a:2026-12-21', '2026-12-21', 15700), f('fuel:a:2026-12-22', '2026-12-22', 23600), f('fuel:a:2026-12-23', '2026-12-23', 4800), f('fuel:a:2026-12-27', '2026-12-27', 6600), f('fuel:d:2026-12-21', '2026-12-21', 11200, 'อ.ดารา')])
+    expect(m).toHaveLength(2)
+    const k = m.find((x) => x.who === 'อ.กฤต')!
+    expect(k.amount).toBe(50700); expect(k.desc).toBe('ค่าน้ำมัน อ.กฤต (21–23, 27 ธ.ค.)'); expect(k.date).toBe('2026-12-27')
+  })
+  it('จ่ายแล้วกับค้างจ่ายไม่รวมกัน และรายการอื่นไม่ถูกแตะ', () => {
+    const o = { id: 'x', updated: 1, channel: 'bill' as const, date: '2026-12-21', amount: 300, desc: 'จิปาถะ', status: 'open' as const }
+    const m = mergeFuelRows([f('fuel:a:1', '2026-12-21', 100), f('fuel:a:2', '2026-12-22', 200, 'อ.กฤต', 'paid'), o])
+    expect(m).toHaveLength(3); expect(m).toContain(o)
+  })
+})
