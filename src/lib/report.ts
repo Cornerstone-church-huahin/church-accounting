@@ -1,4 +1,5 @@
 import { fundAccounts, type FundAccount } from './fundAccounts'
+import { isPassExpense } from './passThrough'
 import { paidItems } from './ledger'
 import { isFundType } from './funds'
 import { addDays, daysInMonth, fmtBaht, inRange, sheetSunday } from './money'
@@ -64,7 +65,7 @@ export function outLinesOf(r: Range, a: ReportInput): OutLine[] {
     out.push({ key: `v:${v.id}:${out.length}`, date: v.paid?.date ?? v.date, desc: item.desc || v.purpose || 'รายจ่าย', amount: item.amount, ...(v.requester?.name ? { by: v.requester.name } : {}), catKey: c.key, catLabel: c.label, status: 'paid', evidence: v.attachments.some((x) => x.kind === 'receipt') })
   }
   for (const x of a.expenses) {
-    if (x.deleted || x.fundId || !isoInRange(x.date, r)) continue
+    if (x.deleted || x.fundId || isPassExpense(a.cats, x) || !isoInRange(x.date, r)) continue // เงินผ่านบัญชีไม่นับเป็นรายจ่าย
     const c = res(x.catId), by = (x.biller || (x.channel === 'advance' ? x.who : '') || '').trim()
     out.push({ key: `e:${x.id}`, date: x.date, desc: x.desc, amount: x.amount, ...(by ? { by } : {}), catKey: c.key, catLabel: c.label, status: x.status === 'paid' ? 'paid' : x.channel === 'advance' ? 'advance' : 'bill', evidence: x.file ? true : null })
   }
