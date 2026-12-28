@@ -616,6 +616,8 @@ export interface YearPlanRow extends SharedItem { year: number; date: string; se
 
 /** บันทึกว่าจ่ายคืนค่าน้ำมันรายการอัตโนมัติ (id = รหัสรายการ fuel:...) แล้วเมื่อวันที่ */
 export interface FuelPaid extends SharedItem { paidDate: string }
+/** ผู้สำรองจ่ายให้ก่อนของรายการต้องเบิก (id = รหัสรายการจ่าย/ค่าน้ำมัน) — ต้องคืนเงินคนนี้เมื่อเบิก */
+export interface AdvMark extends SharedItem { by: string; on: string; files?: { path: string; name: string }[] }
 
 /** ประเภทของการโอนถวายรายบุคคล */
 export type GiftKind = 'weekly' | 'tithe' | 'thanks' | 'building' | 'welfare' | 'project' | 'loan' | 'other'

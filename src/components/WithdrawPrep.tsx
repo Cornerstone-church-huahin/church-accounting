@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import WeekBar from './WeekBar'
 import { can } from '../lib/access'
-import { useCashDeposits, useExpenses, useFuelPaid } from '../lib/data'
+import { useAdvMarks, useCashDeposits, useExpenses, useFuelPaid } from '../lib/data'
 import { useBalances } from '../lib/useBalances'
 import { useFundPending } from '../lib/useFundPending'
 import { useRole } from '../lib/members'
@@ -31,12 +31,13 @@ export default function WithdrawPrep({ year }: { year: number }) {
   const w = useWeekWithdraw(year, sunday)
   const exp = useExpenses(year)
   const fuelPaid = useFuelPaid()
+  const marks = useAdvMarks()
   const detail = can(role, 'detail')
   const circ = detail ? w.circ : maskPending(w.circ)
   const done = detail ? w.paid : maskPending(w.paid)
   const rows = useMemo(() => groupByPerson([...circ, ...done].map((x) => ({ ...x, person: x.person }))), [circ, done])
   const [msg, setMsg] = useState('')
-  const [adv, setAdv] = useState<{ it: WithdrawItem; who: string; kept: { path: string; name: string }[]; picks: File[]; busy?: boolean } | null>(null) // บันทึกผู้สำรองจ่ายให้ก่อน
+  const [adv, setAdv] = useState<{ who: string; sel: Record<string, boolean>; kept: { path: string; name: string }[]; picks: File[]; busy?: boolean } | null>(null) // บันทึกผู้สำรองจ่ายให้ก่อน (ติ๊กได้หลายรายการ)
   // ฝากแล้ว: หมุนเวียน = บันทึกประวัติรายสัปดาห์ · กองทุน = ใช้ชุดเดียวกับแท็บ “เตรียมนำฝาก” (ยอดเข้ากองทุนตั้งแต่ตอนบันทึกรับแล้ว ปุ่มนี้ไม่บวกลบซ้ำ)
   const bal = useBalances(year)
   const fp = useFundPending(bal.balances.funds)
@@ -67,26 +68,40 @@ export default function WithdrawPrep({ year }: { year: number }) {
     }
     setMsg(ok ? (paid ? `✓ บันทึกว่าจ่ายแล้ว: ${it.person ? `${it.person} — ` : ''}${it.desc}` : `↩ ยกเลิกแล้ว: ${it.desc} กลับเป็นรอจ่าย`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์จ่ายเงิน)')
   }
-  const openAdv = (it: WithdrawItem) => { const e = exp.items.find((x) => x.id === it.id); setAdv({ it, who: it.adv ? it.person : '', kept: e?.advFiles ?? [], picks: [] }) }
-  const saveAdv = async (it: WithdrawItem, who: string, kept: { path: string; name: string }[], picks: File[]) => {
-    const e = exp.items.find((x) => x.id === it.id)
-    if (!e) { setMsg('ไม่พบรายการนี้ในปีบัญชีที่เลือก'); return }
-    const files = [...kept]
-    if (who && picks.length) {
-      setAdv((a) => (a ? { ...a, busy: true } : a))
+  const markOf = (id?: string) => (id ? marks.items.find((m) => m.id === id && !m.deleted) : undefined)
+  /** รายการที่ติ๊กสำรองจ่ายได้: รายการหมุนเวียนที่ยังไม่จ่าย (ไม่รวมเงินให้ยืม) */
+  const advList = circ.filter((x) => !!x.id && x.kind !== 'loan')
+  const openAdv = (it: WithdrawItem) => {
+    const m = markOf(it.id)
+    const sel: Record<string, boolean> = { [it.id!]: true }
+    if (m) for (const x of advList) if (markOf(x.id)?.by === m.by) sel[x.id!] = true // รายการอื่นของคนเดียวกันที่บันทึกไว้แล้ว
+    setAdv({ who: m?.by ?? '', sel, kept: m?.files ?? [], picks: [] })
+  }
+  const saveAdv = async (clear = false) => {
+    if (!adv) return
+    const ids = advList.map((x) => x.id!).filter((id) => adv.sel[id] && (!clear || markOf(id)))
+    if (!clear && ids.length === 0) { setMsg('ติ๊กรายการที่สำรองจ่ายอย่างน้อย 1 รายการ'); return }
+    const files = [...adv.kept]
+    if (!clear && adv.picks.length) {
+      setAdv({ ...adv, busy: true })
       try {
-        for (const f of picks) {
+        for (const f of adv.picks) {
           const { data, ext } = await compressImage(f, 1200, 0.8)
           const path = `attachments/advance/adv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${ext}`
           const cfg = getSync(); if (cfg) await putBinary(cfg, path, data, 'หลักฐานสำรองจ่าย')
           await cacheImage(path, data); files.push({ path, name: f.name })
         }
-      } catch (err) { setAdv((a) => (a ? { ...a, busy: false } : a)); setMsg(err instanceof Error ? err.message : 'แนบรูปไม่สำเร็จ'); return }
+      } catch (err) { setAdv({ ...adv, busy: false }); setMsg(err instanceof Error ? err.message : 'แนบรูปไม่สำเร็จ'); return }
     }
-    const { advBy: _a, advOn: _o, advFiles: _f, ...rest } = e; void _a; void _o; void _f
-    const ok = exp.put([{ ...rest, ...(who ? { advBy: who, advOn: e.advOn ?? todayISO(), ...(files.length ? { advFiles: files } : {}) } : {}), updated: 0 }])
-    setMsg(ok ? (who ? `🙋 บันทึกแล้ว: ${who} สำรองจ่าย ${it.desc}${files.length ? ` (แนบรูป ${files.length})` : ''} — ต้องคืนเงินเมื่อเบิก` : `ยกเลิกการบันทึกผู้สำรองจ่าย: ${it.desc}`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์)')
-    if (ok) setAdv(null); else setAdv((a) => (a ? { ...a, busy: false } : a))
+    const today = todayISO()
+    // ติ๊ก = ผู้สำรองจ่ายคนนี้ · เดิมเป็นของคนนี้แต่เอาติ๊กออก (หรือกดยกเลิก) = ลบ
+    const wasMine = advList.filter((x) => markOf(x.id)?.by === adv.who && !adv.sel[x.id!]).map((x) => x.id!)
+    const ok = marks.put([
+      ...ids.map((id) => (clear ? { id, by: '', on: today, deleted: true, updated: 0 } : { id, by: adv.who, on: markOf(id)?.on ?? today, ...(files.length ? { files } : {}), updated: 0 })),
+      ...(clear ? [] : wasMine.map((id) => ({ id, by: '', on: today, deleted: true, updated: 0 }))),
+    ])
+    setMsg(ok ? (clear ? `ยกเลิกการบันทึกผู้สำรองจ่าย ${ids.length} รายการ` : `🙋 บันทึกแล้ว: ${adv.who} สำรองจ่าย ${ids.length} รายการ${files.length ? ` (แนบรูป ${files.length})` : ''} — ต้องคืนเงินเมื่อเบิก`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์)')
+    if (ok) setAdv(null); else setAdv({ ...adv, busy: false })
   }
   /** ต้องคืนผู้สำรองจ่าย: รวมยอดที่ยังไม่จ่ายแยกรายคน */
   const advTotals = useMemo(() => { const m = new Map<string, number>(); for (const x of circ) if (x.adv && x.person) m.set(x.person, (m.get(x.person) ?? 0) + x.amount); return [...m.entries()] }, [circ])
@@ -150,7 +165,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
                   <td style={{ textAlign: 'center' }}>
                     {it.kind === 'loan' ? <span className="muted">ให้ยืม</span> : it.done
                       ? <><b style={{ color: '#1b6b3a' }}>✅ จ่ายแล้ว</b>{it.paidDate && <><br /><small className="muted">{fmtDate(it.paidDate)}</small></>}{canMark && <><br /><button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0 }} aria-label={`ยกเลิกจ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, false)}>↩ ยกเลิก</button></>}</>
-                      : <><b style={{ color: '#b25e00' }}>⏳ รอจ่าย</b>{it.adv && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.person} สำรองจ่ายแล้ว · ต้องคืน</small></>}{canMark && !it.fuel && <><br /><button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, marginTop: 2 }} aria-label={`บันทึกผู้สำรองจ่าย ${it.desc}`} onClick={() => openAdv(it)}>{it.adv ? '✏️ ผู้สำรองจ่าย' : '🙋 มีคนสำรองจ่ายให้'}</button></>}{canMark && <><br /><button type="button" className="btn btn--gold" style={{ padding: '1px 6px', fontSize: 12, marginTop: 2, maxWidth: '100%', minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`จ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, true)}>✓ จ่ายแล้ว</button></>}</>}
+                      : <><b style={{ color: '#b25e00' }}>⏳ รอจ่าย</b>{it.adv && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.person} สำรองจ่ายแล้ว · ต้องคืน</small></>}{canMark && <><br /><button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, marginTop: 2 }} aria-label={`บันทึกผู้สำรองจ่าย ${it.desc}`} onClick={() => openAdv(it)}>{it.adv ? '✏️ ผู้สำรองจ่าย' : '🙋 มีคนสำรองจ่ายให้'}</button></>}{canMark && <><br /><button type="button" className="btn btn--gold" style={{ padding: '1px 6px', fontSize: 12, marginTop: 2, maxWidth: '100%', minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`จ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, true)}>✓ จ่ายแล้ว</button></>}</>}
                   </td>
                   <td className="num" style={it.done ? { color: '#1b6b3a' } : undefined}><b>{fmtBaht(it.amount)}</b>{it.done && <> ✓</>}</td>
                   {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
@@ -178,17 +193,31 @@ export default function WithdrawPrep({ year }: { year: number }) {
       </section>
       {adv && (
         <Sheet title="🙋 ใครสำรองจ่ายให้ก่อน" onClose={() => setAdv(null)}>
-          <p><b>{adv.it.desc}</b> · {fmtBaht(adv.it.amount)} บาท</p>
-          <p className="small muted">เลือกคนที่ออกเงินให้ก่อน (ยังไม่ได้เบิก) ระบบจะเตือนในยอด “ต้องคืนเงินผู้สำรองจ่าย” จนกว่าจะกด “✓ จ่ายแล้ว”</p>
           <PersonField id="adv-who" label="ผู้สำรองจ่าย" value={adv.who} onChange={(v) => setAdv({ ...adv, who: v })} />
-          <div className="field"><label htmlFor="adv-file">รูปหลักฐานที่สำรองจ่าย (สลิป/ใบเสร็จ · เลือกได้หลายรูป)</label>
+          <div className="field">
+            <b>ติ๊กรายการที่ {adv.who || 'ผู้สำรองจ่าย'} สำรองจ่ายให้ก่อน</b>
+            <div className="row" style={{ gap: 6, margin: '4px 0' }}>
+              <button type="button" className="mini" onClick={() => setAdv({ ...adv, sel: Object.fromEntries(advList.map((x) => [x.id!, true])) })}>เลือกทั้งหมด</button>
+              <button type="button" className="mini" onClick={() => setAdv({ ...adv, sel: {} })}>ไม่เลือกเลย</button>
+              <span className="small muted">เลือกแล้ว {advList.filter((x) => adv.sel[x.id!]).length}/{advList.length} · รวม {fmtBaht(advList.filter((x) => adv.sel[x.id!]).reduce((s, x) => s + x.amount, 0))} บาท</span>
+            </div>
+            <ul className="list" style={{ maxHeight: 260, overflowY: 'auto' }}>
+              {advList.map((x) => { const m = markOf(x.id); return (
+                <li key={x.id} className="item"><label className="row" style={{ gap: 8, alignItems: 'center', width: '100%' }}>
+                  <input type="checkbox" style={{ width: 22, height: 22 }} checked={!!adv.sel[x.id!]} onChange={(e) => setAdv({ ...adv, sel: { ...adv.sel, [x.id!]: e.target.checked } })} />
+                  <span className="grow">{x.desc}{(x.was || (!x.adv && x.person)) ? <small className="muted"> · {x.adv ? x.was : x.person}</small> : null}{m && m.by !== adv.who && <><br /><small style={{ color: '#b45309' }}>ตอนนี้บันทึกว่า {m.by} สำรองจ่าย</small></>}</span>
+                  <b>{fmtBaht(x.amount)}</b>
+                </label></li>) })}
+            </ul>
+          </div>
+          <div className="field"><label htmlFor="adv-file">รูปหลักฐานที่สำรองจ่าย (สลิป/ใบเสร็จ · เลือกได้หลายรูป · ใช้กับทุกรายการที่ติ๊ก)</label>
             <input id="adv-file" className="input" type="file" accept="image/*" multiple disabled={adv.busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; setAdv({ ...adv, picks: [...adv.picks, ...fs] }) }} />
             {adv.picks.length > 0 && <p className="small">เลือกรูปใหม่ {adv.picks.length} รูป (แนบเมื่อกดบันทึก) <button type="button" className="mini" onClick={() => setAdv({ ...adv, picks: [] })}>ล้าง</button></p>}
             {adv.kept.map((f) => <div key={f.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginTop: 6 }}><StoredImage path={f.path} alt="หลักฐานสำรองจ่าย" /><button type="button" className="mini" onClick={() => setAdv({ ...adv, kept: adv.kept.filter((k) => k.path !== f.path) })}>เอารูปนี้ออก</button></div>)}
           </div>
           <div className="row" style={{ gap: 6 }}>
-            <button type="button" className="btn btn--gold" disabled={!adv.who || adv.busy} onClick={() => void saveAdv(adv.it, adv.who, adv.kept, adv.picks)}>{adv.busy ? 'กำลังบันทึก…' : '💾 บันทึก'}</button>
-            {adv.it.adv && <button type="button" className="btn" disabled={adv.busy} onClick={() => void saveAdv(adv.it, '', [], [])}>ยกเลิกการสำรองจ่าย</button>}
+            <button type="button" className="btn btn--gold" disabled={!adv.who || adv.busy} onClick={() => void saveAdv(false)}>{adv.busy ? 'กำลังบันทึก…' : '💾 บันทึก'}</button>
+            <button type="button" className="btn" disabled={adv.busy || !advList.some((x) => adv.sel[x.id!] && markOf(x.id))} onClick={() => void saveAdv(true)}>ยกเลิกการสำรองจ่ายของรายการที่ติ๊ก</button>
           </div>
         </Sheet>
       )}
