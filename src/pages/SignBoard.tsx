@@ -71,7 +71,8 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [sendOpen, setSendOpen] = useState(false)
   const canManage = isAdmin || canWork(3, 'edit') // แอดมินกับเหรัญญิก: ส่งลิงก์ · เซ็นแทน · ล้าง/แก้/เซ็นใหม่ทุกตำแหน่ง
   const canSend = canManage
-  const weeks = sundaysOf(year)
+  // ย้อนข้ามปีได้: รวมสัปดาห์ของปีก่อนหน้าและปีถัดไป (ไม่ติดขอบวันอาทิตย์แรกของปี)
+  const weeks = [...sundaysOf(year - 2), ...sundaysOf(year - 1), ...sundaysOf(year), ...sundaysOf(year + 1)]
   const nowWeek = sheetSunday(today)
   const week = weeks.includes(wk) ? wk : (weeks.includes(nowWeek) ? nowWeek : weeks[0] ?? '')
   const signs = st.signs[week] ?? {}
@@ -163,7 +164,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
       {!week ? <p className="empty">ไม่มีวันอาทิตย์ในเดือนนี้</p> : <>
             {week && <PdfTools compact els={() => pagesFor(week).current.filter(Boolean)} file={weekFileName(week)} title={`บอร์ด ${weekRange(week)} (พร้อมลายเซ็น)`} label="บอร์ดสัปดาห์นี้ พร้อมลายเซ็น" />}
       {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
-      <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={year} sunday={week} byCategory noTools pagesRef={pagesFor(week)} /></SigPickCtx.Provider></SigCtx.Provider></div>
+      <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={Number(week.slice(0, 4))} sunday={week} byCategory noTools pagesRef={pagesFor(week)} /></SigPickCtx.Provider></SigCtx.Provider></div>
       {canSend && <details open={sendOpen} onToggle={(e) => setSendOpen((e.target as HTMLDetailsElement).open)} style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
         <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
         <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
