@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { computeLedger } from './weekLedger'
+import { isPassExpense, isPassIncome } from './passThrough'
+import type { ExpenseEntry, IncomeEntry, IncomeType } from './types'
+
+const types = [{ id: 't1', name: 'สิบลด', order: 1, active: true }, { id: 'tp', name: 'ให้ยืมผ่านบัญชี(ไม่รวมเข้าในรายรับ)', order: 2, active: true }] as IncomeType[]
+const inc = (id: string, typeId: string, amount: number) => ({ id, updated: 1, date: '2026-12-22', typeId, amount, method: 'transfer', note: '', count: 1, ref: '' }) as unknown as IncomeEntry
+const ex = (id: string, desc: string, amount: number, catId?: string) => ({ id, updated: 1, channel: 'manual', date: '2026-12-27', amount, desc, status: 'paid', method: 'cash', ...(catId ? { catId } : {}) }) as ExpenseEntry
+const base = { range: { from: '2026-12-21', to: '2026-12-27' }, rounds: [], vouchers: [], lines: [], funds: [], entries: [], types }
+describe('เงินผ่านบัญชี ไม่นับเป็นรายรับ/รายจ่าย', () => {
+  it('ตรวจจากชื่อ', () => {
+    expect(isPassIncome(types, { typeId: 'tp' })).toBe(true); expect(isPassIncome(types, { typeId: 't1' })).toBe(false)
+    expect(isPassExpense([{ id: 'c', name: 'คืนเงินผ่านบัญชี' }], { catId: 'c', desc: 'x' })).toBe(true)
+    expect(isPassExpense(undefined, { desc: 'น้ำมัน' })).toBe(false)
+  })
+  it('ledger ไม่นับ ทั้งรับและจ่าย', () => {
+    const L = computeLedger({ ...base, income: [inc('a', 't1', 100000), inc('b', 'tp', 2000000)], expenses: [ex('x', 'ค่าไฟ', 50000), ex('y', 'คืนเงินคุณสมมติผ่านบัญชี', 2000000)] } as Parameters<typeof computeLedger>[0])
+    expect(L.inSum.cash + L.inSum.transfer).toBe(100000)
+    expect(L.outSum.cash + L.outSum.transfer + L.outSum.pending).toBe(50000)
+  })
+})
