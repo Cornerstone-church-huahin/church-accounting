@@ -11,4 +11,8 @@ describe('ต้องเบิก: รายการบันทึกมื�
     const w = run([mk({ reimbursed: '2026-12-05' })])
     expect(w.totalC).toBe(0); expect(w.totalPaid).toBe(100)
   })
+  it('มีผู้สำรองจ่าย: ต้องคืนผู้สำรองจ่าย (person) และยอดนับตามเดิม', () => {
+    const w = run([mk({ advBy: 'คนสมมติ', biller: 'ร้านสมมติ', amount: 500 })])
+    expect(w.totalC).toBe(500); expect(w.circ[0]).toMatchObject({ person: 'คนสมมติ', adv: true, was: 'ร้านสมมติ' })
+  })
 })
