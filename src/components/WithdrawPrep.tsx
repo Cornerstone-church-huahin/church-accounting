@@ -9,6 +9,12 @@ import { fmtBaht, fmtDate, sheetSunday, sundaysOf, todayISO, weekRange } from '.
 import { maskPending } from '../lib/maskPay'
 import { groupByPerson } from '../lib/groupPerson'
 import { useWeekWithdraw, type WithdrawItem } from '../lib/useWeekWithdraw'
+import Sheet from './Sheet'
+import PersonField from './PersonField'
+import StoredImage from './StoredImage'
+import { compressImage } from '../lib/image'
+import { cacheImage } from '../lib/imageCache'
+import { getSync, putBinary } from '../lib/sync'
 
 /** สีประจำคน (พื้นอ่อน + แถบซ้ายเข้ม) — คนที่มีหลายรายการ */
 const TONES = [['#e7f0ff', '#2f6fdd'], ['#fff0dc', '#e08a1e'], ['#e6f6ea', '#2e9d52'], ['#f5e8fb', '#9b4fc7'], ['#fde8e8', '#d64545'], ['#e3f5f7', '#1a98a8']]
@@ -30,6 +36,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
   const done = detail ? w.paid : maskPending(w.paid)
   const rows = useMemo(() => groupByPerson([...circ, ...done].map((x) => ({ ...x, person: x.person }))), [circ, done])
   const [msg, setMsg] = useState('')
+  const [adv, setAdv] = useState<{ it: WithdrawItem; who: string; kept: { path: string; name: string }[]; picks: File[]; busy?: boolean } | null>(null) // บันทึกผู้สำรองจ่ายให้ก่อน
   // ฝากแล้ว: หมุนเวียน = บันทึกประวัติรายสัปดาห์ · กองทุน = ใช้ชุดเดียวกับแท็บ “เตรียมนำฝาก” (ยอดเข้ากองทุนตั้งแต่ตอนบันทึกรับแล้ว ปุ่มนี้ไม่บวกลบซ้ำ)
   const bal = useBalances(year)
   const fp = useFundPending(bal.balances.funds)
@@ -60,6 +67,29 @@ export default function WithdrawPrep({ year }: { year: number }) {
     }
     setMsg(ok ? (paid ? `✓ บันทึกว่าจ่ายแล้ว: ${it.person ? `${it.person} — ` : ''}${it.desc}` : `↩ ยกเลิกแล้ว: ${it.desc} กลับเป็นรอจ่าย`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์จ่ายเงิน)')
   }
+  const openAdv = (it: WithdrawItem) => { const e = exp.items.find((x) => x.id === it.id); setAdv({ it, who: it.adv ? it.person : '', kept: e?.advFiles ?? [], picks: [] }) }
+  const saveAdv = async (it: WithdrawItem, who: string, kept: { path: string; name: string }[], picks: File[]) => {
+    const e = exp.items.find((x) => x.id === it.id)
+    if (!e) { setMsg('ไม่พบรายการนี้ในปีบัญชีที่เลือก'); return }
+    const files = [...kept]
+    if (who && picks.length) {
+      setAdv((a) => (a ? { ...a, busy: true } : a))
+      try {
+        for (const f of picks) {
+          const { data, ext } = await compressImage(f, 1200, 0.8)
+          const path = `attachments/advance/adv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${ext}`
+          const cfg = getSync(); if (cfg) await putBinary(cfg, path, data, 'หลักฐานสำรองจ่าย')
+          await cacheImage(path, data); files.push({ path, name: f.name })
+        }
+      } catch (err) { setAdv((a) => (a ? { ...a, busy: false } : a)); setMsg(err instanceof Error ? err.message : 'แนบรูปไม่สำเร็จ'); return }
+    }
+    const { advBy: _a, advOn: _o, advFiles: _f, ...rest } = e; void _a; void _o; void _f
+    const ok = exp.put([{ ...rest, ...(who ? { advBy: who, advOn: e.advOn ?? todayISO(), ...(files.length ? { advFiles: files } : {}) } : {}), updated: 0 }])
+    setMsg(ok ? (who ? `🙋 บันทึกแล้ว: ${who} สำรองจ่าย ${it.desc}${files.length ? ` (แนบรูป ${files.length})` : ''} — ต้องคืนเงินเมื่อเบิก` : `ยกเลิกการบันทึกผู้สำรองจ่าย: ${it.desc}`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์)')
+    if (ok) setAdv(null); else setAdv((a) => (a ? { ...a, busy: false } : a))
+  }
+  /** ต้องคืนผู้สำรองจ่าย: รวมยอดที่ยังไม่จ่ายแยกรายคน */
+  const advTotals = useMemo(() => { const m = new Map<string, number>(); for (const x of circ) if (x.adv && x.person) m.set(x.person, (m.get(x.person) ?? 0) + x.amount); return [...m.entries()] }, [circ])
   const copy = async () => {
     const lines = [`ฝาก/เบิกประจำสัปดาห์ ${weekRange(sunday)}`, `💚 ต้องฝาก ${fmtBaht(w.depositTotal)} บาท (หมุนเวียน ${fmtBaht(w.depositCirc)} + กองทุน ${fmtBaht(w.depositFund)})`, `📋 ต้องเบิก`, `■ เงินหมุนเวียน (ยังไม่จ่าย) ${fmtBaht(w.totalC)} บาท`, ...rows.flatMap((r, i) => [`  ${r.item.done ? '✅' : '⏳'} ${r.item.person ? `${r.item.person} — ` : ''}${r.item.desc} ${fmtBaht(r.item.amount)}`, ...(r.multi && rows[i + 1]?.g !== r.g ? [`    = รวม ${r.item.person} ${fmtBaht(r.total)}`] : [])]), ...(w.fund.length ? [`▲ เงินกองทุน (เตรียมนำฝาก) ${fmtBaht(w.totalF)} บาท`, ...w.fund.map((x) => `  - ${x.name} ${fmtBaht(x.amount)}`)] : []), `รวมต้องเบิก (ยังไม่จ่าย) ${fmtBaht(w.total)} บาท${w.totalPaid > 0 ? ` · จ่ายแล้ว ${fmtBaht(w.totalPaid)} บาท` : ''}`]
     try { await navigator.clipboard.writeText(lines.join('\n')); setMsg('คัดลอกแล้ว — นำไปวางใน LINE ได้เลย') } catch { setMsg('คัดลอกไม่สำเร็จ') }
@@ -98,6 +128,12 @@ export default function WithdrawPrep({ year }: { year: number }) {
       </div>
       <section className="prep__zone prep__zone--circ" aria-label="ต้องเบิก เงินหมุนเวียน">
         <h3>■ เงินหมุนเวียน <span className="num">ยังไม่จ่าย {fmtBaht(w.totalC)}</span></h3>
+        {advTotals.length > 0 && (
+          <div role="status" aria-label="ต้องคืนผู้สำรองจ่าย" style={{ border: '2px solid #e08a1e', background: '#fff6e6', borderRadius: 10, padding: '6px 10px', margin: '4px 0 8px' }}>
+            <b>🙋 ต้องคืนเงินผู้สำรองจ่าย (ยังไม่ได้เบิก)</b>
+            {advTotals.map(([n, v]) => <div key={n} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{n}</span><b>{fmtBaht(v)} บาท</b></div>)}
+          </div>
+        )}
         <table className="sheetpaper prep__tbl" style={{ tableLayout: 'fixed', width: '100%' }}>
           <colgroup><col style={{ width: '6%' }} /><col style={{ width: '30%' }} /><col style={{ width: '26%' }} /><col style={{ width: '19%' }} /><col style={{ width: '19%' }} /></colgroup>
           <thead><tr><th>ที่</th><th>รายการ</th><th>สถานะ</th><th>จำนวนเงิน</th><th>รวมต่อคน</th></tr></thead>
@@ -114,7 +150,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
                   <td style={{ textAlign: 'center' }}>
                     {it.kind === 'loan' ? <span className="muted">ให้ยืม</span> : it.done
                       ? <><b style={{ color: '#1b6b3a' }}>✅ จ่ายแล้ว</b>{it.paidDate && <><br /><small className="muted">{fmtDate(it.paidDate)}</small></>}{canMark && <><br /><button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0 }} aria-label={`ยกเลิกจ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, false)}>↩ ยกเลิก</button></>}</>
-                      : <><b style={{ color: '#b25e00' }}>⏳ รอจ่าย</b>{canMark && <><br /><button type="button" className="btn btn--gold" style={{ padding: '1px 6px', fontSize: 12, marginTop: 2, maxWidth: '100%', minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`จ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, true)}>✓ จ่ายแล้ว</button></>}</>}
+                      : <><b style={{ color: '#b25e00' }}>⏳ รอจ่าย</b>{it.adv && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.person} สำรองจ่ายแล้ว · ต้องคืน</small></>}{canMark && !it.fuel && <><br /><button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, marginTop: 2 }} aria-label={`บันทึกผู้สำรองจ่าย ${it.desc}`} onClick={() => openAdv(it)}>{it.adv ? '✏️ ผู้สำรองจ่าย' : '🙋 มีคนสำรองจ่ายให้'}</button></>}{canMark && <><br /><button type="button" className="btn btn--gold" style={{ padding: '1px 6px', fontSize: 12, marginTop: 2, maxWidth: '100%', minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`จ่ายแล้ว ${it.desc}`} onClick={() => setPaid(it, true)}>✓ จ่ายแล้ว</button></>}</>}
                   </td>
                   <td className="num" style={it.done ? { color: '#1b6b3a' } : undefined}><b>{fmtBaht(it.amount)}</b>{it.done && <> ✓</>}</td>
                   {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
@@ -140,6 +176,22 @@ export default function WithdrawPrep({ year }: { year: number }) {
           <tfoot><tr><td colSpan={2}>รวมเงินกองทุน</td><td className="num">{fmtBaht(w.totalF)}</td></tr></tfoot>
         </table>
       </section>
+      {adv && (
+        <Sheet title="🙋 ใครสำรองจ่ายให้ก่อน" onClose={() => setAdv(null)}>
+          <p><b>{adv.it.desc}</b> · {fmtBaht(adv.it.amount)} บาท</p>
+          <p className="small muted">เลือกคนที่ออกเงินให้ก่อน (ยังไม่ได้เบิก) ระบบจะเตือนในยอด “ต้องคืนเงินผู้สำรองจ่าย” จนกว่าจะกด “✓ จ่ายแล้ว”</p>
+          <PersonField id="adv-who" label="ผู้สำรองจ่าย" value={adv.who} onChange={(v) => setAdv({ ...adv, who: v })} />
+          <div className="field"><label htmlFor="adv-file">รูปหลักฐานที่สำรองจ่าย (สลิป/ใบเสร็จ · เลือกได้หลายรูป)</label>
+            <input id="adv-file" className="input" type="file" accept="image/*" multiple disabled={adv.busy} onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ''; setAdv({ ...adv, picks: [...adv.picks, ...fs] }) }} />
+            {adv.picks.length > 0 && <p className="small">เลือกรูปใหม่ {adv.picks.length} รูป (แนบเมื่อกดบันทึก) <button type="button" className="mini" onClick={() => setAdv({ ...adv, picks: [] })}>ล้าง</button></p>}
+            {adv.kept.map((f) => <div key={f.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginTop: 6 }}><StoredImage path={f.path} alt="หลักฐานสำรองจ่าย" /><button type="button" className="mini" onClick={() => setAdv({ ...adv, kept: adv.kept.filter((k) => k.path !== f.path) })}>เอารูปนี้ออก</button></div>)}
+          </div>
+          <div className="row" style={{ gap: 6 }}>
+            <button type="button" className="btn btn--gold" disabled={!adv.who || adv.busy} onClick={() => void saveAdv(adv.it, adv.who, adv.kept, adv.picks)}>{adv.busy ? 'กำลังบันทึก…' : '💾 บันทึก'}</button>
+            {adv.it.adv && <button type="button" className="btn" disabled={adv.busy} onClick={() => void saveAdv(adv.it, '', [], [])}>ยกเลิกการสำรองจ่าย</button>}
+          </div>
+        </Sheet>
+      )}
       <button type="button" className="btn btn--gold" onClick={() => void copy()}>📋 คัดลอกยอดไปวางใน LINE</button>
       {msg && <p className="note" role="status">{msg}</p>}
       <p className="muted small">ตัวเลขชุดเดียวกับช่อง “หมายเหตุ · ต้องเบิก” ท้ายใบเบิก-จ่ายเงินสด · กด “✓ จ่ายแล้ว” เมื่อจ่ายเงินให้คนนั้นแล้ว (กดผิดกด “↩ ยกเลิก” ได้) · เงินกองทุนเก็บไว้เป็นเงินสด รอจนได้จำนวนเหมาะสมจึงนำเข้าบัญชี (ไปที่ 🧺 เตรียมนำฝาก)</p>

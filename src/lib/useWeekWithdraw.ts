@@ -8,7 +8,7 @@ import { computeLedger, rangeOf } from './weekLedger'
 import { useFuelExpenses } from './useFuelExpenses'
 import type { FundDeposit, ExpenseCat, ExpenseEntry, IncomeEntry, IncomeType, Loan, PassbookLine, Round } from './types'
 
-export interface WithdrawItem { desc: string; person: string; kind: 'bill' | 'advance' | 'manual' | 'loan'; amount: number; /** ค่าน้ำมันรถส่วนตัวที่ระบบคำนวณ */ fuel?: boolean; /** รหัสรายการรายจ่าย (ใช้กด จ่ายแล้ว/ยกเลิก) · ให้ยืม = ไม่มี */ id?: string; /** จ่ายแล้ว (ติ๊กถูก) */ done?: boolean; /** วันที่จ่าย */ paidDate?: string }
+export interface WithdrawItem { desc: string; person: string; kind: 'bill' | 'advance' | 'manual' | 'loan'; amount: number; /** ค่าน้ำมันรถส่วนตัวที่ระบบคำนวณ */ fuel?: boolean; /** รหัสรายการรายจ่าย (ใช้กด จ่ายแล้ว/ยกเลิก) · ให้ยืม = ไม่มี */ id?: string; /** จ่ายแล้ว (ติ๊กถูก) */ done?: boolean; /** วันที่จ่าย */ paidDate?: string; /** มีคนสำรองจ่ายให้ก่อน (person = ผู้สำรองจ่าย ต้องคืนเงินคนนี้) */ adv?: boolean; /** ผู้รับเงินเดิม/ผู้วางบิลก่อนระบุผู้สำรองจ่าย */ was?: string }
 export interface WithdrawFund { name: string; amount: number }
 /** วันที่ของรายการในใบ: บันทึกมือ = วันที่จ่าย · บิล/สำรองจ่าย = วันที่จ่ายจริง · ค่าน้ำมันอัตโนมัติ = วันที่เดินทาง เสมอ (ไม่ย้ายตามวันที่จ่ายคืน) */
 const effDate = (x: ExpenseEntry) => (x.channel === 'manual' || x.derived === 'fuel' ? x.date : (x.paidDate ?? x.date))
@@ -23,7 +23,7 @@ export function computeWeekWithdraw(a: WithdrawInput, year: number, sunday: stri
   const range = rangeOf('week', year, { sunday })
   const nm = (id?: string) => (id === 'own' ? 'เงินหมุนเวียน' : a.types.find((t) => t.id === id)?.name ?? 'กองทุน')
   const week = a.expenses.filter((x) => !x.deleted && !x.fundId && sheetSunday(effDate(x)) === sunday)
-  const item = (x: ExpenseEntry, done: boolean): WithdrawItem => ({ id: x.id, desc: x.desc, person: x.biller || x.who || '', kind: x.channel as WithdrawItem['kind'], amount: x.amount, ...(x.derived === 'fuel' ? { fuel: true } : {}), ...(done ? { done: true, paidDate: x.channel === 'manual' ? x.reimbursed : x.paidDate } : {}) })
+  const item = (x: ExpenseEntry, done: boolean): WithdrawItem => ({ id: x.id, desc: x.desc, person: x.advBy || x.biller || x.who || '', ...(x.advBy ? { adv: true, was: x.biller || x.who || '' } : {}), kind: x.channel as WithdrawItem['kind'], amount: x.amount, ...(x.derived === 'fuel' ? { fuel: true } : {}), ...(done ? { done: true, paidDate: x.channel === 'manual' ? x.reimbursed : x.paidDate } : {}) })
   const isManualDue = (x: ExpenseEntry) => x.channel === 'manual' && x.amount > 0
   const circ: WithdrawItem[] = [
     ...week.filter((x) => (x.status === 'open' || isManualDue(x)) && !(isManualDue(x) && x.reimbursed)).map((x) => item(x, false)),
