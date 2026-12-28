@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import PassBox from '../components/PassBox'
 import { Link } from 'react-router-dom'
 import { can } from '../lib/access'
 import { useLoans, useChurchMembers, usePassbook, useIncome, useIncomeTypes, useRounds, useSettings, useSheetFiles } from '../lib/data'
@@ -195,6 +196,7 @@ export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar,
     return (
       <>
         {!hideWeekBar && <WeekBar sunday={sunday} sundays={sundays} onChange={setSunday} />}
+        {!fid && <PassBox />}
         <div className="no-print"><IncomeSheetPaper onFileClick={setViewAtt} church={settings.churchName.split(' ')[0]} entries={weekSheet} types={scopeTypes} sunday={sunday} noDownload={!fourTools} fourTools={fourTools} /></div>
         {viewAtt && <AttachViewer title={`${viewAtt.note || fmtDate(viewAtt.date)} · ${fmtBaht(viewAtt.amount)} บาท`} files={[...(viewAtt.slip ? [viewAtt.slip] : []), ...(viewAtt.photos ?? [])]} onClose={() => setViewAtt(null)} />}
       </>
