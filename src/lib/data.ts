@@ -20,7 +20,7 @@ import { normCfg } from './schoolTimetable'
 import { planDoc, type PlanDoc } from './visitPlan'
 import { LETTER_KINDS, type LetterKindId } from './letterKinds'
 import { DEFAULT_EXPENSE_CATS, isLegacyCatId } from './expenseCats'
-import type { RegionPay, Donor, DonorExt, DonorGift, FuelPaid, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, GravePerson, GravePay, GraveDonor, GraveGift, GraveAdvance, MediaJob, MediaLine, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, CashDeposit, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
+import type { RegionPay, Donor, DonorExt, DonorGift, FuelPaid, AdvMark, YearPlanRow, ActTable, SchoolCfg, SchoolDay, YouthDay, GravePerson, GravePay, GraveDonor, GraveGift, GraveAdvance, MediaJob, MediaLine, SchoolTeacher, TripLog, ActivityLog, CommitteeMember, AdminNote, VisitorName, VisitPlan, InviteSettings, InviteLetter, FlowTicks, ChatMsg, DocCategory, DocItem, PlanSettings, FoodPay, FoodSlot, Visit, Announcement, BankAccount, ExpenseCat, ExpenseEntry, BudgetAdj, BudgetEntry, BudgetLine, IncomeEntry, IncomeType, Round, Settings, SheetFile, StatementBatch, StatementLine, Voucher, PassbookLine, PassbookScan, CalEvent, Note, WorkTeam, WorkTerm, Meeting, Letterhead, CashDeposit, FundDeposit, WeekClose, FundMove, Opening, Loan, Person, ChurchMember, Attendance, CheckIn, Recorder } from './types'
 
 const k = (n: string) => `acct.${n}.v1`
 
@@ -158,6 +158,7 @@ export function useActTables() {
   return { ...s, of: (actId: string) => s.items.filter((x) => !x.deleted && x.actId === actId).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)) }
 }
 /** บันทึกจ่ายคืนค่าน้ำมันอัตโนมัติ (id = fuel:เจ้าของรถ:สัปดาห์:เดือน) — ผู้มีสิทธิ์จ่ายเงินบันทึกได้ */
+export const useAdvMarks = () => useSharedStore<AdvMark>({ localKey: k('adv-marks'), file: 'adv-marks.json', label: 'ผู้สำรองจ่าย', write: 'voucherPay' })
 export const useFuelPaid = () => useSharedStore<FuelPaid>({ localKey: k('fuel-paid'), file: 'fuel-paid.json', label: 'จ่ายคืนค่าน้ำมัน', write: 'voucherPay' })
 /** แผนงานประจำปี (ตารางนิมิตประจำปี) — แก้ได้เฉพาะแอดมิน */
 export function useYearPlan() {
