@@ -1,4 +1,6 @@
+import { fmtBaht } from '../lib/money'
 import { useMemo, useRef, useState } from 'react'
+import { passSummary, passNoteText } from '../lib/passThrough'
 import Receive from './Receive'
 import Pay from './Pay'
 import WeekBar from '../components/WeekBar'
@@ -35,6 +37,7 @@ export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /
     const r = fundRange(b.funds, full.types, addDays(sunday, -6), sunday)
     return { own: b.own.balance, fund: b.fundTotal, total: b.total, fundIn: r.inn, fundOut: r.out, loan: r.loan }
   }, [full, opening, loans.items, sunday])
+  const passNote = useMemo(() => passNoteText(passSummary(full, rangeOf('week', year, { sunday })), (v) => fmtBaht(v)), [full, year, sunday])
   const own = useRef<HTMLDivElement[]>([])
   const paper = (pagesRef ?? own) as React.MutableRefObject<HTMLDivElement[]>
   const role = useRole()
@@ -64,7 +67,7 @@ export function BoardNotice({ year, sunday, byCategory, noTools, pagesRef }: { /
   const file = weekFileName(sunday, byCategory ? 'board' : 'detail')
   return (
     <>
-      <NoticePaper pagesRef={paper} church={church} sunday={sunday} n={n} closing={closing} variant={byCategory ? 'category' : undefined} />
+      <NoticePaper pagesRef={paper} church={church} sunday={sunday} n={n} closing={closing} passNote={passNote} variant={byCategory ? 'category' : undefined} />
       {customs.length > 0 && (
         <section className="card no-print" aria-label="จัดหมวดรายรับที่เพิ่มเอง">
           <b className="small">🏷️ รายการที่เพิ่มเองในสัปดาห์นี้ (บนบอร์ดรวมเป็น “{BOARD_OTHER}”)</b>

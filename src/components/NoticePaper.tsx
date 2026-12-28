@@ -130,7 +130,7 @@ function SigRow({ labels }: { labels: string[] }) {
 /** เงินคงเหลือ ณ สิ้นสัปดาห์ + ความเคลื่อนไหวกองทุนของสัปดาห์ (สตางค์) */
 export interface Closing { own: number; fund: number; total: number; fundIn: number; fundOut: number; loan: number }
 export interface MeetingExtra { tiles: [string, string][]; withdraw: { totalC: number; totalF: number; total: number }; follow: string[] }
-export default function NoticePaper({ church, sunday, n: full, pagesRef, variant, meeting, tools, closing }: { closing?: Closing; church: string; sunday: string; n: Notice; pagesRef: MutableRefObject<HTMLDivElement[]>; variant?: 'evidence' | 'public' | 'category'; meeting?: MeetingExtra; tools?: PaperTools }) {
+export default function NoticePaper({ church, sunday, n: full, pagesRef, variant, meeting, tools, closing, passNote }: { /** บรรทัดอธิบายเงินผ่านบัญชีของสัปดาห์ (ไม่ใช่รายรับ-รายจ่าย) */ passNote?: string; closing?: Closing; church: string; sunday: string; n: Notice; pagesRef: MutableRefObject<HTMLDivElement[]>; variant?: 'evidence' | 'public' | 'category'; meeting?: MeetingExtra; tools?: PaperTools }) {
   const detail = can(useRole(), 'detail')
   const cat = variant === 'category' // ฉบับติดบอร์ด: รายจ่ายเป็นหมวด (แถวใน n.out เป็นหมวดอยู่แล้ว)
   const evidence = variant === 'evidence'
@@ -154,6 +154,7 @@ export default function NoticePaper({ church, sunday, n: full, pagesRef, variant
                   <span>หัก รวมรายจ่ายเงินหมุนเวียน</span><span className="num">{m(n.totalOut)}</span>
                   <b style={{ fontSize: 17 }}>{n.net >= 0 ? 'รับมากกว่าจ่าย' : 'จ่ายมากกว่ารับ'}</b><b className="num" style={{ fontSize: 17 }}>{n.net < 0 ? '−' : ''}{m(Math.abs(n.net))} บาท</b>
                   <span style={{ gridColumn: '1 / -1', fontSize: 12.5, color: '#444', borderTop: '1px dashed #9aa6bd', paddingTop: 3, marginTop: 2 }}>ℹ️ สรุป<b>เงินหมุนเวียน</b>ของสัปดาห์นี้ <b>ยังไม่รวมเงินกองทุน</b> ซึ่งเป็นอีกส่วนหนึ่งต่างหาก (ดูส่วนที่ 2 และตารางรวมด้านล่าง)</span>
+                  {passNote && <span style={{ gridColumn: '1 / -1', fontSize: 12.5, color: '#555' }}>💳 {passNote}</span>}
                 </div>
                 {!meeting && <SigRow labels={['ผู้ถอนเงิน คนที่ 1', 'ผู้ถอนและนำจ่าย']} />}
               </div>
