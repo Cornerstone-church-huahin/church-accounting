@@ -79,7 +79,7 @@ export default function Summary({ year }: { year: number }) {
   const n = useMemo(() => {
     const range = rangeOf('week', year, { sunday })
     const L = computeLedger({ range, ...a, withFunds: false })
-    return weekNotice(L, expenseLines(range, { vouchers: a.vouchers, expenses: a.expenses, entries: a.entries }))
+    return weekNotice(L, expenseLines(range, { vouchers: a.vouchers, expenses: a.expenses, entries: a.entries, cats: a.cats }))
   }, [a, year, sunday])
   const canExport = can(role, 'detail')
   const paperTools = { canExport, file: `สรุปรับจ่าย-${tag}-${stamp}`, title: `สรุปรายรับ-รายจ่าย ${church}` }

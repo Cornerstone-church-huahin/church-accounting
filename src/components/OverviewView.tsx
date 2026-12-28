@@ -33,7 +33,7 @@ export default function OverviewView({ year }: { year: number }) {
     return sundaysOf(year).filter((s) => s <= sheetSunday(today)).reverse().map((sunday) => {
       const range = rangeOf('week', year, { sunday })
       const L = computeLedger({ range, ...input, withFunds: false })
-      return { sunday, n: weekNotice(L, expenseLines(range, { vouchers: input.vouchers, expenses: input.expenses, entries: input.entries })) }
+      return { sunday, n: weekNotice(L, expenseLines(range, { vouchers: input.vouchers, expenses: input.expenses, entries: input.entries, cats: input.cats })) }
     }).filter((w) => w.n.inc.length + w.n.fund.length + w.n.out.length > 0)
   }, [year, input])
   const [pick, setPick] = useState<string | null>(null)

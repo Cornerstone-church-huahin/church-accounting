@@ -1,6 +1,7 @@
 import { paidItems } from './ledger'
 import { inRange } from './money'
-import type { BudgetEntry, ExpenseEntry, Voucher } from './types'
+import type { BudgetEntry, ExpenseCat, ExpenseEntry, Voucher } from './types'
+import { isPassExpense } from './passThrough'
 import type { LRow } from './weekLedger'
 
 /** แถวรายรับในใบ (เหมือนใบบันทึกการถวาย): ซอง/เงินสด · ครั้ง/โอน · รวม */
@@ -20,10 +21,10 @@ const by = (x: ExpenseEntry) => (x.biller || (x.channel === 'advance' ? x.who : 
  * รายจ่ายจริงของช่วงวันที่ ทีละรายการ (ไม่รวมเป็นหมวด): ใบเบิกที่จ่ายแล้ว · รายจ่ายที่บันทึก (รวมวางบิล/สำรองจ่ายที่ยังไม่จ่าย ซึ่งนับเป็นรายจ่ายแล้ว) · บันทึกตรงในงบ
  * ไม่รวมรายจ่ายที่จ่ายจากกองทุน (อยู่ในใบกองทุน)
  */
-export function expenseLines(range: { from: string; to: string }, a: { vouchers: Voucher[]; expenses: ExpenseEntry[]; entries: BudgetEntry[] }): NoticeExpense[] {
+export function expenseLines(range: { from: string; to: string }, a: { vouchers: Voucher[]; expenses: ExpenseEntry[]; entries: BudgetEntry[]; cats?: ExpenseCat[] }): NoticeExpense[] {
   const out: NoticeExpense[] = []
   for (const { v, item } of paidItems(a.vouchers, { kind: 'week', ...range })) out.push({ key: `v:${v.id}:${out.length}`, date: v.paid?.date ?? v.date, desc: item.desc || v.purpose || 'รายจ่าย', amount: item.amount, ...(v.requester?.name ? { by: v.requester.name } : {}) })
-  for (const x of a.expenses) if (!x.deleted && !x.fundId && inRange(x.date, range.from, range.to)) out.push({ key: `e:${x.id}`, date: x.date, desc: x.desc, amount: x.amount, ...(by(x) ? { by: by(x) } : {}) })
+  for (const x of a.expenses) if (!x.deleted && !x.fundId && !isPassExpense(a.cats, x) && inRange(x.date, range.from, range.to)) out.push({ key: `e:${x.id}`, date: x.date, desc: x.desc, amount: x.amount, ...(by(x) ? { by: by(x) } : {}) })
   for (const e of a.entries) if (!e.deleted && e.kind === 'out' && inRange(e.date, range.from, range.to)) out.push({ key: `b:${e.id}`, date: e.date, desc: e.note || 'รายจ่ายตามงบ', amount: e.amount })
   return out.filter((x) => x.amount > 0).sort((x, y) => x.date.localeCompare(y.date) || x.desc.localeCompare(y.desc, 'th'))
 }

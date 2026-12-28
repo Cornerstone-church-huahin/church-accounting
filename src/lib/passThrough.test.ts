@@ -19,3 +19,11 @@ describe('เงินผ่านบัญชี ไม่นับเป็น
     expect(L.outSum.cash + L.outSum.transfer + L.outSum.pending).toBe(50000)
   })
 })
+
+import { expenseLines } from './notice'
+describe('ใบติดบอร์ด (expenseLines)', () => {
+  it('ไม่ขึ้นรายจ่ายเงินผ่านบัญชี', () => {
+    const l = expenseLines({ from: '2026-12-21', to: '2026-12-27' }, { vouchers: [], entries: [], expenses: [ex('x', 'ค่าไฟ', 50000), ex('y', 'คืนเงินคุณสมมติผ่านบัญชี', 2000000), ex('z', 'อื่น', 100, 'c1')], cats: [{ id: 'c1', name: 'คืนเงินผ่านบัญชี', kind: 'group', group: 'c1', code: '1', order: 1, active: true, updated: 1 }] })
+    expect(l.map((x) => x.key)).toEqual(['e:x'])
+  })
+})
