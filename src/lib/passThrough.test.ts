@@ -27,3 +27,13 @@ describe('ใบติดบอร์ด (expenseLines)', () => {
     expect(l.map((x) => x.key)).toEqual(['e:x'])
   })
 })
+
+import { passNoteText, passSummary } from './passThrough'
+describe('สรุปเงินผ่านบัญชี', () => {
+  it('รับ/คืน/ค้างคืน และข้อความบรรทัดเดียว', () => {
+    const s = passSummary({ income: [inc('b', 'tp', 2000000), inc('a', 't1', 100)], expenses: [ex('y', 'คืนผ่านบัญชี', 500000)], types }, { from: '2026-12-21', to: '2026-12-27' })
+    expect(s).toEqual({ inn: 2000000, out: 500000, left: 1500000 })
+    expect(passNoteText(s, (v) => String(v / 100))).toBe('เงินผ่านบัญชี (ไม่ใช่รายรับ-รายจ่าย): รับเข้า 20000 · คืนแล้ว 5000 · ค้างคืน 15000')
+    expect(passNoteText({ inn: 0, out: 0, left: 0 }, String)).toBe('')
+  })
+})

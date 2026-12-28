@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { passSummary } from '../lib/passThrough'
 import PdfTools from '../components/PdfTools'
 import TotalPaper from '../components/TotalPaper'
 import FundPaper from '../components/FundPaper'
@@ -39,6 +40,7 @@ export default function BalancePage() {
   const kind: BalanceKind = raw === 'fund' || raw === 'total' || raw === 'indebt' || raw === 'debt' || raw === 'spare' ? raw : 'own'
   const { year } = useYear()
   const { balances: b, input, opening } = useBalances(year)
+  const passAll = passSummary(input, { from: '0000-01-01', to: '9999-12-31' })
   const loans = useLoans()
   const expenses = useExpenses(year)
   const role = useRole()
@@ -168,6 +170,16 @@ export default function BalancePage() {
             </tbody>
             <tfoot><tr><td>รวมเงินสดที่มีอยู่ (ไม่รวมเงินกิจกรรม)</td><td className="num">{m(cashTotal)}</td></tr></tfoot>
           </table>
+          {passAll.inn + passAll.out > 0 && (
+            <div role="group" aria-label="กระทบยอดสมุดบัญชี" style={{ border: '2px solid #64748b', background: '#f1f5f9', borderRadius: 10, padding: '8px 10px', margin: '8px 0' }}>
+              <b>🏦 กระทบยอดสมุดบัญชี (มีเงินผ่านบัญชี)</b>
+              <table className="tbl tbl--paper" aria-label="กระทบยอดสมุดบัญชี"><tbody>
+                <tr><td>เงินคริสตจักร (ตามตารางด้านบน)</td><td className="num">{m(cashTotal)}</td></tr>
+                <tr><td>+ เงินผ่านบัญชีที่ค้างคืน (รับมา {fmtBaht(passAll.inn)} − คืนแล้ว {fmtBaht(passAll.out)})</td><td className="num">{m(passAll.left)}</td></tr>
+              </tbody><tfoot><tr><td>= ยอดที่ควรเห็นในสมุดบัญชี</td><td className="num">{m(cashTotal + passAll.left)}</td></tr></tfoot></table>
+              <p className="muted small" style={{ margin: '4px 0 0' }}>เงินผ่านบัญชีไม่ใช่รายรับ-รายจ่ายของคริสตจักร แต่เข้า-ออกบัญชีจริง จึงต้องรวมเมื่อเทียบกับสมุดบัญชี (ยังไม่รวมเงินกิจกรรม/เงินสดที่ถือไว้)</p>
+            </div>
+          )}
           {showAct && b.act !== 0 && <p className="healthact" role="status" aria-label="เงินกิจกรรม"><span><span aria-hidden="true">🎈</span> เงินกิจกรรม <small>(แยกต่างหาก ไม่รวมในยอดข้างบน)</small></span><b>{fmtBaht(b.act)} บาท</b></p>}
           <div className="stat-title">สัดส่วนเงินทั้งหมด (บาท · %)</div>
           <Donut rows={[{ label: 'เงินหมุนเวียน', value: Math.max(0, b.own.balance), color: OWN_COLOR }, ...funds.map((f) => ({ label: f.name, value: Math.max(0, f.balance), color: fc[f.id] }))].filter((r) => r.value > 0).sort((x, y) => y.value - x.value)} tone="in" />
