@@ -1,4 +1,5 @@
 import { addDays, daysInMonth } from './money'
+import { isPassIncome, isPassExpense } from './passThrough'
 import { directOut, paidItems, type Period } from './ledger'
 import { fmtDate, inRange } from './money'
 import { BANK_UNKNOWN_LABEL, BANK_UNKNOWN_OUT_LABEL, lineDate, typeFromNote, unknownBankIn, unknownBankOut } from './passbook'
@@ -43,7 +44,7 @@ export function computeLedger(a: {
 }) {
   const typeName = (id: string) => (id === UNSORTED ? UNKNOWN_INCOME_LABEL : incomeTypeName(a.types, id))
   const inR = (d: string) => inRange(d, a.range.from, a.range.to)
-  const ent = a.income.filter((x) => !x.roundId && inR(x.date))
+  const ent = a.income.filter((x) => !x.roundId && inR(x.date) && !isPassIncome(a.types, x)) // เงินผ่านบัญชีไม่นับเป็นรายรับ
   const rds = a.rounds.filter((r) => inR(r.date))
 
   const m = new Map<string, { cash: LSrc; transfer: LSrc; hand: LSrc }>()
@@ -81,6 +82,7 @@ export function computeLedger(a: {
   for (const x of a.expenses ?? []) {
     if (x.deleted || !inRange(x.date, p.from, p.to)) continue
     if (x.fundId && !a.withFunds) continue
+    if (isPassExpense(a.cats, x)) continue // เงินผ่านบัญชีไม่นับเป็นรายจ่าย
     const r = rowFor(x.catId, '__none')
     const t = x.status !== 'paid' ? r.pending! : x.method === 'transfer' ? r.transfer : r.cash
     t.n += 1; t.amt += x.amount

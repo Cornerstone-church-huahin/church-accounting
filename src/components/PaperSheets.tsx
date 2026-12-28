@@ -13,6 +13,7 @@ import PdfTools from './PdfTools'
 import { IconBlank, IconDownload, IconPrint, IconScan, IconShare } from './ToolIcons'
 import { incomeTypeName } from '../lib/typeName'
 import { mergeFuelRows } from '../lib/fuelCharges'
+import { isPassIncome, isPassExpense } from '../lib/passThrough'
 
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const chunk = <T,>(xs: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out.length ? out : [[]] }
@@ -162,8 +163,9 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
   const name = (id: string) => id === '' ? UNKNOWN_INCOME_LABEL : incomeTypeName(types, id)
   /** ชื่อแถวในใบ: ประเภทถวาย + รหัสสมาชิก (เฉพาะเลขรหัส — ไม่ใส่ชื่อบุคคลที่อาจพิมพ์ไว้ในช่องผู้ถวาย) */
   const label = (x: IncomeEntry) => name(x.typeId) + (x.memberNo && /^\d{2,6}$/.test(x.memberNo.trim()) ? ` ${x.memberNo.trim()}` : '')
-  const sum = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k).reduce((s, x) => s + x.amount, 0)
-  const cnt = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k).reduce((s, x) => s + (x.count ?? 1), 0)
+  const isPass = (x: IncomeEntry) => isPassIncome(types, x) // เงินผ่านบัญชี: แสดงไว้ให้แก้ไขได้ แต่ไม่นับในยอดรวม
+  const sum = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k && !isPass(x)).reduce((s, x) => s + x.amount, 0)
+  const cnt = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k && !isPass(x)).reduce((s, x) => s + (x.count ?? 1), 0)
   const heading = blank ? BLANK_HEADING : (scope ? `${scope} · ` : '') + (headingText ?? (sunday ? weekHeading(sunday) : 'รวมทุกสัปดาห์'))
   if (split) {
     const CR = 24, FR = 7
@@ -179,7 +181,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
         } }
       const slice = merged.slice(k * per, (k + 1) * per)
       const rows = slice.flatMap((r) => (r.x ? [r.x] : []))
-      const donated = xs.reduce((a, x) => a + x.amount, 0)
+      const donated = xs.filter((x) => !isPass(x)).reduce((a, x) => a + x.amount, 0)
       const net = lns.reduce((a, l) => a + (l.dir === 'in' ? l.amount : -l.amount), 0)
       return (
         <>
@@ -200,7 +202,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
                   <tr key={i} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                     <td style={{ fontSize: 11 }}>{x ? fmtDate(x.date) : ''}</td>
                     <td>{k * per + i + 1}.</td>
-                    <td>{x ? (scope ? name(x.typeId) : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}</td>
+                    <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? (scope ? name(x.typeId) : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
                     <td className="num">{x && x.method === 'cash' ? x.count ?? 1 : ''}</td>
                     <td className="num">{x && x.method === 'cash' ? m(x.amount) : ''}</td>
                     <td className="num">{x && x.method === 'transfer' ? x.count ?? 1 : ''}</td>
@@ -253,7 +255,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
                     <tr key={i} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                       <td>{x ? fmtDate(x.date) : ''}</td>
                       <td>{gi * ROWS + i + 1}.</td>
-                      <td>{x ? (scope ? name(x.typeId) + (x.note ? ` · ${x.note}` : '') : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}</td>
+                      <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? (scope ? name(x.typeId) + (x.note ? ` · ${x.note}` : '') : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
                       <td className="num">{x && x.method === 'cash' ? x.count ?? 1 : ''}</td>
                       <td className="num">{x && x.method === 'cash' ? m(x.amount) : ''}</td>
                       <td className="num">{x && x.method === 'transfer' ? x.count ?? 1 : ''}</td>
@@ -266,7 +268,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
               </tbody>
               <tfoot><tr><td colSpan={3}>รวมทั้งสิ้น{gn > 1 ? ' (แผ่นนี้)' : ''}</td>{blank ? <><td /><td /><td /><td /><td /></> : <><td className="num">{cnt(rows, 'cash')}</td><td className="num">{m(sum(rows, 'cash'))}</td><td className="num">{cnt(rows, 'transfer')}</td><td className="num">{m(sum(rows, 'transfer'))}</td><td className="num">{m(sum(rows, 'cash') + sum(rows, 'transfer'))}</td></>}<td /></tr></tfoot>
             </table>
-            {pi === 0 && !blank && <LoanRef lines={loanLines ?? []} donated={all.filter((x) => !isFund(x)).reduce((a, x) => a + x.amount, 0)} />}
+            {pi === 0 && !blank && <LoanRef lines={loanLines ?? []} donated={all.filter((x) => !isFund(x) && !isPass(x)).reduce((a, x) => a + x.amount, 0)} />}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 'auto' }}>
               <div>{blank ? <>รวมจากตู้ถวาย .................................. บาท<br />รวมจากการโอน .................................. บาท</> : <>รวมจากตู้ถวาย {m(sum(rows, 'cash'))} บาท<br />รวมจากการโอน {m(sum(rows, 'transfer'))} บาท{gn > 1 && gi === gn - 1 ? <><br />ยอดรวมทุกแผ่น {m(sum(all, 'cash') + sum(all, 'transfer'))} บาท</> : null}</>}</div>
               <div>ลงชื่อผู้ตรวจนับ 1 ................................................<br />ลงชื่อผู้ตรวจนับ 2 ................................................</div>
@@ -322,7 +324,7 @@ export function VoucherPaper({ headingText, hideFundSheet, church, entries, fund
   const all = mergeFuelRows(entries).sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated) // ค่าน้ำมันรายวันของคนเดียวกันรวมเป็นแถวเดียวบนใบ
   const pages = chunk(all, ROWS)
   const heading = blank ? BLANK_HEADING.replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : (scope ? `${scope} · ` : '') + (headingText ?? (sunday ? weekHeading(sunday).replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : 'รวมทุกสัปดาห์'))
-  const sumOf = (xs: ExpenseEntry[]) => xs.reduce((s, x) => s + x.amount, 0)
+  const sumOf = (xs: ExpenseEntry[]) => xs.filter((x) => !isPassExpense(undefined, x)).reduce((s, x) => s + x.amount, 0) // เงินผ่านบัญชีไม่นับในยอดรวม
   return (
     <div>
       {pages.map((rows, pi) => (
@@ -339,7 +341,7 @@ export function VoucherPaper({ headingText, hideFundSheet, church, entries, fund
                     <tr key={i} data-comp={x && isCompensation(x) ? '1' : undefined} data-amt={x?.amount} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                       <td data-c="date" style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{x ? fmtDate(x.date) : ''}</td>
                       <td data-c="no" style={{ textAlign: 'center' }}>{pi * ROWS + i + 1}</td>
-                      <td data-c="desc">{x?.desc ?? ''}</td>
+                      <td data-c="desc" style={x && isPassExpense(undefined, x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x?.desc ?? ''}{x && isPassExpense(undefined, x) ? ' (ไม่นับในยอด)' : ''}</td>
                       <td data-c="amt" className="num" style={{ fontSize: 11.5 }}>{x ? m(x.amount) : ''}</td>
                       <td data-c="x" style={{ fontSize: 11 }}>{x?.requester ? <span className="pname">{x.requester}</span> : x?.note || ''}</td>
                       <td data-c="x"><span className="pname">{x?.biller ?? ''}</span></td>
