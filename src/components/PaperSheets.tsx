@@ -12,6 +12,7 @@ import ScaledPage from './ScaledPage'
 import PdfTools from './PdfTools'
 import { IconBlank, IconDownload, IconPrint, IconScan, IconShare } from './ToolIcons'
 import { incomeTypeName } from '../lib/typeName'
+import { mergeFuelRows } from '../lib/fuelCharges'
 
 const m = (x: number) => fmtBaht(x, { dec: x % 100 !== 0 })
 const chunk = <T,>(xs: T[], n: number): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out.length ? out : [[]] }
@@ -318,7 +319,7 @@ export function VoucherPaper({ headingText, hideFundSheet, church, entries, fund
     if (wl.own && ROWS > 12) setTrim((t) => t + 1)
     else if (wl.own) setSplit(true)
   })
-  const all = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated)
+  const all = mergeFuelRows(entries).sort((a, b) => a.date.localeCompare(b.date) || a.updated - b.updated) // ค่าน้ำมันรายวันของคนเดียวกันรวมเป็นแถวเดียวบนใบ
   const pages = chunk(all, ROWS)
   const heading = blank ? BLANK_HEADING.replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : (scope ? `${scope} · ` : '') + (headingText ?? (sunday ? weekHeading(sunday).replace('ประจำวันอาทิตย์', 'ประจำสัปดาห์ · วันอาทิตย์') : 'รวมทุกสัปดาห์'))
   const sumOf = (xs: ExpenseEntry[]) => xs.reduce((s, x) => s + x.amount, 0)
