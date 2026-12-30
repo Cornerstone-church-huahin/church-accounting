@@ -18,6 +18,8 @@ const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.'
 /** ส่งภาค = 10% ของสิบลดที่รับ (ปัดเศษสตางค์ขึ้นเป็นสตางค์เต็ม) */
 export { regionShare }
 const ymLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`
+/** 4 คอลัมน์: เดือน · รับ · ส่งภาค · คงเหลือ */
+const G3: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1.15fr 1fr 1fr 1fr', columnGap: 6, alignItems: 'baseline' }
 const isPaid = (p?: RegionPay) => !!p && (p.slips.length > 0 || !!p.legacyPaid)
 /** จำนวนเดือนที่วันชำระห่างจากเดือนที่ส่ง */
 const lagMonths = (ym: string, paid: string) => (Number(paid.slice(0, 4)) - Number(ym.slice(0, 4))) * 12 + Number(paid.slice(5, 7)) - Number(ym.slice(5, 7))
@@ -149,28 +151,27 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
       {tab === 'tithe' && (
         <>
           <p className="small muted" style={{ margin: '2px 0 6px' }}>ยอดสิบลดที่รับจากสมาชิก (ตู้ถวาย เงินสด และโอน) ทุกเดือนที่มีข้อมูล เดือนล่าสุดอยู่บน · แตะเดือนเพื่อดูรายสัปดาห์ (แตะอีกครั้งเพื่อซ่อน) · ดูอย่างเดียว</p>
+          {years.length > 0 && <div style={{ ...G3, padding: '2px 12px', fontSize: 13, fontWeight: 800 }} aria-hidden="true"><span>เดือน</span><span style={{ textAlign: 'right' }}>รับ</span><span style={{ textAlign: 'right', color: '#0e7490' }}>ส่งภาค 10%</span><span style={{ textAlign: 'right', color: '#166534' }}>คงเหลือ 90%</span></div>}
           {years.map((yr) => (
             <div key={yr.y} style={{ border: '1px solid var(--line)', borderRadius: 12, margin: '0 0 12px', overflow: 'hidden' }}>
-              <div style={{ background: '#14264a', color: '#fff', padding: '8px 12px' }}>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>ปี {Number(yr.y) + 543}</div>
-                <div style={{ fontSize: 13, opacity: 0.95 }}>รับ 100% <b>{fmtBaht(yr.tithe)}</b> · ส่งภาค 10% <b>{fmtBaht(yr.share)}</b> · เหลือโบสถ์ 90% <b>{fmtBaht(yr.tithe - yr.share)}</b></div>
+              <div style={{ ...G3, background: '#14264a', color: '#fff', padding: '8px 12px', fontSize: 14 }}>
+                <b style={{ fontSize: 17 }}>ปี {Number(yr.y) + 543}</b>
+                <b style={{ textAlign: 'right' }}>{fmtBaht(yr.tithe)}</b><b style={{ textAlign: 'right' }}>{fmtBaht(yr.share)}</b><b style={{ textAlign: 'right' }}>{fmtBaht(yr.tithe - yr.share)}</b>
               </div>
               <ul className="list" style={{ margin: 0 }}>
                 {yr.rows.map((r) => {
                   const ws = [...(weeks.get(r.ym) ?? new Map()).entries()].sort((a, b) => b[0].localeCompare(a[0])), o = !!openM[r.ym], m = months.get(r.ym), paid = paidOf(r.pay)
                   return (
                     <li key={r.ym} style={{ borderTop: '1px solid var(--line)' }}>
-                      <button type="button" className="item" style={{ width: '100%', textAlign: 'left', display: 'block' }} disabled={!m} aria-expanded={o} onClick={() => setOpenM({ ...openM, [r.ym]: !o })}>
-                        <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                          <b style={{ flex: 1, fontSize: 16 }}>{m ? (o ? '▼ ' : '▶ ') : ''}{ymLabel(r.ym)}</b>
-                          <b style={{ fontSize: 17 }}>{fmtBaht(r.tithe)}</b>
+                      <button type="button" className="item" style={{ width: '100%', textAlign: 'left', display: 'block', padding: '8px 12px' }} disabled={!m} aria-expanded={o} onClick={() => setOpenM({ ...openM, [r.ym]: !o })}>
+                        <span style={{ ...G3, fontSize: 14 }}>
+                          <b>{m ? (o ? '▼ ' : '▶ ') : ''}{ymLabel(r.ym)}</b>
+                          <b style={{ textAlign: 'right' }}>{fmtBaht(r.tithe)}</b>
+                          <b style={{ textAlign: 'right', color: '#0e7490' }}>{fmtBaht(r.share)}</b>
+                          <b style={{ textAlign: 'right', color: '#166534' }}>{fmtBaht(r.tithe - r.share)}</b>
                         </span>
-                        <span style={{ display: 'flex', gap: 14, fontSize: 14, flexWrap: 'wrap' }}>
-                          <span style={{ color: '#0e7490' }}>ส่งภาค 7 (10%) <b>{fmtBaht(r.share)}</b></span>
-                          <span style={{ color: '#166534' }}>เหลือโบสถ์ (90%) <b>{fmtBaht(r.tithe - r.share)}</b></span>
-                        </span>
-                        <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                          <span className="muted" style={{ flex: 1 }}>{m ? `รับทั้งหมด 100% · ${m.n} ครั้ง · ${ws.length} สัปดาห์` : 'รับทั้งหมด 100% · คำนวณย้อนหลัง (ส่งภาค × 10)'}</span>
+                        <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 12 }}>
+                          <span className="muted" style={{ flex: 1 }}>{m ? `${m.n} ครั้ง · ${ws.length} สัปดาห์` : 'คำนวณย้อนหลัง (ส่งภาค × 10)'}</span>
                           <span style={{ fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✅ ส่งแล้ว' : '⏳ ยังไม่ส่ง'}</span>
                         </span>
                       </button>
@@ -182,15 +183,17 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
             </div>
           ))}
           {total === 0 && <p className="muted">ยังไม่มียอดสิบลด</p>}
-          {total > 0 || years.length > 0 ? (
+          {years.length > 0 && (
             <div style={{ border: '2px solid #14264a', borderRadius: 10, padding: '8px 12px', marginTop: 6 }}>
-              <div style={{ fontWeight: 800 }}>รวมทุกเดือนที่แสดง ({tRows.length} เดือน · รวมคำนวณย้อนหลัง)</div>
-              <div className="row row--between"><span>รับทั้งหมด 100%</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.tithe, 0))}</b></div>
-              <div className="row row--between" style={{ color: '#0e7490' }}><span>ส่งภาค 7 (10%)</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.share, 0))}</b></div>
-              <div className="row row--between" style={{ color: '#166534' }}><span>เหลือโบสถ์ (90%)</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.tithe - r.share, 0))}</b></div>
-              <div className="small muted" style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>ในนี้ที่ <b>บันทึกจริงในแอป</b> ({countAll} ครั้ง) = <b>{fmtBaht(total)}</b> · ส่วนปีเก่าเป็นตัวเลขคำนวณ (ส่งภาค × 10) แสดงผลอย่างเดียว ไม่นับเป็นรายรับและไม่กระทบยอดเงินใด ๆ</div>
+              <div style={{ ...G3, fontSize: 14 }}>
+                <b>รวมทุกปี</b>
+                <b style={{ textAlign: 'right' }}>{fmtBaht(tRows.reduce((a, r) => a + r.tithe, 0))}</b>
+                <b style={{ textAlign: 'right', color: '#0e7490' }}>{fmtBaht(tRows.reduce((a, r) => a + r.share, 0))}</b>
+                <b style={{ textAlign: 'right', color: '#166534' }}>{fmtBaht(tRows.reduce((a, r) => a + r.tithe - r.share, 0))}</b>
+              </div>
+              <div className="small muted" style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>รวม {tRows.length} เดือน (รวมปีเก่าที่คำนวณย้อนหลัง) · ที่บันทึกจริงในแอป ({countAll} ครั้ง) = <b>{fmtBaht(total)}</b> · ปีเก่าคำนวณจากส่งภาค × 10 แสดงผลอย่างเดียว ไม่นับเป็นรายรับและไม่กระทบยอดเงินใด ๆ</div>
             </div>
-          ) : null}
+          )}
         </>
       )}
       {tab === 'r7' && (
