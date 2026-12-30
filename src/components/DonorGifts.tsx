@@ -4,7 +4,7 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import StoredImage from './StoredImage'
 import PdfTools from './PdfTools'
-import { ThanksPaper } from './InviteLetter'
+import { ThanksPaper, thanksDefaults } from './InviteLetter'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
@@ -42,6 +42,8 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [msg, setMsg] = useState('')
   const [view, setView] = useState<DonorGift | null>(null)
   const [thanks, setThanks] = useState<DonorGift | null>(null)
+  const [tx, setTx] = useState({ occasion: '', message: '' })
+  const openThanks = (g: DonorGift) => { setTx(thanksDefaults(g.kind === 'project' && g.project ? g.project : kindInfo(g.kind).short)); setThanks(g) }
   const thanksRef = useRef<HTMLDivElement>(null)
 
   const old = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
@@ -183,7 +185,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
 
           <h3>🙏 การถวาย ({gifts.length})</h3>
           {gifts.length === 0 && <p className="empty">ยังไม่มีรายการ</p>}
-          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onThanks={() => setThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
+          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onThanks={() => openThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
 
           <h3 style={{ marginTop: 12, color: '#7a3fb0' }}>🤝 ให้คริสตจักรยืม ({lent.length}) · {fmtBaht(sum(lent))}</h3>
           {lent.length === 0 && <p className="empty">ไม่มีรายการให้ยืม</p>}
@@ -228,14 +230,16 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           {view.src === 'live' && <p className="small" style={{ color: '#166534', fontWeight: 700 }}>✓ รายรับจริง · นับในยอดเงินแล้ว (แก้ที่หน้ารายรับ)</p>}
           <h4 style={{ margin: '8px 0 4px' }}>🧾 สลิป / หลักฐาน</h4>
           {view.photos?.length ? view.photos.map((p) => <div key={p.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginBottom: 6 }}><StoredImage path={p.path} alt={`สลิป ${p.name}`} /></div>) : <p className="empty">ไม่มีรูปแนบ (แนบได้ที่หน้ารายรับ แตะแถวนั้นในใบบันทึกการถวาย)</p>}
-          {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { setThanks(view); setView(null) }}>🙏 ใบโมทนาขอบพระคุณ (PDF)</button>}
+          {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { openThanks(view); setView(null) }}>🙏 ใบโมทนาขอบพระคุณ (PDF)</button>}
         </Sheet>
       )}
       {thanks && (
         <Sheet title="🙏 ใบโมทนาขอบพระคุณ" onClose={() => setThanks(null)}>
-          <p className="small muted" style={{ margin: '0 0 6px' }}>ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าลายเซ็นที่หน้าหนังสือเชิญ) · ดาวน์โหลด/แชร์ PDF/แชร์เป็นรูป/พิมพ์ได้จากแถบด้านล่าง</p>
-          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบโมทนา-${nameOf(thanks.code)}-${thanks.date}`} title="ใบโมทนาขอบพระคุณ" label="ใบโมทนาขอบพระคุณ" mode="full" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} what={thanks.kind === 'project' && thanks.project ? thanks.project : kindInfo(thanks.kind).short} /></div>
+          <div className="field"><label htmlFor="tx-occ">หัวข้อ/โอกาสที่ถวาย (แก้ได้ เช่น ถวายเพื่อขอบพระคุณในโอกาสคริสต์มาส)</label><input id="tx-occ" className="input" value={tx.occasion} onChange={(e) => setTx({ ...tx, occasion: e.target.value })} /></div>
+          <div className="field"><label htmlFor="tx-msg">ข้อความขอบพระคุณ (แก้ได้)</label><textarea id="tx-msg" className="input" rows={3} value={tx.message} onChange={(e) => setTx({ ...tx, message: e.target.value })} /></div>
+          <p className="small muted" style={{ margin: '4px 0' }}>หัวกระดาษ โลโก้ และลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
+          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบโมทนา-${nameOf(thanks.code)}-${thanks.date}`} title="ใบโมทนาขอบพระคุณ" label="ใบโมทนาขอบพระคุณ" mode="landscape" />
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} occasion={tx.occasion} message={tx.message} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
