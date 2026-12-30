@@ -34,3 +34,14 @@ describe('groupPlanRows (หมวดตรงกับรายจ่ายจ�
     expect(rows[2]!.actual).toBe(50)
   })
 })
+
+import { estimateYearly } from './categoryPlan'
+describe('estimateYearly', () => {
+  it('ถัวเฉลี่ยตามวันที่มีข้อมูล × 365 ปัดขึ้นเป็นพัน', () => {
+    const rows = [{ id: 'a', actual: 10_500_000, lines: [{ date: '2026-10-13' }] }, { id: 'b', actual: 0, lines: [] }]
+    const r = estimateYearly(rows, '2026-12-30', '2026-12-31')
+    expect(r.days).toBe(79)
+    expect(r.est.a).toBe(Math.ceil(((10_500_000 / 79) * 365) / 100000) * 100000)
+    expect(r.est.b).toBeUndefined()
+  })
+})

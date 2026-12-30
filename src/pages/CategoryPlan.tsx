@@ -12,7 +12,7 @@ import { outLinesOf } from '../lib/report'
 import { rangeOf } from '../lib/weekLedger'
 import { be, fmtBaht, todayISO } from '../lib/money'
 import { computeSeries } from '../lib/seriesLedger'
-import { DEFAULT_RED, groupPlanRows } from '../lib/categoryPlan'
+import { DEFAULT_RED, estimateYearly, groupPlanRows } from '../lib/categoryPlan'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
 const kfmt = (v: number) => (v >= 100000 ? `${Math.round(v / 100000) / 10}`.replace(/\.0$/, '') + 'k' : String(v / 100))
@@ -59,6 +59,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const cfg = useMemo(() => settings.catPlan ?? [], [settings.catPlan])
   const [edit, setEdit] = useState<Record<string, number> | null>(null)
   const [pdf, setPdf] = useState(false)
+  const [estMsg, setEstMsg] = useState('')
   const paperRef = useRef<HTMLDivElement>(null)
   const rows = useMemo(() => groupPlanRows(outLinesOf(rangeOf('year', year), input), input.cats, cfg), [input, year, cfg])
   const totPlan = rows.reduce((a, r) => a + r.red, 0)
@@ -129,7 +130,9 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
             <p className="small"><b>เพิ่ม / แก้ชื่อ / ลบ หมวด</b> — ชุดเดียวกับหมวดรายจ่ายในหน้ารายจ่าย เห็นหมวดซ้ำให้ลบหรือแก้ชื่อได้ที่นี่ (รายการที่บันทึกไว้แล้วไม่ถูกแก้)</p>
             <CatalogManager bare noun="หมวดรายจ่าย" items={catItems} ops={catOps} />
           </div>
+          {estMsg && <p className="small" role="status" style={{ color: '#1b7a3a', fontWeight: 700 }}>{estMsg}</p>}
           <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn--ghost" onClick={() => { const { est, days } = estimateYearly(rows, today, y1); setEdit(Object.fromEntries(rows.map((r) => [r.id, est[r.id] ?? edit[r.id] ?? r.red]))); setEstMsg(days ? `ประเมินจากประวัติ ${days} วัน (ถัวเฉลี่ย × 365 ปัดขึ้นเป็นพัน) — แก้ตัวเลขได้ แล้วกดบันทึก` : 'ยังไม่มีประวัติรายจ่ายให้ประเมิน') }}>📈 ประเมินจากประวัติรายจ่าย</button>
             <button type="button" className="btn btn--ghost" onClick={() => setEdit(Object.fromEntries(rows.map((r) => [r.id, DEFAULT_RED])))}>คืนค่าเริ่มต้น 30,000</button>
             <span className="grow" />
             <button type="button" className="btn" onClick={() => setEdit(null)}>ยกเลิก</button>
