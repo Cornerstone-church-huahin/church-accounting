@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import ScaledPage from './ScaledPage'
+import PdfTools from './PdfTools'
 import MoneyInput from './MoneyInput'
 import GraveFiles from './GraveFiles'
 import Sheet from './Sheet'
@@ -31,6 +33,7 @@ function GraveBuyers({ canEdit }: { canEdit: boolean }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<Sort>('no')
   const [open, setOpen] = useState<string | null>(null)
+  const [pdf, setPdf] = useState(false)
   const [pform, setPform] = useState<{ person: string; pay: GravePay | null; ym?: string; kind?: 'event' } | null>(null)
   const [viewFiles, setViewFiles] = useState<{ title: string; files: GraveFile[] } | null>(null)
   const [eform, setEform] = useState<GravePerson | 'new' | null>(null)
@@ -58,6 +61,8 @@ function GraveBuyers({ canEdit }: { canEdit: boolean }) {
       <div className="row" style={{ gap: 4, margin: '0 0 0.3rem' }}>
         {([['no', 'ตามลำดับ'], ['left', 'ขาดมากสุด'], ['name', 'ก-ฮ']] as [Sort, string][]).map(([k, l]) => <button key={k} type="button" className="mini" style={sort === k ? { background: '#14264a', color: '#fff' } : undefined} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}
       </div>
+      {rows.length > 0 && <button type="button" className="btn btn--block" style={{ margin: '0 0 0.4rem' }} onClick={() => setPdf(true)}>📄 รวมเป็นไฟล์เดียว (PDF · รูป · พิมพ์)</button>}
+      {pdf && <Sheet title="📄 สรุปบัญชีค่าสุสาน — ผู้ซื้อ" onClose={() => setPdf(false)}><BuyersPaper rows={rows.map((p) => ({ p, s: sums.get(p.id)! }))} tot={tot} paidTimes={pays.length} note={q.trim() ? `ค้นหา “${q.trim()}”` : sort === 'left' ? 'เรียงตามยังขาดมากสุด' : sort === 'name' ? 'เรียงตามตัวอักษร' : 'เรียงตามลำดับ'} /></Sheet>}
       {live.length === 0 && <p className="empty">ยังไม่มีข้อมูล{canEdit ? ' — กด ＋ เพิ่มผู้ซื้อ หรือไอคอน ⚙️ ด้านบน เพื่อนำเข้าจากไฟล์ Excel (แอดมิน)' : ''}</p>}
       {rows.map((p) => {
         const s = sums.get(p.id)!
@@ -264,6 +269,49 @@ function PersonForm({ person, onClose, onSave }: { person: GravePerson | null; o
 }
 
 /** งานสุสาน: สลับระหว่าง “ผู้ซื้อ” (ค่าสุสาน) กับ “ผู้ถวาย” (เงินถวาย + เงื่อนไข + ไฟล์) */
+const PER_PAGE = 34
+/** สรุปผู้ซื้อทั้งหมดเป็นตารางหลายหน้า A4 (แชร์เป็น PDF/รูปได้ · ใช้ภายในเท่านั้น) */
+function BuyersPaper({ rows, tot, paidTimes, note }: { rows: { p: GravePerson; s: ReturnType<typeof summarize> }[]; tot: { paid: number; left: number; done: number; priced: number }; paidTimes: number; note: string }) {
+  const refs = useRef<(HTMLDivElement | null)[]>([])
+  const pages: (typeof rows)[] = []
+  for (let i = 0; i < rows.length; i += PER_PAGE) pages.push(rows.slice(i, i + PER_PAGE))
+  const th = { border: '1px solid #9aa6c0', padding: '3px 6px', background: '#e8edf8', fontSize: 14 } as const
+  const td = { border: '1px solid #c3cbdb', padding: '2px 6px', fontSize: 14 } as const
+  const today = todayISO()
+  return (
+    <>
+      <PdfTools els={() => refs.current.filter((x): x is HTMLDivElement => !!x)} file={`สรุปบัญชีค่าสุสาน-${today}`} title="สรุปบัญชีค่าสุสาน" label="สรุปบัญชีค่าสุสาน" />
+      {pages.map((pg, i) => (
+        <div key={i} style={{ margin: '6px 0' }}>
+          <ScaledPage ref={(el) => { refs.current[i] = el }} noCredit className="a4page">
+            <div style={{ padding: '28px 32px', color: '#111', lineHeight: 1.3 }}>
+              <div style={{ textAlign: 'center', marginBottom: 8 }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: '#14264a' }}>คริสตจักรศิลาเอก — สรุปบัญชีค่าสุสาน (ผู้ซื้อ)</div>
+                <div style={{ fontSize: 14 }}>ณ วันที่ {fmtThDate(today)} · {note} · หน้า {i + 1}/{pages.length}</div>
+                {i === 0 && <div style={{ fontSize: 15, margin: '4px 0', fontWeight: 700 }}>ผู้ซื้อ {rows.length} คน · ครบ {tot.done}/{tot.priced} · รับแล้ว {b(tot.paid)} บาท ({paidTimes} ครั้ง) · ยังขาด {b(tot.left)} บาท</div>}
+              </div>
+              <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+                <thead><tr><th style={th}>ที่</th><th style={{ ...th, textAlign: 'left' }}>ชื่อ</th><th style={th}>ตกลง</th><th style={th}>ชำระแล้ว</th><th style={th}>ครั้ง</th><th style={th}>ยังขาด</th><th style={th}>ล่าสุด</th></tr></thead>
+                <tbody>{pg.map(({ p, s }) => <tr key={p.id}>
+                  <td style={{ ...td, textAlign: 'center' }}>{p.no ?? ''}</td>
+                  <td style={td}>{p.name}</td>
+                  <td style={{ ...td, textAlign: 'right' }}>{p.price ? b(p.price) : '—'}</td>
+                  <td style={{ ...td, textAlign: 'right', color: '#0b6b2e' }}>{b(s.paid)}</td>
+                  <td style={{ ...td, textAlign: 'center' }}>{s.count}</td>
+                  <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: !p.price ? '#555' : s.done ? '#0b6b2e' : '#a4262c' }}>{!p.price ? '—' : s.done ? '✓ ครบ' : b(s.left)}</td>
+                  <td style={{ ...td, textAlign: 'center', whiteSpace: 'nowrap' }}>{s.last ? ymLabel(s.last) : ''}</td>
+                </tr>)}</tbody>
+              </table>
+              <div style={{ fontSize: 11, color: '#a4262c', marginTop: 8 }}>ข้อมูลนี้ใช้ตรวจสอบภายในเท่านั้น ไม่ใช่รายรับ-รายจ่ายของคริสตจักร</div>
+            </div>
+          </ScaledPage>
+        </div>
+      ))}
+    </>
+  )
+}
+const fmtThDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${TH_MONTHS[(m ?? 1) - 1]} ${(y ?? 0) + 543}` }
+
 export default function GraveAccount({ canEdit }: { canEdit: boolean }) {
   const [tab, setTab] = useState<'buy' | 'give' | 'adv'>('buy')
   return (
