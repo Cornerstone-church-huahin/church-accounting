@@ -3,7 +3,8 @@ import ScaledPage from '../components/ScaledPage'
 import PdfTools from '../components/PdfTools'
 import Sheet from '../components/Sheet'
 import { useBalances } from '../lib/useBalances'
-import { useSettings, useExpenseCats } from '../lib/data'
+import { useSettings, useExpenseCats, useIncome } from '../lib/data'
+import { regionShare } from '../components/TitheRegion'
 import { makeExpenseGroup } from '../lib/catalog'
 import CatalogManager from '../components/CatalogManager'
 import { useRole } from '../lib/members'
@@ -59,6 +60,8 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const role = useRole()
   const { settings, save } = useSettings()
   const cats = useExpenseCats()
+  const incPrev = useIncome(year - 1)
+  const incNow = useIncome(year)
   const isAdmin = can(role, 'settings')
   const cfg = useMemo(() => settings.catPlan ?? [], [settings.catPlan])
   const [edit, setEdit] = useState<Record<string, number> | null>(null)
@@ -71,8 +74,14 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const hist = useMemo(() => {
     const before = addDays(start, -1)
     const base = groupPlanRows(outLinesOf({ from: '2000-01-01', to: before }, input), input.cats, cfg)
-    return { ...estimateYearly(base, before, before), before }
-  }, [input, start, cfg])
+    const e = estimateYearly(base, before, before)
+    /** หมวด “สิบลด” (ส่งภาค) = 10% ของสิบลดที่รับปีก่อน (ไม่มี → ใช้ปีนี้) */
+    const tithe = (items: { typeId: string; amount: number; deleted?: boolean }[]) => items.filter((x) => x.typeId === 'tt1' && !x.deleted).reduce((a, x) => a + x.amount, 0)
+    const t = tithe(incPrev.items) || tithe(incNow.items)
+    const est = { ...e.est }
+    if (t > 0) for (const c of cats.list) if (c.kind === 'group' && c.active && c.name.trim() === 'สิบลด') est[c.id] = Math.ceil(regionShare(t) / 100000) * 100000
+    return { ...e, est, before }
+  }, [input, start, cfg, incPrev.items, incNow.items, cats.list])
   /** แท่งเขียว = รายจ่ายจริงตั้งแต่วันเริ่มนับถึงสิ้นปีที่ดู (ยังไม่มีรายจ่ายหลังวันเริ่ม = 0) */
   const rows = useMemo(() => groupPlanRows(outLinesOf({ from: start, to: `${year}-12-31` }, input), input.cats, cfg, { mergeLegacy: true, defaults: hist.est }), [input, year, cfg, start, hist])
   const totPlan = rows.reduce((a, r) => a + r.red, 0)
