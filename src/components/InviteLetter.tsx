@@ -980,40 +980,40 @@ export function ThanksPaper({ paperRef, lang, signEn, donor, amount, date, refNo
   </>)
   return (
     <ScaledPage ref={paperRef} landscape noCredit className="a4page">
-      <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '14px 40px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', lineHeight: 1.35, color: '#111' }}>
+      <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '10px 36px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', lineHeight: 1.35, color: '#111' }}>
         <header style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: 'center' }}>
-          <img src={logoUrl} alt="" style={{ height: 70 }} />
+          <img src={logoUrl} alt="" style={{ height: 58 }} />
           <div style={{ textAlign: 'left' }}>
-            {th && <div style={{ fontSize: 24, fontWeight: 800, color: navy }}>{c.thName}</div>}
+            {th && <div style={{ fontSize: 22, fontWeight: 800, color: navy }}>{c.thName}</div>}
             {en && (c.enName || !th) && <div style={{ fontSize: th ? 15 : 24, fontWeight: th ? 400 : 800, color: th ? blue : navy }}>{c.enName || c.thName}</div>}
             {c.addr && th && <div style={{ fontSize: 12 }}>{c.addr}</div>}
           </div>
         </header>
-        <div style={{ color: navy, margin: '10px 0 6px', borderTop: `2px solid ${navy}`, borderBottom: `2px solid ${navy}`, padding: '4px 30px' }}>
-          {th && <div style={{ fontSize: 34, fontWeight: 800 }}>ใบสำคัญรับเงินถวาย / ใบรับเงินบริจาค</div>}
-          {en && <div style={{ fontSize: th ? 24 : 34, fontWeight: th ? 700 : 800, color: th ? blue : navy }}>Donation Receipt</div>}
+        <div style={{ color: navy, margin: '6px 0 4px', borderTop: `2px solid ${navy}`, borderBottom: `2px solid ${navy}`, padding: '2px 30px' }}>
+          {th && <div style={{ fontSize: 30, fontWeight: 800 }}>ใบสำคัญรับเงินถวาย / ใบรับเงินบริจาค</div>}
+          {en && <div style={{ fontSize: th ? 21 : 30, fontWeight: th ? 700 : 800, color: th ? blue : navy }}>Donation Receipt</div>}
         </div>
-        {bi('ได้รับเงินถวายด้วยความขอบพระคุณจาก', 'Received with thanks from', 20, 15)}
-        <div style={{ fontSize: 38, fontWeight: 800, margin: '2px 0 6px', borderBottom: `2px solid ${navy}`, padding: '0 40px 2px' }}>{donor || '………………………………'}</div>
-        <div style={{ display: 'flex', gap: 28, justifyContent: 'center', margin: '4px 0' }}>
-          <div>{bi('จำนวนเงิน', 'Amount', 17, 13)}<div style={{ fontSize: 30, fontWeight: 800, color: navy }}>{baht} {th ? 'บาท' : 'THB'}</div></div>
-          <div>{bi('วันที่ถวาย', 'Date', 17, 13)}<div style={{ fontSize: 24, fontWeight: 700 }}>{th ? letterDate(date) : enDate(date)}</div>{th && en && <div style={{ fontSize: 15, color: blue }}>{enDate(date)}</div>}</div>
-          {refNo && <div>{bi('เลขที่ใบ', 'Receipt No.', 17, 13)}<div style={{ fontSize: 20, fontWeight: 700 }}>{refNo}</div></div>}
+        {bi('ได้รับเงินถวายด้วยความขอบพระคุณจาก', 'Received with thanks from', 18, 14)}
+        <div style={{ fontSize: 34, fontWeight: 800, margin: '0 0 4px', borderBottom: `2px solid ${navy}`, padding: '0 40px 2px' }}>{donor || '………………………………'}</div>
+        <div style={{ display: 'flex', gap: 28, justifyContent: 'center', margin: '2px 0' }}>
+          <div>{bi('จำนวนเงิน', 'Amount', 17, 13)}<div style={{ fontSize: 26, fontWeight: 800, color: navy }}>{baht} {th ? 'บาท' : 'THB'}</div></div>
+          <div>{bi('วันที่ถวาย', 'Date', 17, 13)}<div style={{ fontSize: 21, fontWeight: 700 }}>{th ? letterDate(date) : enDate(date)}</div>{th && en && <div style={{ fontSize: 15, color: blue }}>{enDate(date)}</div>}</div>
+          {refNo && <div>{bi('เลขที่ใบ', 'Receipt No.', 17, 13)}<div style={{ fontSize: 18, fontWeight: 700 }}>{refNo}</div></div>}
         </div>
-        <div style={{ margin: '6px 0' }}>
-          {bi('วัตถุประสงค์', 'Purpose', 17, 13)}
-          {bi(occasion, occasionEn, 24, 17, true)}
+        <div style={{ margin: '4px 0' }}>
+          {bi('วัตถุประสงค์', 'Purpose', 15, 12)}
+          {bi(occasion, occasionEn, 21, 15, true)}
         </div>
-        <div style={{ maxWidth: 900, margin: '4px 0' }}>{bi(message, messageEn, 18, 14)}</div>
+        <div style={{ maxWidth: 940, margin: '2px 0' }}>{bi(message, messageEn, 16, 13)}</div>
         <div style={{ flex: 1 }} />
         <div style={{ minWidth: 300 }}>
-          <div style={{ height: 70, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 68, maxWidth: 240, objectFit: 'contain' }} />}</div>
-          {th && <div style={{ fontSize: 18 }}>{c.signName ? `(${c.signName})` : '(………………………)'}</div>}
+          <div style={{ height: 58, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 56, maxWidth: 220, objectFit: 'contain' }} />}</div>
+          {th && <div style={{ fontSize: 16 }}>{c.signName ? `(${c.signName})` : '(………………………)'}</div>}
           {th && <div style={{ fontSize: 16 }}>{c.signRole}</div>}
-          {en && <div style={{ fontSize: th ? 15 : 18, color: th ? blue : '#111' }}>{(signEn.name || c.signName) ? `(${signEn.name || c.signName})` : '(………………………)'}</div>}
+          {en && <div style={{ fontSize: th ? 13.5 : 16, color: th ? blue : '#111' }}>{(signEn.name || c.signName) ? `(${signEn.name || c.signName})` : '(………………………)'}</div>}
           {en && <div style={{ fontSize: th ? 13 : 16, color: th ? blue : '#111' }}>{signEn.role || c.signRole}</div>}
         </div>
-        <div style={{ fontSize: 11.5, color: '#444', marginTop: 6 }}>{th && <div>{c.contact.split('\n').join(' · ')}</div>}{en && <div style={{ color: th ? blue : '#444' }}>{(signEn.contact || c.contact).split('\n').join(' · ')}</div>}</div>
+        <div style={{ fontSize: 11, color: '#444', marginTop: 5, maxWidth: 1000, lineHeight: 1.3, borderTop: '1px solid #c9cfdd', paddingTop: 4 }}>{th && <div>{c.contact.split('\n').join(' ')}</div>}{en && <div style={{ color: th ? blue : '#444' }}>{(signEn.contact || c.contact).split('\n').join(' ')}</div>}</div>
       </div>
     </ScaledPage>
   )
