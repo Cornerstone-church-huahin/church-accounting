@@ -953,45 +953,67 @@ function SignFirstTime({ onClose, onUse }: { onClose: () => void; onUse: (img: s
   )
 }
 
-/** ข้อความตั้งต้นของใบโมทนา (แก้ได้ในหน้าต่างก่อนพิมพ์) */
-export const thanksDefaults = (what: string) => ({
-  occasion: `ถวาย${what}`,
+/** ชื่อประเภทการถวายเป็นอังกฤษ (ใช้ในใบสำคัญรับเงินถวาย) */
+const KIND_EN: Record<string, string> = { weekly: 'weekly offering', tithe: 'tithe', thanks: 'thanksgiving offering', building: 'building fund offering', welfare: 'ministers’ welfare offering', project: 'special project offering', other: 'offering' }
+export type ReceiptLang = 'th' | 'en' | 'both'
+/** ข้อความตั้งต้นของใบสำคัญรับเงินถวาย (ไทย + อังกฤษ · แก้ได้ในหน้าต่างก่อนพิมพ์) */
+export const thanksDefaults = (kind: string, short: string, project?: string) => ({
+  occasion: `ถวาย${project || short}`,
+  occasionEn: project ? `Offering for ${project}` : `Offering – ${KIND_EN[kind] ?? 'offering'}`,
   message: 'คริสตจักรขอขอบพระคุณพระเจ้าที่ทรงดลใจ และขอขอบพระคุณท่านสำหรับน้ำใจที่ถวายเพื่อพระราชกิจของพระองค์ ขอพระเจ้าทรงอวยพระพรท่านและครอบครัวอย่างอุดมสมบูรณ์ในทุกด้านของชีวิต',
+  messageEn: 'We thank God, who moved your heart, and we thank you for your generous offering for His work. May God richly bless you and your family in every area of life.',
 })
 /**
- * ใบโมทนาขอบพระคุณผู้ถวาย (แนวนอน A4): ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ)
- * สร้างจากข้อมูลการถวายทันที ไม่เก็บเป็นหนังสือแยก
+ * ใบสำคัญรับเงินถวาย / ใบรับเงินบริจาค (Donation Receipt) แนวนอน A4 · ไทย / English / สองภาษาในใบเดียว
+ * ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ) · สร้างสดจากข้อมูลการถวาย ไม่เก็บเป็นหนังสือแยก
  */
-export function ThanksPaper({ paperRef, donor, amount, date, occasion, message }: { paperRef: React.Ref<HTMLDivElement>; donor: string; /** สตางค์ */ amount: number; date: string; /** เหตุผล/โอกาสที่ถวาย (แก้ได้) */ occasion: string; /** ข้อความขอบพระคุณ (แก้ได้) */ message: string }) {
+export function ThanksPaper({ paperRef, lang, donor, amount, date, refNo, occasion, occasionEn, message, messageEn }: { paperRef: React.Ref<HTMLDivElement>; lang: ReceiptLang; donor: string; /** สตางค์ */ amount: number; date: string; /** เลขที่รายการ (ถ้ามี) */ refNo?: string; occasion: string; occasionEn: string; message: string; messageEn: string }) {
   const cfgStore = useLetterSettings('invite')
   const c: Cfg = { ...defaultCfg('invite'), ...(cfgStore.items.find((x) => x.id === 'settings') ?? {}) }
   const baht = (amount / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const navy = '#1a2b4c'
+  const navy = '#1a2b4c', blue = '#2f5fb3'
+  const th = lang !== 'en', en = lang !== 'th'
+  /** ไทยบรรทัดบน · อังกฤษบรรทัดล่าง (เล็กกว่า สีน้ำเงิน) */
+  const bi = (t: string, e: string, ts: number, es: number, bold?: boolean) => (<>
+    {th && <div style={{ fontSize: ts, fontWeight: bold ? 800 : 400, whiteSpace: 'pre-line' }}>{t}</div>}
+    {en && <div style={{ fontSize: th ? es : ts, color: th ? blue : '#111', fontWeight: bold && !th ? 800 : 400, whiteSpace: 'pre-line' }}>{e}</div>}
+  </>)
+  const sig = en && !th ? { name: c.signName, role: '' } : { name: c.signName, role: c.signRole }
   return (
     <ScaledPage ref={paperRef} landscape noCredit className="a4page">
-      <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '18px 40px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', fontSize: 22, lineHeight: 1.45, color: '#111' }}>
+      <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '14px 40px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', lineHeight: 1.35, color: '#111' }}>
         <header style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: 'center' }}>
-          <img src={logoUrl} alt="" style={{ height: 78 }} />
+          <img src={logoUrl} alt="" style={{ height: 70 }} />
           <div style={{ textAlign: 'left' }}>
-            <div style={{ fontSize: 26, fontWeight: 800, color: navy }}>{c.thName}</div>
-            {c.enName && <div style={{ fontSize: 16, color: '#2f5fb3' }}>{c.enName}</div>}
-            {c.addr && <div style={{ fontSize: 13 }}>{c.addr}</div>}
+            {th && <div style={{ fontSize: 24, fontWeight: 800, color: navy }}>{c.thName}</div>}
+            {en && (c.enName || !th) && <div style={{ fontSize: th ? 15 : 24, fontWeight: th ? 400 : 800, color: th ? blue : navy }}>{c.enName || c.thName}</div>}
+            {c.addr && th && <div style={{ fontSize: 12 }}>{c.addr}</div>}
           </div>
         </header>
-        <div style={{ fontSize: 44, fontWeight: 800, color: navy, margin: '14px 0 4px', letterSpacing: 1 }}>ใบโมทนาขอบพระคุณ</div>
-        <div style={{ fontSize: 22 }}>ขอมอบใบนี้เพื่อแสดงความขอบพระคุณแด่</div>
-        <div style={{ fontSize: 40, fontWeight: 800, margin: '6px 0', borderBottom: `2px solid ${navy}`, padding: '0 40px 2px' }}>{donor || '………………………………'}</div>
-        <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>{occasion}</div>
-        <div style={{ fontSize: 24, margin: '2px 0 8px' }}>จำนวน <b>{baht}</b> บาท · เมื่อวันที่ {letterDate(date)}</div>
-        <div style={{ fontSize: 21, maxWidth: 880, whiteSpace: 'pre-line' }}>{message}</div>
-        <div style={{ flex: 1 }} />
-        <div style={{ position: 'relative', minWidth: 300 }}>
-          {c.bless && <div style={{ fontSize: 18 }}>{c.bless.split('\n').map((x, i) => <div key={i}>{x}</div>)}</div>}
-          <div style={{ height: 80, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 78, maxWidth: 260, objectFit: 'contain' }} />}</div>
-          <div style={{ fontSize: 19 }}>{c.signName ? `(${c.signName})` : '(………………………)'}</div>
-          <div style={{ fontSize: 17 }}>{c.signRole}</div>
+        <div style={{ color: navy, margin: '10px 0 6px', borderTop: `2px solid ${navy}`, borderBottom: `2px solid ${navy}`, padding: '4px 30px' }}>
+          {th && <div style={{ fontSize: 34, fontWeight: 800 }}>ใบสำคัญรับเงินถวาย / ใบรับเงินบริจาค</div>}
+          {en && <div style={{ fontSize: th ? 24 : 34, fontWeight: th ? 700 : 800, color: th ? blue : navy }}>Donation Receipt</div>}
         </div>
-        <div style={{ fontSize: 12.5, color: '#444', marginTop: 8 }}>{c.contact.split('\n').join(' · ')}</div>
+        {bi('ได้รับเงินถวายด้วยความขอบพระคุณจาก', 'Received with thanks from', 20, 15)}
+        <div style={{ fontSize: 38, fontWeight: 800, margin: '2px 0 6px', borderBottom: `2px solid ${navy}`, padding: '0 40px 2px' }}>{donor || '………………………………'}</div>
+        <div style={{ display: 'flex', gap: 28, justifyContent: 'center', margin: '4px 0' }}>
+          <div>{bi('จำนวนเงิน', 'Amount', 17, 13)}<div style={{ fontSize: 30, fontWeight: 800, color: navy }}>{baht} {th ? 'บาท' : 'THB'}</div></div>
+          <div>{bi('วันที่ถวาย', 'Date', 17, 13)}<div style={{ fontSize: 24, fontWeight: 700 }}>{th ? letterDate(date) : enDate(date)}</div>{th && en && <div style={{ fontSize: 15, color: blue }}>{enDate(date)}</div>}</div>
+          {refNo && <div>{bi('เลขที่รายการ', 'Ref. No.', 17, 13)}<div style={{ fontSize: 20, fontWeight: 700 }}>{refNo}</div></div>}
+        </div>
+        <div style={{ margin: '6px 0' }}>
+          {bi('วัตถุประสงค์', 'Purpose', 17, 13)}
+          {bi(occasion, occasionEn, 24, 17, true)}
+        </div>
+        <div style={{ maxWidth: 900, margin: '4px 0' }}>{bi(message, messageEn, 18, 14)}</div>
+        <div style={{ flex: 1 }} />
+        <div style={{ minWidth: 300 }}>
+          <div style={{ height: 70, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 68, maxWidth: 240, objectFit: 'contain' }} />}</div>
+          <div style={{ fontSize: 18 }}>{sig.name ? `(${sig.name})` : '(………………………)'}</div>
+          {th && <div style={{ fontSize: 16 }}>{sig.role}</div>}
+          {en && <div style={{ fontSize: 14, color: th ? blue : '#111' }}>Authorized signatory</div>}
+        </div>
+        <div style={{ fontSize: 11.5, color: '#444', marginTop: 6 }}>{c.contact.split('\n').join(' · ')}</div>
       </div>
     </ScaledPage>
   )

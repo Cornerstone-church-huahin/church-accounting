@@ -4,7 +4,8 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import StoredImage from './StoredImage'
 import PdfTools from './PdfTools'
-import { ThanksPaper, thanksDefaults } from './InviteLetter'
+import { ThanksPaper, thanksDefaults, type ReceiptLang } from './InviteLetter'
+import { translateLines } from '../lib/translate'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
@@ -42,8 +43,21 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [msg, setMsg] = useState('')
   const [view, setView] = useState<DonorGift | null>(null)
   const [thanks, setThanks] = useState<DonorGift | null>(null)
-  const [tx, setTx] = useState({ occasion: '', message: '' })
-  const openThanks = (g: DonorGift) => { setTx(thanksDefaults(g.kind === 'project' && g.project ? g.project : kindInfo(g.kind).short)); setThanks(g) }
+  const [tx, setTx] = useState({ occasion: '', occasionEn: '', message: '', messageEn: '' })
+  const [txLang, setTxLang] = useState<ReceiptLang>('both')
+  const [txBusy, setTxBusy] = useState(false)
+  const [txMsg, setTxMsg] = useState('')
+  const openThanks = (g: DonorGift) => { setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setTxMsg(''); setThanks(g) }
+  /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
+  const translateTx = async () => {
+    setTxBusy(true); setTxMsg('กำลังแปล…')
+    try {
+      const r = await translateLines([tx.occasion, tx.message], () => window.confirm('ข้อความที่จะแปล (หัวข้อและข้อความขอบพระคุณ) จะถูกส่งไปบริการแปลออนไลน์ฟรี เพราะเครื่องนี้แปลในเครื่องไม่ได้ ไม่มีชื่อผู้ถวายหรือยอดเงินในข้อความที่ส่ง ส่งไปแปลหรือไม่?'))
+      if (!r) { setTxMsg('ยกเลิกการแปล'); return }
+      setTx((t) => ({ ...t, occasionEn: r.out[0] ?? t.occasionEn, messageEn: r.out[1] ?? t.messageEn }))
+      setTxMsg('แปลแล้ว — ตรวจและแก้คำอังกฤษได้ในช่องด้านล่าง')
+    } catch (e) { setTxMsg(e instanceof Error ? e.message : 'แปลไม่สำเร็จ') } finally { setTxBusy(false) }
+  }
   const thanksRef = useRef<HTMLDivElement>(null)
 
   const old = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
@@ -230,16 +244,25 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           {view.src === 'live' && <p className="small" style={{ color: '#166534', fontWeight: 700 }}>✓ รายรับจริง · นับในยอดเงินแล้ว (แก้ที่หน้ารายรับ)</p>}
           <h4 style={{ margin: '8px 0 4px' }}>🧾 สลิป / หลักฐาน</h4>
           {view.photos?.length ? view.photos.map((p) => <div key={p.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginBottom: 6 }}><StoredImage path={p.path} alt={`สลิป ${p.name}`} /></div>) : <p className="empty">ไม่มีรูปแนบ (แนบได้ที่หน้ารายรับ แตะแถวนั้นในใบบันทึกการถวาย)</p>}
-          {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { openThanks(view); setView(null) }}>🙏 ใบโมทนาขอบพระคุณ (PDF)</button>}
+          {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { openThanks(view); setView(null) }}>🧾 ใบสำคัญรับเงินถวาย (PDF)</button>}
         </Sheet>
       )}
       {thanks && (
-        <Sheet title="🙏 ใบโมทนาขอบพระคุณ" onClose={() => setThanks(null)}>
-          <div className="field"><label htmlFor="tx-occ">หัวข้อ/โอกาสที่ถวาย (แก้ได้ เช่น ถวายเพื่อขอบพระคุณในโอกาสคริสต์มาส)</label><input id="tx-occ" className="input" value={tx.occasion} onChange={(e) => setTx({ ...tx, occasion: e.target.value })} /></div>
-          <div className="field"><label htmlFor="tx-msg">ข้อความขอบพระคุณ (แก้ได้)</label><textarea id="tx-msg" className="input" rows={3} value={tx.message} onChange={(e) => setTx({ ...tx, message: e.target.value })} /></div>
-          <p className="small muted" style={{ margin: '4px 0' }}>หัวกระดาษ โลโก้ และลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
-          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบโมทนา-${nameOf(thanks.code)}-${thanks.date}`} title="ใบโมทนาขอบพระคุณ" label="ใบโมทนาขอบพระคุณ" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} occasion={tx.occasion} message={tx.message} /></div>
+        <Sheet title="🧾 ใบสำคัญรับเงินถวาย (Donation Receipt)" onClose={() => setThanks(null)}>
+          <div className="seg" role="group" aria-label="ภาษาของใบ" style={{ margin: '0 0 6px' }}>
+            {([['both', 'ไทย + English'], ['th', 'ไทย'], ['en', 'English']] as const).map(([k, t]) => <button key={k} type="button" className={txLang === k ? 'on' : ''} onClick={() => setTxLang(k)}>{t}</button>)}
+          </div>
+          <div className="compactform">
+            <div className="field"><label htmlFor="tx-occ">วัตถุประสงค์ (ไทย) — แก้ได้ เช่น ถวายเพื่อขอบพระคุณในโอกาสคริสต์มาส</label><input id="tx-occ" className="input" value={tx.occasion} onChange={(e) => setTx({ ...tx, occasion: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-msg">ข้อความขอบพระคุณ (ไทย) — แก้ได้</label><textarea id="tx-msg" className="input" rows={3} value={tx.message} onChange={(e) => setTx({ ...tx, message: e.target.value })} /></div>
+            <button type="button" className="btn" disabled={txBusy} onClick={() => void translateTx()}>🌐 แปลสองช่องข้างบนเป็นอังกฤษ</button>
+            {txMsg && <p className="small" role="status" style={{ margin: '2px 0' }}>{txMsg}</p>}
+            <div className="field"><label htmlFor="tx-occe">Purpose (English) — แก้ได้</label><input id="tx-occe" className="input" value={tx.occasionEn} onChange={(e) => setTx({ ...tx, occasionEn: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-msge">Thank-you message (English) — แก้ได้</label><textarea id="tx-msge" className="input" rows={3} value={tx.messageEn} onChange={(e) => setTx({ ...tx, messageEn: e.target.value })} /></div>
+          </div>
+          <p className="small muted" style={{ margin: '4px 0' }}>แก้ข้อความไทยแล้ว อย่าลืมกด “แปล” เพื่ออัปเดตภาษาอังกฤษ · หัวกระดาษ โลโก้ ลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
+          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(thanks.ref ? { refNo: thanks.ref } : {})} occasion={tx.occasion} occasionEn={tx.occasionEn} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
@@ -261,7 +284,7 @@ function GiftRow({ g, ok, onClick, onThanks }: { g: DonorGift; ok: boolean; onCl
       </span>
       <b className="num" style={{ fontSize: '1.05rem' }}>{fmtBaht(g.amount)}</b>
     </button>
-    {onThanks && g.kind !== 'loan' && <button type="button" className="mini" aria-label="ใบโมทนาขอบพระคุณ (PDF)" title="ใบโมทนาขอบพระคุณ" onClick={onThanks} style={{ fontSize: 22, minWidth: 44 }}>🙏</button>}
+    {onThanks && g.kind !== 'loan' && <button type="button" className="mini" aria-label="ใบสำคัญรับเงินถวาย (PDF)" title="ใบสำคัญรับเงินถวาย / Donation Receipt" onClick={onThanks} style={{ fontSize: 22, minWidth: 44 }}>🧾</button>}
     </div>
   )
 }
