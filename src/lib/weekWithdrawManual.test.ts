@@ -13,11 +13,11 @@ describe('ต้องเบิก: รายการบันทึกมื�
   })
   it('มีผู้สำรองจ่าย: ต้องคืนผู้สำรองจ่าย (person) และยอดนับตามเดิม', () => {
     const w = run([mk({ advBy: 'คนสมมติ', biller: 'ร้านสมมติ', amount: 500 })])
-    expect(w.totalC).toBe(500); expect(w.circ[0]).toMatchObject({ person: 'คนสมมติ', adv: true, was: 'ร้านสมมติ' })
+    expect(w.totalC).toBe(500); expect(w.circ[0]).toMatchObject({ person: 'ร้านสมมติ', adv: true, advBy: 'คนสมมติ' })
   })
   it('ผู้สำรองจ่ายรายรายการ (marks) — ติ๊กบางรายการ ไม่ใช่ทั้งหมด', () => {
     const w = computeWeekWithdraw({ expenses: [mk({ id: 'a', amount: 100, status: 'open', channel: 'bill', biller: 'ร้านสมมติ' }), mk({ id: 'b', amount: 200, status: 'open', channel: 'bill', biller: 'ร้านสมมติ' })], marks: [{ id: 'a', updated: 1, by: 'คนสมมติ', on: '2026-12-05' }], income: [], rounds: [], passbook: [], types: [], cats: [], loans: [] }, 2026, '2026-12-06')
-    expect(w.circ.find((x) => x.id === 'a')).toMatchObject({ person: 'คนสมมติ', adv: true })
+    expect(w.circ.find((x) => x.id === 'a')).toMatchObject({ person: 'ร้านสมมติ', adv: true, advBy: 'คนสมมติ' })
     expect(w.circ.find((x) => x.id === 'b')).toMatchObject({ person: 'ร้านสมมติ' }); expect(w.circ.find((x) => x.id === 'b')!.adv).toBeUndefined()
     expect(w.totalC).toBe(300)
   })
