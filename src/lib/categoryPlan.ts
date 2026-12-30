@@ -18,6 +18,8 @@ export const DEFAULT_PLAN_CFG: PlanCfg[] = [
   { id: 'announce', name: 'การประกาศ', keys: ['ประกาศ', 'โฆษณา', 'ป้าย'] },
   { id: 'church', name: 'ค่าคริสตจักร', keys: ['คริสตจักร', 'ซ่อมบำรุง'] },
 ].map((c) => ({ ...c, plan: DEFAULT_PLAN }))
+/** แท่งแดงตั้งต้นต่อหมวด = 30,000 บาท (สตางค์) */
+export const DEFAULT_RED = 30000 * 100
 export const OTHER_ID = 'other'
 
 export const catOf = (text: string, cfg: PlanCfg[] = DEFAULT_PLAN_CFG): PlanCfg | null => cfg.find((c) => c.keys.some((k) => k && text.includes(k))) ?? null
