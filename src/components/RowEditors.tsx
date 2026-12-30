@@ -161,6 +161,7 @@ export function ExpenseRowEditor({ fundItems, entry, cats, defaultDate, onSave, 
   entry: ExpenseEntry | null; cats: ExpenseCat[]; defaultDate: string; onSave: (e: ExpenseEntry) => string | null; onDelete?: (e: ExpenseEntry) => void; onClose: () => void
 }) {
   const items: { id: string; name: string }[] = fundItems ?? cats.filter((c) => c.kind === 'group' && (c.active || c.id === entry?.catId))
+  const [mgr, setMgr] = useState(false)
   const [date, setDate] = useState(entry?.date ?? defaultDate)
   const [catId, setCatId] = useState(fundItems ? (items.find((x) => x.name === entry?.desc)?.id ?? '') : entry?.catId ?? (entry ? '' : items[0]?.id ?? ''))
   const [desc, setDesc] = useState(entry?.desc ?? (fundItems ? '' : items[0]?.name ?? ''))
@@ -193,14 +194,15 @@ export function ExpenseRowEditor({ fundItems, entry, cats, defaultDate, onSave, 
   }
   return (
     <Sheet title={entry ? 'แก้ไขรายการในใบเบิก-จ่ายเงินสด' : 'เพิ่มรายการในใบเบิก-จ่ายเงินสด'} onClose={onClose}>
+      <div className="compactform">
       <div className="field"><label htmlFor="ere-date">วันที่</label><input id="ere-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div className="field"><label htmlFor="ere-item">{fundItems ? 'รายการจ่ายของกองทุนนี้' : 'หมวด/รายการที่ตั้งไว้'}</label>
-        <select id="ere-item" className="input" value={catId} onChange={(e) => { setCatId(e.target.value); const c = items.find((x) => x.id === e.target.value); if (c) setDesc(c.name) }}>
+      <div className="field"><label htmlFor="ere-item">{fundItems ? 'รายการจ่ายของกองทุนนี้' : 'หมวดรายการ'}</label>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><select id="ere-item" className="input" style={{ flex: 1, minWidth: 0 }} value={catId} onChange={(e) => { setCatId(e.target.value); const c = items.find((x) => x.id === e.target.value); if (c) setDesc(c.name) }}>
           <option value="">{fundItems ? '— พิมพ์เองด้านล่าง —' : '— ไม่ระบุหมวด —'}</option>{items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        {onManage && <CatalogManager noun={fundItems ? 'รายการจ่ายของกองทุน' : 'รายการจ่าย'} items={items} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setDesc(n.trim()); return r } }} onAdded={setCatId} />}</div>
+        </select>{onManage && <button type="button" className="mini" aria-label="เพิ่ม แก้ชื่อ ลบ หมวดรายการ" title="เพิ่ม / แก้ชื่อ / ลบ หมวดรายการ" aria-expanded={mgr} onClick={() => setMgr((v) => !v)} style={{ minHeight: '2.3rem', minWidth: '2.3rem', fontSize: 16 }}>⚙️</button>}</div>
+        {mgr && onManage && <CatalogManager bare noun={fundItems ? 'รายการจ่ายของกองทุน' : 'หมวดรายการ'} items={items} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setDesc(n.trim()); return r } }} onAdded={setCatId} />}</div>
       {(subs?.length || subOps) && <SubField id="ere-sub" subs={subs ?? []} value={subId} onChange={setSubId} ops={subOps} noCentral={subsOnly} acts={acts} />}
-      <div className="field"><label htmlFor="ere-desc">รายการ (แก้ข้อความได้)</label><input id="ere-desc" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
+      <div className="field"><label htmlFor="ere-desc">รายละเอียดรายการ (พิมพ์ให้ชัด เพื่อแจงสมาชิกที่ดูรายงาน)</label><input id="ere-desc" className="input" value={desc} onChange={(e) => setDesc(e.target.value)} /></div>
       <div className="field"><label>จำนวนเงิน (บาท)</label><MoneyInput value={amount} onChange={setAmount} /></div>
       <div className="field"><label htmlFor="ere-note">หมายเหตุ</label><input id="ere-note" className="input" value={note} placeholder="พิมพ์อะไรก็ได้ เช่น มน.เสาวคน สำรองจ่าย" onChange={(e) => setNote(e.target.value)} /></div>
       {onUpload && (
@@ -217,6 +219,7 @@ export function ExpenseRowEditor({ fundItems, entry, cats, defaultDate, onSave, 
       <PayeeField id="ere-pay" value={payee} onChange={setPayee} />
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button type="button" className="btn btn--gold grow" disabled={busy} onClick={() => void save()}>{busy ? 'กำลังอัปโหลด…' : entry ? 'บันทึกการแก้ไข' : 'เพิ่มลงใบ'}</button>{entry && onDelete && <button type="button" className="btn btn--ghost" onClick={() => { onDelete(entry); onClose() }}>🗑 ลบ</button>}</div>
+          </div>
     </Sheet>
   )
 }
