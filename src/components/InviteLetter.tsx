@@ -961,6 +961,16 @@ export const DEFAULT_PURPOSES = [
   { th: 'ถวายสร้างอาคาร', en: 'Building fund offering' },
   { th: 'ถวายในโอกาสคริสต์มาส', en: 'Christmas offering' },
 ]
+/** คำนำหน้าชื่อผู้ถวายสำเร็จรูป (แอดมินแก้ได้) */
+export const DEFAULT_PREFIXES = [
+  { th: 'คุณ', en: 'Mr./Ms.' },
+  { th: 'นาย', en: 'Mr.' },
+  { th: 'นาง', en: 'Mrs.' },
+  { th: 'นางสาว', en: 'Miss' },
+  { th: 'ผู้ปกครอง', en: 'Elder' },
+  { th: 'ศิษยาภิบาล', en: 'Pastor' },
+  { th: 'ดร.', en: 'Dr.' },
+]
 export type ReceiptLang = 'th' | 'en' | 'both'
 /** ข้อความตั้งต้นของใบสำคัญรับเงินถวาย (ไทย + อังกฤษ · แก้ได้ในหน้าต่างก่อนพิมพ์) */
 export const thanksDefaults = (_kind: string, _short: string, _project?: string) => ({
