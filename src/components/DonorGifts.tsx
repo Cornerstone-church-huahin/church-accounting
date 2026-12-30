@@ -52,6 +52,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [pfPick, setPfPick] = useState('')
   const [dn, setDn] = useState('')
   const [pfset, setPfset] = useState<{ th: string; en: string }[] | null>(null)
+  const [savedDef, setSavedDef] = useState(false)
   const [pick, setPick] = useState('')
   const [pset, setPset] = useState<{ th: string; en: string }[] | null>(null)
   const [sg, setSg] = useState({ name: '', role: '', contact: '' })
@@ -319,7 +320,8 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             <div className="field"><label htmlFor="tx-sgr">ผู้ลงนาม — ตำแหน่งอังกฤษ</label><input id="tx-sgr" className="input" value={sg.role} onChange={(e) => setSg({ ...sg, role: e.target.value })} /></div>
             <div className="field"><label htmlFor="tx-sgc">ข้อมูลติดต่อ — อังกฤษ</label><textarea id="tx-sgc" className="input" rows={3} value={sg.contact} onChange={(e) => setSg({ ...sg, contact: e.target.value })} /></div>
             {[sg.name, sg.role, sg.contact].some(hasThai) && <p className="small" style={{ color: '#a4262c', margin: '2px 0' }}>ยังมีตัวอักษรไทยในช่องอังกฤษของผู้ลงนาม/ติดต่อ — กดแปล หรือพิมพ์ภาษาอังกฤษเอง</p>}
-            <button type="button" className="btn" onClick={() => { const ok = letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), signNameEn: sg.name, signRoleEn: sg.role, contactEn: sg.contact }]); setTxMsg(ok ? '💾 จำชื่อ/ตำแหน่ง/ข้อมูลติดต่อภาษาอังกฤษเป็นค่าตั้งต้นแล้ว — ใบต่อไปไม่ต้องกรอกใหม่' : 'ไม่มีสิทธิ์บันทึกค่าตั้งต้น') }}>💾 จำเป็นค่าตั้งต้น (ใช้กับใบต่อไป)</button>
+            <button type="button" className={savedDef ? "btn btn--ok" : "btn"} style={savedDef ? { background: "#1b7a3a", color: "#fff" } : undefined} onClick={() => { const ok = letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), signNameEn: sg.name, signRoleEn: sg.role, contactEn: sg.contact }]); setTxMsg(ok ? '' : 'ไม่มีสิทธิ์บันทึกค่าตั้งต้น'); if (ok) { setSavedDef(true); setTimeout(() => setSavedDef(false), 3000) } }}>{savedDef ? '✅ บันทึกเรียบร้อยแล้ว — ใบต่อไปใช้ค่านี้' : '💾 จำเป็นค่าตั้งต้น (ใช้กับใบต่อไป)'}</button>
+            {savedDef && <p className="small" role="status" style={{ margin: '2px 0', color: '#1b7a3a', fontWeight: 700 }}>✓ บันทึกชื่อ/ตำแหน่ง/ข้อมูลติดต่อภาษาอังกฤษเป็นค่าตั้งต้นแล้ว</p>}
           </div>
           <p className="small muted" style={{ margin: '4px 0' }}>แก้ข้อความไทยแล้ว อย่าลืมกด “แปล” เพื่ออัปเดตภาษาอังกฤษ · หัวกระดาษ โลโก้ ลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
           {pfset && <Sheet title="⚙️ คำนำหน้าชื่อ" onClose={() => setPfset(null)}>
