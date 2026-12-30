@@ -967,7 +967,7 @@ export const thanksDefaults = (kind: string, short: string, project?: string) =>
  * ใบสำคัญรับเงินถวาย / ใบรับเงินบริจาค (Donation Receipt) แนวนอน A4 · ไทย / English / สองภาษาในใบเดียว
  * ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ) · สร้างสดจากข้อมูลการถวาย ไม่เก็บเป็นหนังสือแยก
  */
-export function ThanksPaper({ paperRef, lang, donor, amount, date, refNo, occasion, occasionEn, message, messageEn }: { paperRef: React.Ref<HTMLDivElement>; lang: ReceiptLang; donor: string; /** สตางค์ */ amount: number; date: string; /** เลขที่รายการ (ถ้ามี) */ refNo?: string; occasion: string; occasionEn: string; message: string; messageEn: string }) {
+export function ThanksPaper({ paperRef, lang, signEn, donor, amount, date, refNo, occasion, occasionEn, message, messageEn }: { paperRef: React.Ref<HTMLDivElement>; lang: ReceiptLang; /** ชื่อ/ตำแหน่ง/ติดต่อ ภาษาอังกฤษ (ว่าง = ใช้ข้อความไทย) */ signEn: { name: string; role: string; contact: string }; donor: string; /** สตางค์ */ amount: number; date: string; /** เลขที่รายการ (ถ้ามี) */ refNo?: string; occasion: string; occasionEn: string; message: string; messageEn: string }) {
   const cfgStore = useLetterSettings('invite')
   const c: Cfg = { ...defaultCfg('invite'), ...(cfgStore.items.find((x) => x.id === 'settings') ?? {}) }
   const baht = (amount / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -978,7 +978,6 @@ export function ThanksPaper({ paperRef, lang, donor, amount, date, refNo, occasi
     {th && <div style={{ fontSize: ts, fontWeight: bold ? 800 : 400, whiteSpace: 'pre-line' }}>{t}</div>}
     {en && <div style={{ fontSize: th ? es : ts, color: th ? blue : '#111', fontWeight: bold && !th ? 800 : 400, whiteSpace: 'pre-line' }}>{e}</div>}
   </>)
-  const sig = en && !th ? { name: c.signName, role: '' } : { name: c.signName, role: c.signRole }
   return (
     <ScaledPage ref={paperRef} landscape noCredit className="a4page">
       <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '14px 40px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', lineHeight: 1.35, color: '#111' }}>
@@ -1009,11 +1008,12 @@ export function ThanksPaper({ paperRef, lang, donor, amount, date, refNo, occasi
         <div style={{ flex: 1 }} />
         <div style={{ minWidth: 300 }}>
           <div style={{ height: 70, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 68, maxWidth: 240, objectFit: 'contain' }} />}</div>
-          <div style={{ fontSize: 18 }}>{sig.name ? `(${sig.name})` : '(………………………)'}</div>
-          {th && <div style={{ fontSize: 16 }}>{sig.role}</div>}
-          {en && <div style={{ fontSize: 14, color: th ? blue : '#111' }}>Authorized signatory</div>}
+          {th && <div style={{ fontSize: 18 }}>{c.signName ? `(${c.signName})` : '(………………………)'}</div>}
+          {th && <div style={{ fontSize: 16 }}>{c.signRole}</div>}
+          {en && <div style={{ fontSize: th ? 15 : 18, color: th ? blue : '#111' }}>{(signEn.name || c.signName) ? `(${signEn.name || c.signName})` : '(………………………)'}</div>}
+          {en && <div style={{ fontSize: th ? 13 : 16, color: th ? blue : '#111' }}>{signEn.role || c.signRole}</div>}
         </div>
-        <div style={{ fontSize: 11.5, color: '#444', marginTop: 6 }}>{c.contact.split('\n').join(' · ')}</div>
+        <div style={{ fontSize: 11.5, color: '#444', marginTop: 6 }}>{th && <div>{c.contact.split('\n').join(' · ')}</div>}{en && <div style={{ color: th ? blue : '#444' }}>{(signEn.contact || c.contact).split('\n').join(' · ')}</div>}</div>
       </div>
     </ScaledPage>
   )
