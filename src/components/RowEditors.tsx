@@ -55,6 +55,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
   entry: IncomeEntry | null; types: IncomeType[]; defaultDate: string; onSave: (e: IncomeEntry) => string | null; onDelete?: (e: IncomeEntry) => void; onClose: () => void
 }) {
   const opts = types.filter((t) => t.active || t.id === entry?.typeId)
+  const [mgr, setMgr] = useState(false)
   const [date, setDate] = useState(entry?.date ?? defaultDate)
   const [typeId, setTypeId] = useState(entry?.typeId ?? opts[0]?.id ?? '')
   const nameOf = (id: string) => types.find((t) => t.id === id)?.name ?? ''
@@ -110,9 +111,11 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
   }
   return (
     <Sheet title={entry ? 'แก้ไขรายการในใบบันทึกการถวาย' : 'เพิ่มรายการในใบบันทึกการถวาย'} onClose={onClose}>
+      <div className="compactform">
       <div className="field"><label htmlFor="ire-date">วันที่</label><input id="ire-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div className="field"><label htmlFor="ire-type">รายการ</label><select id="ire-type" className="input" value={typeId} onChange={(e) => { const prev = nameOf(typeId); setTypeId(e.target.value); if (!label.trim() || label.trim() === prev) setLabel(nameOf(e.target.value)) }}>{opts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-        {onManage && <CatalogManager noun="รายการรับ" items={opts} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setLabel(n.trim()); return r } }} onAdded={setTypeId} />}</div>
+      <div className="field"><label htmlFor="ire-type">หมวดรายการ</label>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><select id="ire-type" className="input" style={{ flex: 1, minWidth: 0 }} value={typeId} onChange={(e) => { const prev = nameOf(typeId); setTypeId(e.target.value); if (!label.trim() || label.trim() === prev) setLabel(nameOf(e.target.value)) }}>{opts.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>{onManage && <button type="button" className="mini" aria-label="เพิ่ม แก้ชื่อ ลบ หมวดรายการ" title="เพิ่ม / แก้ชื่อ / ลบ หมวดรายการ" aria-expanded={mgr} onClick={() => setMgr((v) => !v)} style={{ minHeight: '2.3rem', minWidth: '2.3rem', fontSize: 16 }}>⚙️</button>}</div>
+        {mgr && onManage && <CatalogManager bare noun="หมวดรายการ" items={opts} ops={{ ...onManage, add: (n) => { const r = onManage.add(n); if (!('error' in r)) setLabel(n.trim()); return r } }} onAdded={setTypeId} />}</div>
       {(subs?.length || subOps) && <SubField id="ire-sub" subs={subs ?? []} value={subId} onChange={setSubId} ops={subOps} noCentral={subsOnly} acts={acts} />}
       {fundItems && (
         <div className="field"><label htmlFor="ire-item">รายการรับของกองทุนนี้</label>
@@ -121,7 +124,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
           </select>
           {itemOps && <CatalogManager noun="รายการรับของกองทุน" items={fundItems} ops={{ ...itemOps, add: (n) => { const r = itemOps.add(n); if (!('error' in r)) setLabel(n.trim()); return r } }} onAdded={setItemSel} />}</div>
       )}
-      <div className="field"><label htmlFor="ire-label">{noteMode ? 'รายละเอียด (พิมพ์อะไรก็ได้ เช่น ยกยอดมา)' : 'ชื่อรายการ (แก้ข้อความได้ — พิมพ์ชื่อใหม่ถ้าไม่มีในตัวเลือก)'}</label><input id="ire-label" className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={noteMode ? 'เช่น ยกยอดมา' : 'เช่น ถวายค่าไฟ'} />
+      <div className="field"><label htmlFor="ire-label">{noteMode ? 'รายละเอียด (พิมพ์อะไรก็ได้ เช่น ยกยอดมา)' : 'รายละเอียดรายการ (พิมพ์ให้ชัด เพื่อแจงสมาชิกที่ดูรายงาน)'}</label><input id="ire-label" className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={noteMode ? 'เช่น ยกยอดมา' : 'เช่น ถวายค่าไฟ'} />
         {!noteMode && typeId && label.trim() && label.trim() !== nameOf(typeId) && (
           <p className="small muted" role="note" style={{ margin: '0.25rem 0 0' }}>ข้อความนี้เก็บเป็นชื่อของแถวนี้ — ยังนับเป็นหมวด “{nameOf(typeId)}” (ไม่สร้างรายการใหม่ · ใบติดบอร์ดไม่แสดงชื่อ)</p>
         )}</div>
@@ -141,6 +144,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
       {!subsOnly && <DonorPicker value={donorId} onChange={setDonorId} />}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button type="button" className="btn btn--gold grow" disabled={busy} onClick={() => void save()}>{busy ? 'กำลังอัปโหลด…' : entry ? 'บันทึกการแก้ไข' : 'เพิ่มลงใบ'}</button>{entry && onDelete && <button type="button" className="btn btn--ghost" onClick={() => { onDelete(entry); onClose() }}>🗑 ลบ</button>}</div>
+          </div>
     </Sheet>
   )
 }

@@ -2018,3 +2018,10 @@ a.healthact { color: #b3261e; }
 
 /* กรอบแตะแก้ลายเซ็นในใบบอร์ด: ไม่ติดไปกับการพิมพ์ */
 @media print { [data-sigpick] { outline: none !important; cursor: auto !important; } }
+
+/* ฟอร์มแก้ไขรายการรับ: ช่องเล็กลง เห็นครบในจอเดียว */
+.compactform { display: flex; flex-direction: column; gap: 0.35rem; }
+.compactform .field > label { font-size: 0.78rem; }
+.compactform .input { min-height: 2.3rem; padding: 0.15rem 0.6rem; font-size: 0.95rem; border-width: 1.5px; border-radius: 0.6rem; }
+.compactform .input--money { font-size: 1rem; }
+.compactform .seg > button { min-height: 2rem; padding: 0.15rem 0.3rem; }
