@@ -29,8 +29,9 @@ export default function SignLink() {
   const cur = st.signs[w]?.[slotId]
   const locked = !isAdmin && cur?.by === uid && lockedSig(cur)
   const can = (granted && mine) || isAdmin
-  const docSigs: Record<string, { img: string; name: string }> = {}
+  const docSigs: Record<string, { img: string; name: string; draft?: boolean }> = {}
   for (const x of st.slots) { const g = st.signs[w]?.[x.id]; if (g) docSigs[x.label] = { img: g.img, name: g.name } }
+  if (can && img && !locked) docSigs[slot.label] = { img, name: signer.name, draft: true } // เห็นทันทีเป็นสีเทาจาง จนกว่าจะกดบันทึก
   const save = () => {
     if (!can) return setMsg('ลิงก์นี้ใช้ได้เฉพาะ ' + signer.name + ' (เข้าแอปด้วยชื่อของตนเอง)')
     if (locked) return setMsg('เกิน 24 ชั่วโมงแล้ว — แก้ไขไม่ได้ (ติดต่อแอดมิน)')
@@ -38,7 +39,7 @@ export default function SignLink() {
     if (cur && cur.by !== uid && !isAdmin) return setMsg(`ตำแหน่งนี้มีผู้เซ็นแล้ว (${cur.name})`)
     const first = cur?.by === uid ? (cur.first ?? cur.at) : Date.now()
     board.commit({ ...st, signs: { ...st.signs, [w]: { ...st.signs[w], [slotId]: { by: uid, name: signer.name, img, at: Date.now(), first } } } })
-    setImg(null); setPadKey((k) => k + 1); setMsg('✓ บันทึกลายเซ็นแล้ว')
+    setImg(null); setPadKey((k) => k + 1); setMsg('✓ เซ็นแล้ว — บันทึกลายเซ็นเรียบร้อย')
   }
   const del = () => {
     if (!cur || locked || !can || !window.confirm('ลบลายเซ็นของคุณในตำแหน่งนี้?')) return
@@ -57,6 +58,7 @@ export default function SignLink() {
       {can && <>
         {locked && <p className="small" style={{ color: '#a4262c' }}>🔒 เกิน 24 ชั่วโมง แก้ไขไม่ได้</p>}
         <Pad key={padKey} onChange={setImg} />
+        {img && <p className="small" style={{ color: '#7a5b00', margin: '4px 0' }}>ลายเซ็นสีเทาจางในใบ = ยังไม่ได้บันทึก — กด “บันทึก” เพื่อยืนยัน</p>}
         <div className="row" style={{ gap: 8, margin: '6px 0' }}>
           <button type="button" className="btn btn--gold" disabled={locked} onClick={save}>💾 บันทึก{cur ? ' (แก้ไข)' : ''}</button>
           {cur && !locked && <button type="button" className="mini" onClick={del}>🗑️ ลบลายเซ็น</button>}
