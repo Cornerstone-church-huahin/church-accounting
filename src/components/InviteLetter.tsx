@@ -953,18 +953,46 @@ function SignFirstTime({ onClose, onUse }: { onClose: () => void; onUse: (img: s
   )
 }
 
+/** ข้อความตั้งต้นของใบโมทนา (แก้ได้ในหน้าต่างก่อนพิมพ์) */
+export const thanksDefaults = (what: string) => ({
+  occasion: `ถวาย${what}`,
+  message: 'คริสตจักรขอขอบพระคุณพระเจ้าที่ทรงดลใจ และขอขอบพระคุณท่านสำหรับน้ำใจที่ถวายเพื่อพระราชกิจของพระองค์ ขอพระเจ้าทรงอวยพระพรท่านและครอบครัวอย่างอุดมสมบูรณ์ในทุกด้านของชีวิต',
+})
 /**
- * ใบโมทนาขอบพระคุณผู้ถวาย: ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ)
+ * ใบโมทนาขอบพระคุณผู้ถวาย (แนวนอน A4): ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ)
  * สร้างจากข้อมูลการถวายทันที ไม่เก็บเป็นหนังสือแยก
  */
-export function ThanksPaper({ paperRef, donor, amount, date, what, note }: { paperRef: React.Ref<HTMLDivElement>; donor: string; /** สตางค์ */ amount: number; date: string; /** ประเภทการถวาย เช่น สิบลด / ขอบพระคุณ */ what: string; note?: string }) {
+export function ThanksPaper({ paperRef, donor, amount, date, occasion, message }: { paperRef: React.Ref<HTMLDivElement>; donor: string; /** สตางค์ */ amount: number; date: string; /** เหตุผล/โอกาสที่ถวาย (แก้ได้) */ occasion: string; /** ข้อความขอบพระคุณ (แก้ได้) */ message: string }) {
   const cfgStore = useLetterSettings('invite')
-  const c: Cfg = { ...defaultCfg('invite'), ...(cfgStore.items.find((x) => x.id === 'settings') ?? {}), signMode: 'single', proceed: '' }
-  const base = toDraft('invite', undefined)
+  const c: Cfg = { ...defaultCfg('invite'), ...(cfgStore.items.find((x) => x.id === 'settings') ?? {}) }
   const baht = (amount / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const l: Draft = {
-    ...base, signMode: 'single', no: '', date: todayISO(), subject: 'ขอบพระคุณสำหรับการถวาย', to: donor || '………………', signed: c.signImg ? { at: Date.now(), by: '', snap: '' } : undefined,
-    body: `ด้วยคริสตจักรได้รับการถวาย${what} จำนวน ${baht} บาท จาก ${donor || '………………'} เมื่อวันที่ ${letterDate(date)}${note ? ` (${note})` : ''}\nคริสตจักรขอขอบพระคุณพระเจ้าที่ทรงดลใจ และขอขอบพระคุณท่านสำหรับน้ำใจที่ถวายเพื่อพระราชกิจของพระองค์ ขอพระเจ้าทรงอวยพระพรท่านและครอบครัวอย่างอุดมสมบูรณ์ในทุกด้านของชีวิต`,
-  }
-  return <Paper l={l} c={c} paperRef={paperRef} noRef />
+  const navy = '#1a2b4c'
+  return (
+    <ScaledPage ref={paperRef} landscape noCredit className="a4page">
+      <div style={{ flex: 1, border: `3px double ${navy}`, borderRadius: 6, margin: 6, padding: '18px 40px 14px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', fontSize: 22, lineHeight: 1.45, color: '#111' }}>
+        <header style={{ display: 'flex', alignItems: 'center', gap: 16, justifyContent: 'center' }}>
+          <img src={logoUrl} alt="" style={{ height: 78 }} />
+          <div style={{ textAlign: 'left' }}>
+            <div style={{ fontSize: 26, fontWeight: 800, color: navy }}>{c.thName}</div>
+            {c.enName && <div style={{ fontSize: 16, color: '#2f5fb3' }}>{c.enName}</div>}
+            {c.addr && <div style={{ fontSize: 13 }}>{c.addr}</div>}
+          </div>
+        </header>
+        <div style={{ fontSize: 44, fontWeight: 800, color: navy, margin: '14px 0 4px', letterSpacing: 1 }}>ใบโมทนาขอบพระคุณ</div>
+        <div style={{ fontSize: 22 }}>ขอมอบใบนี้เพื่อแสดงความขอบพระคุณแด่</div>
+        <div style={{ fontSize: 40, fontWeight: 800, margin: '6px 0', borderBottom: `2px solid ${navy}`, padding: '0 40px 2px' }}>{donor || '………………………………'}</div>
+        <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>{occasion}</div>
+        <div style={{ fontSize: 24, margin: '2px 0 8px' }}>จำนวน <b>{baht}</b> บาท · เมื่อวันที่ {letterDate(date)}</div>
+        <div style={{ fontSize: 21, maxWidth: 880, whiteSpace: 'pre-line' }}>{message}</div>
+        <div style={{ flex: 1 }} />
+        <div style={{ position: 'relative', minWidth: 300 }}>
+          {c.bless && <div style={{ fontSize: 18 }}>{c.bless.split('\n').map((x, i) => <div key={i}>{x}</div>)}</div>}
+          <div style={{ height: 80, position: 'relative' }}>{c.signImg && <img src={c.signImg} alt="ลายเซ็น" style={{ position: 'absolute', left: '50%', bottom: 2, transform: 'translateX(-50%)', maxHeight: 78, maxWidth: 260, objectFit: 'contain' }} />}</div>
+          <div style={{ fontSize: 19 }}>{c.signName ? `(${c.signName})` : '(………………………)'}</div>
+          <div style={{ fontSize: 17 }}>{c.signRole}</div>
+        </div>
+        <div style={{ fontSize: 12.5, color: '#444', marginTop: 8 }}>{c.contact.split('\n').join(' · ')}</div>
+      </div>
+    </ScaledPage>
+  )
 }
