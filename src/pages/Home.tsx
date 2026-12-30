@@ -94,12 +94,13 @@ export default function Home({ tab: tabProp, onTab }: { tab?: HomeTab; onTab?: (
               ? <button type="button" className="stepbtn exttab exttab--3" onClick={() => setTab('tab3')} aria-label="โอนถวายรายบุคคล (แอดมิน)"><span className="stepbtn__top"><span>🙏 โอนถวาย</span></span><small>รายบุคคล · แอดมิน</small></button>
               : <button type="button" className="stepbtn exttab exttab--3" onClick={() => setTab('tab3')} aria-label="แท็บ 3"><span className="stepbtn__top"><span>📌 แท็บ 3</span></span><small>ว่างไว้ก่อน</small></button>}
             <button type="button" className="stepbtn exttab exttab--tithe" onClick={() => setTab('tithe')} aria-label="สิบลดและส่งภาค 7"><span className="stepbtn__top"><span>🕊️ สิบลด</span></span><small>ส่งภาค 7 · 10%</small></button>
-            {(['sum', 'dep'] as const).map((k) => stepBtn(k))}
+            <button type="button" className="stepbtn exttab exttab--cat" onClick={() => setTab('cat')} aria-label="แยกประเภท"><span className="stepbtn__top"><span>🗂️ แยกประเภท</span></span><small>กราฟงบ เทียบจ่ายจริง</small></button>
+            {stepBtn('dep')}
             <button type="button" className="stepbtn exttab exttab--dash" onClick={() => setTab('dash')} aria-label="แดชบอร์ด"><span className="stepbtn__top"><span>📈 แดชบอร์ด</span></span><small>ภาพรวมเงิน</small></button>
             <button type="button" className="stepbtn exttab exttab--mb" onClick={() => setTab('mboard')} aria-label="บอร์ดรายเดือน"><span className="stepbtn__top"><span>🗓️ บอร์ดรายเดือน</span></span><small>รวมทุกสัปดาห์ · พิมพ์ครั้งเดียว</small></button>
             {stepBtn('adj')}
             <button type="button" className="stepbtn exttab exttab--yb" onClick={() => setTab('yboard')} aria-label="บอร์ดรายปี"><span className="stepbtn__top"><span>📊 บอร์ดรายปี</span></span><small>สถิติ + กราฟทั้งปี</small></button>
-            <button type="button" className="stepbtn exttab exttab--cat" onClick={() => setTab('cat')} aria-label="แยกประเภท"><span className="stepbtn__top"><span>🗂️ แยกประเภท</span></span><small>กราฟงบ เทียบจ่ายจริง</small></button>
+            {stepBtn('sum')}
             {(['in', 'out'] as const).map((k) => stepBtn(k))}
             </>}
           </div>

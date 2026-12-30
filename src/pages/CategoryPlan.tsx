@@ -9,7 +9,7 @@ import { be, fmtBaht, newId, todayISO } from '../lib/money'
 import { computeSeries } from '../lib/seriesLedger'
 import { computeLedger } from '../lib/weekLedger'
 import { fundYear } from '../lib/yearBoard'
-import { DEFAULT_PLAN, DEFAULT_PLAN_CFG, planRows } from '../lib/categoryPlan'
+import { DEFAULT_PLAN, DEFAULT_PLAN_CFG, DEFAULT_RED, planRows } from '../lib/categoryPlan'
 import type { PlanCfg } from '../lib/types'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
@@ -55,15 +55,32 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
     const funds = sources.filter((x) => x.kind === 'กองทุน' && toks.some((t) => x.label.includes(t)))
     return funds.length ? funds.map((x) => x.id) : sources.filter((x) => x.kind !== 'กองทุน').map((x) => x.id)
   }
-  const avgOf = (c?: PlanCfg) => { const tot = incOf(c).reduce((a, id) => a + (sources.find((x) => x.id === id)?.amount ?? 0), 0); return daysDone ? Math.round((tot / daysDone) * daysYear) : 0 }
-  const linked = (c?: PlanCfg) => incOf(c).some((id) => sources.some((x) => x.id === id))
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.plan ?? 0, r.actual, avgOf(cfg.find((c) => c.id === r.id)))))
   const upd = (i: number, patch: Partial<PlanCfg>) => setEdit((e) => (e ?? []).map((c, j) => (j === i ? { ...c, ...patch } : c)))
   const done = () => {
     const clean = (edit ?? []).map((c) => ({ ...c, name: c.name.trim(), keys: c.keys.map((k) => k.trim()).filter(Boolean) })).filter((c) => c.name)
     save({ catPlan: clean.map((c) => ({ ...c, keys: c.keys.length ? c.keys : [c.name] })) })
     setEdit(null)
   }
+  const colV = cfg.map((c, i) => ({ n: i + 1, name: c.name, red: c.red ?? DEFAULT_RED, green: c.green ?? 0 }))
+  const cmax = Math.max(1, ...colV.map((x) => Math.max(x.red, x.green)))
+  const kfmt = (v: number) => (v >= 100000 ? `${Math.round(v / 100000) / 10}`.replace(/\.0$/, '') + 'k' : String(v / 100))
+  const chartBlock = (
+    <section className="card" aria-label="กราฟแท่งแนวตั้งแยกประเภท" style={{ margin: '8px 0' }}>
+      <div className="row" style={{ gap: 12, flexWrap: 'wrap', fontSize: 13 }}><b>ปี {be(year)}</b><span><b style={{ color: '#d64545' }}>■</b> แดง</span><span><b style={{ color: '#1b8a4b' }}>■</b> เขียว</span></div>
+      <div role="img" aria-label="กราฟแท่งแนวตั้ง แดงและเขียวต่อหมวด" style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 230, margin: '6px 0 0', borderBottom: '2px solid #14264a', paddingTop: 16 }}>
+        {colV.map((x) => (
+          <div key={x.n} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 2, height: '100%' }}>
+            {[{ v: x.red, c: '#d64545' }, { v: x.green, c: '#1b8a4b' }].map((b, j) => b.v > 0 ? (
+              <div key={j} style={{ flex: 1, maxWidth: 22, height: `${(b.v / cmax) * 100}%`, background: b.c, borderRadius: '3px 3px 0 0', position: 'relative' }}><span style={{ position: 'absolute', top: -14, left: '50%', transform: 'translateX(-50%)', fontSize: 9, color: b.c, fontWeight: 700, whiteSpace: 'nowrap' }}>{kfmt(b.v)}</span></div>
+            ) : <div key={j} style={{ flex: 1, maxWidth: 22 }} />)}
+          </div>))}
+      </div>
+      <div style={{ display: 'flex', gap: 4 }}>{colV.map((x) => <div key={x.n} style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: 700 }}>{x.n}</div>)}</div>
+      <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 0, listStyle: 'none', display: 'grid', gap: 2 }}>
+        {colV.map((x) => <li key={x.n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b style={{ minWidth: 20 }}>{x.n}.</b><span style={{ flex: 1 }}>{x.name}</span><span style={{ color: '#d64545', fontWeight: 700 }}>{m(x.red)}</span><span style={{ color: '#1b8a4b', fontWeight: 700, minWidth: 56, textAlign: 'right' }}>{x.green ? m(x.green) : '—'}</span></li>)}
+      </ol>
+    </section>
+  )
   return (
     <div>
       {onBack && <button type="button" className="mini no-print" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
@@ -71,7 +88,8 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
         <h2 className="dash__h" style={{ margin: 0 }}>🗂️ แยกประเภท · ปี {be(year)}</h2>
         {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(cfg.map((c) => ({ ...c, keys: [...c.keys], inc: incOf(c) })))}>⚙️ ตั้งค่า</button>}
       </div>
-      <p className="muted small" role="note">ทดสอบการแสดงผลเท่านั้น — ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายรับเฉลี่ยทั้งปี (ดึงจากบัญชีจริง) · <b style={{ color: '#2563c9' }}>■ น้ำเงิน</b> = งบสมมติ · <b style={{ color: '#c0392b' }}>■ แดง</b> = จ่ายจริง (ดึงจากข้อมูลในแอป อัปเดตเรื่อย ๆ)</p>
+      <p className="muted small" role="note">แสดงผลอย่างเดียว ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#d64545' }}>■ แดง</b> = ค่าที่ตั้งไว้ (ตั้งต้น 30,000 บาททุกหมวด) · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = ค่าที่แอดมินตั้งเพิ่ม (ยังไม่ตั้ง = ไม่แสดงแท่ง) · แก้ได้ที่ปุ่ม “ตั้งค่า”</p>
+      {chartBlock}
       {edit ? (
         <section className="card" aria-label="ตั้งค่าหมวดและงบ">
           <p className="small"><b>ตั้งค่าหมวดและงบ</b> (เฉพาะแอดมิน) — ชื่อหมวด · งบ (บาท) · คำที่ใช้จัดรายจ่ายเข้าหมวด (คั่นด้วยเครื่องหมายจุลภาค “,”)</p>
@@ -79,9 +97,10 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
             <div key={c.id} style={{ borderTop: '1px solid var(--line)', padding: '8px 0', display: 'grid', gap: 6 }}>
               <input className="input" aria-label="ชื่อหมวด" value={c.name} onChange={(e) => upd(i, { name: e.target.value })} />
               <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-                <label className="small" htmlFor={`cp-${c.id}`}>งบ</label>
-                <input id={`cp-${c.id}`} className="input" style={{ maxWidth: 140 }} inputMode="numeric" value={String(c.plan / 100)} onChange={(e) => upd(i, { plan: baht(e.target.value) })} />
-                <span className="small">บาท</span>
+                <label className="small" htmlFor={`cr-${c.id}`}>แดง</label>
+                <input id={`cr-${c.id}`} className="input" style={{ maxWidth: 100 }} inputMode="numeric" value={String((c.red ?? DEFAULT_RED) / 100)} onChange={(e) => upd(i, { red: baht(e.target.value) })} />
+                <label className="small" htmlFor={`cg-${c.id}`}>เขียว</label>
+                <input id={`cg-${c.id}`} className="input" style={{ maxWidth: 100 }} inputMode="numeric" placeholder="ว่าง" value={c.green ? String(c.green / 100) : ''} onChange={(e) => upd(i, { green: baht(e.target.value) || undefined as unknown as number })} />
                 <span className="grow" />
                 <button type="button" className="mini" disabled={i === 0} aria-label="ย้ายขึ้น" onClick={() => setEdit((e) => { const a = [...(e ?? [])]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; return a })}>↑</button>
                 <button type="button" className="mini" disabled={i === edit.length - 1} aria-label="ย้ายลง" onClick={() => setEdit((e) => { const a = [...(e ?? [])]; [a[i + 1], a[i]] = [a[i], a[i + 1]]; return a })}>↓</button>
@@ -101,6 +120,8 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
           </div>
         </section>
       ) : null}
+      <p className="small"><b>รวม</b> งบสมมติ {m(totPlan)} · รายจ่ายจริง {m(totAct)} บาท</p>
+      <details style={{ margin: '8px 0' }}><summary><b>รายรับจริงเทียบงบรวม (รายละเอียด)</b></summary>
       <section className="card" aria-label="รายรับจริงเทียบงบรวม" style={{ margin: '8px 0' }}>
         <b>ทั้งปี {be(year)}</b>
         {[
@@ -115,21 +136,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
         <p className="small" style={{ margin: '8px 0 0' }}>{daysDone === 0 ? 'ยังไม่ถึงปีนี้ จึงยังคาดรายรับไม่ได้' : gap >= 0 ? `✅ งบรวมไม่เกินรายรับที่คาด — เหลือ ${m(gap)} บาท` : `⚠️ งบรวมเกินรายรับที่คาด ${m(-gap)} บาท — ลองลดงบบางหมวด`}</p>
         <p className="muted small" style={{ margin: 0 }}>รายรับแบบค่าเฉลี่ย = รายรับจริงเฉลี่ยต่อวัน × ทั้งปี · เปลี่ยนตามรายรับจริงทุกครั้งที่บันทึกใหม่</p>
       </section>
-      <div role="img" aria-label="กราฟแท่งแยกประเภท งบสมมติ (น้ำเงิน) เทียบจ่ายจริง (แดง)" style={{ display: 'grid', gap: 10, margin: '10px 0' }}>
-        {rows.map((r) => {
-          const c = cfg.find((x) => x.id === r.id), avg = avgOf(c), hasInc = linked(c)
-          const bar = (v: number, fg: string, bg: string) => <div style={{ height: 11, background: bg, borderRadius: 3, marginTop: 2 }}><div style={{ width: `${(v / max) * 100}%`, height: '100%', background: fg, borderRadius: 3 }} /></div>
-          return (
-            <div key={r.id}>
-              <div className="small" style={{ display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}><b>{r.name}</b><span className="muted">{hasInc ? <span style={{ color: '#1b8a4b' }}>รับ {m(avg)} · </span> : null}{r.plan !== null ? <span style={{ color: '#2563c9' }}>งบ {m(r.plan)} · </span> : null}<span style={{ color: '#c0392b' }}>จ่าย {m(r.actual)}</span></span></div>
-              {hasInc && bar(avg, '#1b8a4b', '#e6f4ea')}
-              {r.plan !== null && bar(r.plan, '#2563c9', '#e8f0fb')}
-              {bar(r.actual, '#d64545', '#fdecea')}
-              {r.plan !== null && !hasInc && <span className="muted small" style={{ fontSize: 11 }}>ยังไม่ผูกรายรับ{isAdmin ? ' (ตั้งค่า)' : ''}</span>}
-            </div>)
-        })}
-      </div>
-      <p className="small"><b>รวม</b> งบสมมติ {m(totPlan)} · รายจ่ายจริง {m(totAct)} บาท</p>
+      </details>
       <h3 style={{ margin: '14px 0 4px' }}>รายการที่ดึงมาใส่แต่ละหมวด <small className="muted">(ใช้ตรวจว่าจัดหมวดถูกไหม)</small></h3>
       {rows.filter((r) => r.lines.length).map((r) => (
         <details key={r.id} style={{ marginBottom: 4 }}>
