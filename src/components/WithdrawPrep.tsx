@@ -167,7 +167,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
               return (
                 <tr key={i} style={st} data-done={it.done ? '1' : undefined}>
                   <td style={{ textAlign: 'center', ...(r.multi ? { borderLeft: `5px solid ${bar}` } : {}) }}>{i + 1}</td>
-                  <td>{it.person && <b>{it.person} — </b>}{it.desc}{it.advBy && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.advBy} สำรองจ่ายให้ก่อน</small></>}</td>
+                  <td onClick={canMark && it.person && !it.done ? () => openAdv(it.person) : undefined} style={canMark && it.person && !it.done ? { cursor: 'pointer' } : undefined} title={canMark && it.person && !it.done ? 'แตะเพื่อบันทึก/แก้ผู้สำรองจ่าย' : undefined}>{it.person && <b>{it.person} — </b>}{it.desc}{it.advBy && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.advBy} สำรองจ่ายให้ก่อน</small></>}</td>
                   <td style={{ textAlign: 'center' }}>
                     {it.kind === 'loan' ? <span className="muted">ให้ยืม</span> : it.done
                       ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center', justifyContent: 'center', lineHeight: 1.2 }}><b style={{ color: '#1b6b3a', fontSize: 13 }}>✅ เบิกแล้ว</b>{it.paidDate && <small className="muted">{fmtDate(it.paidDate)}</small>}{canMark && <button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, padding: '0 6px', fontSize: 11 }} aria-label={`ยกเลิกเบิกแล้ว ${it.desc}`} onClick={() => setPaid(it, false)}>↩ ยกเลิก</button>}</div>
@@ -176,7 +176,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
                         : <b style={{ color: '#b25e00', fontSize: 13 }}>⏳ รอเบิก</b>}</div>}
                   </td>
                   <td className="num" style={it.done ? { color: '#1b6b3a' } : undefined}><b>{fmtBaht(it.amount)}</b>{it.done && <> ✓</>}</td>
-                  {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}{SHOW_ADV && canPay && personList.some((x) => x.person === it.person) && <button type="button" className="mini" style={{ display: 'block', margin: '3px auto 0', minHeight: 0, padding: '0 6px', fontSize: 15 }} title="บันทึกว่ามีคนสำรองจ่ายให้" aria-label={`บันทึกผู้สำรองจ่ายให้ ${it.person}`} onClick={() => openAdv(it.person)}>🙋</button>}</> : <span className="muted">—</span>}</td>}
+                  {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
                 </tr>)
             })}
             {rows.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>สัปดาห์นี้ไม่มีรายการเงินหมุนเวียนที่ต้องเบิก</td></tr>}
@@ -231,7 +231,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
       )}
       <button type="button" className="btn btn--gold" onClick={() => void copy()}>📋 คัดลอกยอดไปวางใน LINE</button>
       {msg && <p className="note" role="status">{msg}</p>}
-      <p className="muted small">ตัวเลขชุดเดียวกับช่อง “หมายเหตุ · ต้องเบิก” ท้ายใบเบิก-จ่ายเงินสด · แตะ “⏳ รอเบิก” เมื่อเบิกเงินให้คนนั้นแล้ว (จะเปลี่ยนเป็น “✅ เบิกแล้ว”) (กดผิดกด “↩ ยกเลิก” ได้) · เงินกองทุนเก็บไว้เป็นเงินสด รอจนได้จำนวนเหมาะสมจึงนำเข้าบัญชี (ไปที่ 🧺 เตรียมนำฝาก)</p>
+      <p className="muted small">ตัวเลขชุดเดียวกับช่อง “หมายเหตุ · ต้องเบิก” ท้ายใบเบิก-จ่ายเงินสด · แตะชื่อรายการ = บันทึก/แก้ผู้สำรองจ่าย · แตะ “⏳ รอเบิก” เมื่อเบิกเงินให้คนนั้นแล้ว (จะเปลี่ยนเป็น “✅ เบิกแล้ว”) (กดผิดกด “↩ ยกเลิก” ได้) · เงินกองทุนเก็บไว้เป็นเงินสด รอจนได้จำนวนเหมาะสมจึงนำเข้าบัญชี (ไปที่ 🧺 เตรียมนำฝาก)</p>
     </div>
   )
 }
