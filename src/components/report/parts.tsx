@@ -23,7 +23,7 @@ export function StatusLine({ r, range, empty }: { r?: PeriodReport; range: Range
   )
 }
 
-const STATUS = { paid: 'จ่ายแล้ว', bill: 'ค้างจ่าย (วางบิล)', advance: 'สำรองจ่าย รอคืนเงิน' } as const
+const STATUS = { paid: 'จ่ายแล้ว', bill: 'รอเบิก (วางบิล)', advance: 'รอเบิก (สำรองจ่าย รอคืนเงิน)' } as const
 export function OutTable({ lines, title }: { lines: OutLine[]; title: string }) {
   if (lines.length === 0) return <p className="empty">ไม่มีรายการ</p>
   return (
