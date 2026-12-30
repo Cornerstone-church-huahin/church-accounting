@@ -59,3 +59,15 @@ describe('estimateYearly: น้ำมันระบบเก่า/อัต�
     expect(r.est.__fuel).toBe(Math.ceil(((400_000 / 10) * 365) / 100000) * 100000)
   })
 })
+
+describe('groupPlanRows: รวมน้ำมันเก่า + แดงจากประวัติ', () => {
+  const cat = (id: string, name: string, order: number): ExpenseCat => ({ id, kind: 'group', group: id, code: id, name, order, active: true, updated: 0 })
+  const ln = (catKey: string, catLabel: string, amount: number): OutLine => ({ key: `${catKey}${amount}`, date: '2026-12-30', desc: 'x', amount, catKey, catLabel, status: 'paid', evidence: null })
+  it('รายการหมวดเก่าไปอยู่แท่งน้ำมันเดียว · หมวดเก่าไม่แสดง · แดงใช้ค่าประเมินถ้าไม่ได้ตั้ง', () => {
+    const cats = [cat('o', 'น้ำมันเยี่ยมสมาชิก', 1), cat('f', 'ค่าอาหาร', 2)]
+    const rows = groupPlanRows([ln('o', 'น้ำมันเยี่ยมสมาชิก', 100000)], cats, [], { mergeLegacy: true, defaults: { f: 5_000_000 } })
+    expect(rows.map((r) => r.name)).toEqual(['ค่าอาหาร', 'ค่าน้ำมัน กิจกรรมและเยี่ยมสมาชิก'])
+    expect(rows[0]!.red).toBe(5_000_000); expect(rows[0]!.actual).toBe(0)
+    expect(rows[1]!.actual).toBe(100000)
+  })
+})

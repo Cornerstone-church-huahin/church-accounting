@@ -10,9 +10,9 @@ import { useRole } from '../lib/members'
 import { can } from '../lib/access'
 import { outLinesOf } from '../lib/report'
 import { rangeOf } from '../lib/weekLedger'
-import { be, fmtBaht, todayISO } from '../lib/money'
+import { addDays, be, fmtBaht, todayISO } from '../lib/money'
 import { computeSeries } from '../lib/seriesLedger'
-import { DEFAULT_RED, estimateYearly, groupPlanRows } from '../lib/categoryPlan'
+import { DEFAULT_CAT_START, DEFAULT_RED, estimateYearly, groupPlanRows } from '../lib/categoryPlan'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
 const kfmt = (v: number) => (v >= 100000 ? `${Math.round(v / 100000) / 10}`.replace(/\.0$/, '') + 'k' : String(v / 100))
@@ -61,7 +61,16 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const [pdf, setPdf] = useState(false)
   const [estMsg, setEstMsg] = useState('')
   const paperRef = useRef<HTMLDivElement>(null)
-  const rows = useMemo(() => groupPlanRows(outLinesOf(rangeOf('year', year), input), input.cats, cfg), [input, year, cfg])
+  const start = settings.catStart || DEFAULT_CAT_START
+  const [editStart, setEditStart] = useState('')
+  /** ประวัติก่อนวันเริ่มนับ → ใช้ประเมินแท่งแดง (ถัวเฉลี่ยเป็นรายปี) */
+  const hist = useMemo(() => {
+    const before = addDays(start, -1)
+    const base = groupPlanRows(outLinesOf({ from: '2000-01-01', to: before }, input), input.cats, cfg)
+    return { ...estimateYearly(base, before, before), before }
+  }, [input, start, cfg])
+  /** แท่งเขียว = รายจ่ายจริงตั้งแต่วันเริ่มนับถึงสิ้นปีที่ดู (ยังไม่มีรายจ่ายหลังวันเริ่ม = 0) */
+  const rows = useMemo(() => groupPlanRows(outLinesOf({ from: start, to: `${year}-12-31` }, input), input.cats, cfg, { mergeLegacy: true, defaults: hist.est }), [input, year, cfg, start, hist])
   const totPlan = rows.reduce((a, r) => a + r.red, 0)
   const totAct = rows.reduce((a, r) => a + r.actual, 0)
   // รายรับจริงของปี + เฉลี่ยต่อเดือน → คาดทั้งปี เทียบกับผลรวมแท่งแดง
@@ -73,7 +82,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const incYear = daysDone ? Math.round((incActual / daysDone) * daysYear) : 0
   const gap = incYear - totPlan
   const done = () => {
-    save({ catPlan: [...rows.map((r) => ({ id: r.id, name: r.name, plan: 0, keys: [] as string[], red: edit?.[r.id] ?? r.red }))] })
+    save({ catStart: editStart || start, catPlan: [...rows.map((r) => ({ id: r.id, name: r.name, plan: 0, keys: [] as string[], red: edit?.[r.id] ?? r.red }))] })
     setEdit(null)
   }
   /** เพิ่ม/แก้ชื่อ/ลบ หมวดรายจ่ายจริงของแอป (ชุดเดียวกับหน้ารายจ่าย) — ไม่แก้รายการที่บันทึกไว้แล้ว */
@@ -112,13 +121,14 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
       {onBack && <button type="button" className="mini no-print" onClick={onBack} aria-label="กลับหน้างานเหรัญญิก">‹ กลับ</button>}
       <div className="row row--between" style={{ alignItems: 'center' }}>
         <h2 className="dash__h" style={{ margin: 0 }}>🗂️ แยกประเภท · ปี {be(year)}</h2>
-        {isAdmin && !edit && <button type="button" className="mini" onClick={() => setEdit(Object.fromEntries(rows.map((r) => [r.id, r.red])))}>⚙️ ตั้งค่า</button>}
+        {isAdmin && !edit && <button type="button" className="mini" onClick={() => { setEdit(Object.fromEntries(rows.map((r) => [r.id, r.red]))); setEditStart(''); setEstMsg('') }}>⚙️ ตั้งค่า</button>}
       </div>
-      <p className="muted small" role="note">แสดงผลอย่างเดียว ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#d64545' }}>■ แดง</b> = ค่าที่ตั้งไว้ (ตั้งต้น 30,000 บาท/หมวด) · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายจ่ายจริงของปีนี้ในหมวดเดียวกัน (เพิ่มเองทุกครั้งที่บันทึกรายจ่าย) · ชื่อหมวดตรงกับหน้ารายจ่าย</p>
+      <p className="muted small" role="note">แสดงผลอย่างเดียว ไม่บวก/ลบกับเงินจริงใด ๆ · <b style={{ color: '#d64545' }}>■ แดง</b> = ค่าที่ตั้งไว้ (ตั้งต้น 30,000 บาท/หมวด) · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = รายจ่ายจริงตั้งแต่วันเริ่มนับ (เพิ่มเองทุกครั้งที่บันทึกรายจ่าย) · ชื่อหมวดตรงกับหน้ารายจ่าย</p>
       {chartBlock}
       {edit ? (
         <section className="card" aria-label="ตั้งค่าแท่งแดง">
           <p className="small"><b>ตั้งค่าแท่งแดง</b> (เฉพาะแอดมิน) — ชื่อหมวดมาจาก “หมวดรายจ่าย” ของแอปโดยตรง (เพิ่ม/แก้ชื่อหมวดได้ที่หน้ารายจ่าย แล้วหน้านี้ตามเอง) · แท่งเขียว = รายจ่ายจริง คำนวณเอง</p>
+          <div className="row" style={{ gap: 6, alignItems: 'center', margin: '4px 0' }}><label className="small" htmlFor="cp-start">วันเริ่มนับรายจ่ายจริง (เขียว)</label><input id="cp-start" type="date" className="input" style={{ maxWidth: 170 }} value={editStart || start} onChange={(e) => setEditStart(e.target.value)} /></div>
           {rows.map((r) => (
             <div key={r.id} className="row" style={{ gap: 6, alignItems: 'center', borderTop: '1px solid var(--line)', padding: '6px 0' }}>
               <span className="grow small">{r.name}</span>
@@ -132,7 +142,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
           </div>
           {estMsg && <p className="small" role="status" style={{ color: '#1b7a3a', fontWeight: 700 }}>{estMsg}</p>}
           <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn--ghost" onClick={() => { const { est, days } = estimateYearly(rows, today, y1); setEdit(Object.fromEntries(rows.map((r) => [r.id, est[r.id] ?? edit[r.id] ?? r.red]))); setEstMsg(days ? `ประเมินจากประวัติ ${days} วัน (ถัวเฉลี่ย × 365 ปัดขึ้นเป็นพัน) — แก้ตัวเลขได้ แล้วกดบันทึก` : 'ยังไม่มีประวัติรายจ่ายให้ประเมิน') }}>📈 ประเมินจากประวัติรายจ่าย</button>
+            <button type="button" className="btn btn--ghost" onClick={() => { const { est, days } = hist; setEdit(Object.fromEntries(rows.map((r) => [r.id, est[r.id] ?? DEFAULT_RED]))); setEstMsg(days ? `ประเมินจากประวัติถึง ${hist.before} (${days} วัน · ถัวเฉลี่ย × 365 ปัดขึ้นเป็นพัน) — แก้ตัวเลขได้ แล้วกดบันทึก` : 'ยังไม่มีประวัติรายจ่ายให้ประเมิน') }}>📈 ประเมินจากประวัติรายจ่าย</button>
             <button type="button" className="btn btn--ghost" onClick={() => setEdit(Object.fromEntries(rows.map((r) => [r.id, DEFAULT_RED])))}>คืนค่าเริ่มต้น 30,000</button>
             <span className="grow" />
             <button type="button" className="btn" onClick={() => setEdit(null)}>ยกเลิก</button>

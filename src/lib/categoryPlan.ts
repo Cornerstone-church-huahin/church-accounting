@@ -1,3 +1,4 @@
+import { FUEL_CAT, FUEL_LABEL } from './fuelCharges'
 import type { OutLine } from './report'
 import type { ExpenseCat, PlanCfg } from './types'
 
@@ -38,26 +39,33 @@ export function planRows(lines: OutLine[], cfg: PlanCfg[] = DEFAULT_PLAN_CFG): P
 }
 
 export interface GroupRow { id: string; name: string; red: number; actual: number; lines: OutLine[] }
+/** หมวดระบบเก่า (จ่ายด้วยมือ ไม่มีการคำนวณ) — ไม่นำมาประเมิน แดง = 0 และรายการใหม่ไปรวมกับแท่งน้ำมันอัตโนมัติ */
+export const LEGACY_ZERO_NAMES = ['น้ำมันเยี่ยมสมาชิก']
+/** วันเริ่มนับรายจ่ายจริง (แท่งเขียว) ตั้งต้น = วันที่ใช้ระบบประมาณการนี้ */
+export const DEFAULT_CAT_START = '2026-12-30'
 /**
  * แยกประเภท = หมวดรายจ่ายจริงของแอป (ExpenseCat หมวดหลักที่ใช้งาน) — ชื่อและหมวดตรงกับตอนบันทึกรายจ่ายเสมอ
- * green(actual) = รายจ่ายจริงของช่วงในหมวดนั้น (เฉพาะรายการที่บันทึกไว้แล้ว ไม่แก้ย้อนหลัง) · red = ค่าที่ตั้งไว้ (ตั้งต้น 30,000)
- * รายการที่ไม่อยู่ในหมวดหลักใด ๆ (เช่น ค่าน้ำมัน/ยังไม่ระบุหมวด) แสดงเป็นแถวของตัวเองท้ายตาราง
+ * actual(เขียว) = รายจ่ายจริงของ lines ที่ส่งมา · red = ค่าที่ตั้งไว้ → ไม่มี = ค่าประเมินจากประวัติ (defaults) → ไม่มี = 30,000
+ * mergeLegacy: หมวดน้ำมันระบบเก่ารวมเข้าแท่ง “ค่าน้ำมัน กิจกรรมและเยี่ยมสมาชิก” (แท่งน้ำมันเดียว) และไม่แสดงหมวดเก่า
+ * รายการที่ไม่อยู่ในหมวดหลักใด ๆ (เช่น ยังไม่ระบุหมวด) แสดงเป็นแถวของตัวเองท้ายตาราง
  */
-export function groupPlanRows(lines: OutLine[], cats: ExpenseCat[], cfg: PlanCfg[]): GroupRow[] {
+export function groupPlanRows(lines: OutLine[], cats: ExpenseCat[], cfg: PlanCfg[], opts: { mergeLegacy?: boolean; defaults?: Record<string, number> } = {}): GroupRow[] {
   const groups = cats.filter((c) => c.kind === 'group' && c.active && !/ผ่านบัญชี/.test(c.name)).sort((a, b) => a.order - b.order)
-  const red = (id: string) => cfg.find((c) => c.id === id)?.red ?? DEFAULT_RED
-  const rows: GroupRow[] = groups.map((g) => ({ id: g.id, name: g.name, red: red(g.id), actual: 0, lines: [] }))
+  const red = (id: string) => cfg.find((c) => c.id === id)?.red ?? opts.defaults?.[id] ?? DEFAULT_RED
+  const isLegacy = (name: string) => LEGACY_ZERO_NAMES.includes(name)
+  const rows: GroupRow[] = groups.filter((g) => !(opts.mergeLegacy && isLegacy(g.name))).map((g) => ({ id: g.id, name: g.name, red: red(g.id), actual: 0, lines: [] }))
+  const legacyIds = new Set(groups.filter((g) => isLegacy(g.name)).map((g) => g.id))
+  if (opts.mergeLegacy && !rows.some((r) => r.id === FUEL_CAT)) rows.push({ id: FUEL_CAT, name: FUEL_LABEL, red: red(FUEL_CAT), actual: 0, lines: [] })
   for (const l of lines) {
-    let r = rows.find((x) => x.id === l.catKey)
-    if (!r) { r = { id: l.catKey, name: l.catLabel, red: red(l.catKey), actual: 0, lines: [] }; rows.push(r) }
+    const key = opts.mergeLegacy && legacyIds.has(l.catKey) ? FUEL_CAT : l.catKey
+    let r = rows.find((x) => x.id === key)
+    if (!r) { r = { id: key, name: l.catLabel, red: red(key), actual: 0, lines: [] }; rows.push(r) }
     r.actual += l.amount; r.lines.push(l)
   }
   return rows
 }
 
 const DAY = 864e5
-/** หมวดระบบเก่า (จ่ายด้วยมือ ไม่มีการคำนวณ) — ไม่นำมาประเมิน ให้เป็น 0 และใช้ “ค่าน้ำมัน กิจกรรมและเยี่ยมสมาชิก” (คำนวณจากการเดินทาง) แทน */
-export const LEGACY_ZERO_NAMES = ['น้ำมันเยี่ยมสมาชิก']
 /** หมวดที่เริ่มมีข้อมูลทีหลัง (ระบบคำนวณอัตโนมัติ) — นับจำนวนวันจากรายการแรกของหมวดนั้นเอง */
 export const OWN_SPAN_IDS = ['__fuel']
 /**
