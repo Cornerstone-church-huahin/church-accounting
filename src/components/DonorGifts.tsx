@@ -4,7 +4,7 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import StoredImage from './StoredImage'
 import PdfTools from './PdfTools'
-import { ThanksPaper, thanksDefaults, defaultCfg, DEFAULT_PURPOSES, type ReceiptLang } from './InviteLetter'
+import { ThanksPaper, thanksDefaults, defaultCfg, DEFAULT_PURPOSES, DEFAULT_PREFIXES, type ReceiptLang } from './InviteLetter'
 import { translateLines } from '../lib/translate'
 import { knownThaiToEn, hasThai } from '../lib/receiptEn'
 import DonorReport from './DonorReport'
@@ -48,6 +48,10 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const letterCfg = useLetterSettings('invite')
   const cfgNow = { ...defaultCfg('invite'), ...(letterCfg.items.find((x) => x.id === 'settings') ?? {}) }
   const purposes = cfgNow.purposes?.length ? cfgNow.purposes : DEFAULT_PURPOSES
+  const prefixes = cfgNow.prefixes?.length ? cfgNow.prefixes : DEFAULT_PREFIXES
+  const [pfPick, setPfPick] = useState('')
+  const [dn, setDn] = useState('')
+  const [pfset, setPfset] = useState<{ th: string; en: string }[] | null>(null)
   const [pick, setPick] = useState('')
   const [pset, setPset] = useState<{ th: string; en: string }[] | null>(null)
   const [sg, setSg] = useState({ name: '', role: '', contact: '' })
@@ -76,7 +80,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
       const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
       store.put([{ id: `rcpt-${g0.id}`, updated: 0, code: real, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
     }
-    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setPick(''); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setPick(''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
   }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
@@ -288,7 +292,16 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             {([['both', 'ไทย + English'], ['th', 'ไทย'], ['en', 'English']] as const).map(([k, t]) => <button key={k} type="button" className={txLang === k ? 'on' : ''} onClick={() => setTxLang(k)}>{t}</button>)}
           </div>
           <div className="compactform">
-            <div className="field"><label htmlFor="tx-pick">หัวข้อวัตถุประสงค์ — เลือก (ไม่เลือก = ไม่ใส่หัวข้อ) หรือพิมพ์เองในช่องถัดไป</label>
+            <div className="field"><label htmlFor="tx-pf">ผู้ถวาย — คำนำหน้า และชื่อ</label>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <select id="tx-pf" className="input" style={{ flex: 1 }} value={pfPick} onChange={(e) => setPfPick(e.target.value)}>
+                  <option value="">— ไม่ใส่คำนำหน้า —</option>
+                  {prefixes.map((x, i) => <option key={i} value={String(i)}>{x.th}</option>)}
+                </select>
+                {isAdmin && <button type="button" className="btn btn--ghost" aria-label="ตั้งค่าคำนำหน้า" title="ตั้งค่าคำนำหน้า" onClick={() => setPfset(prefixes.map((x) => ({ ...x })))}>⚙️</button>}
+              </div>
+              <input id="tx-dn" className="input" aria-label="ชื่อผู้ถวายบนใบ (แก้ได้)" style={{ marginTop: 4 }} value={dn} onChange={(e) => setDn(e.target.value)} /></div>
+            <div className="field"><label htmlFor="tx-pick">หัวข้อวัตถุประสงค์</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <select id="tx-pick" className="input" style={{ flex: 1 }} value={pick} disabled={!!tx.occasion.trim()} onChange={(e) => setPick(e.target.value)}>
                   <option value="">— ไม่ใส่หัวข้อ —</option>
@@ -296,7 +309,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
                 </select>
                 {isAdmin && <button type="button" className="btn btn--ghost" aria-label="ตั้งค่าหัวข้อสำเร็จรูป" title="ตั้งค่าหัวข้อสำเร็จรูป" onClick={() => setPset(purposes.map((x) => ({ ...x })))}>⚙️</button>}
               </div></div>
-            <div className="field"><label htmlFor="tx-occ">หรือพิมพ์หัวข้อเอง (ไทย) — ถ้าพิมพ์ช่องนี้ จะไม่ใช้ช่องเลือกด้านบน</label><input id="tx-occ" className="input" value={tx.occasion} onChange={(e) => setTx({ ...tx, occasion: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-occ">หรือพิมพ์หัวข้อเอง (ไทย)</label><input id="tx-occ" className="input" value={tx.occasion} onChange={(e) => setTx({ ...tx, occasion: e.target.value })} /></div>
             <div className="field"><label htmlFor="tx-msg">ข้อความขอบพระคุณ (ไทย) — แก้ได้</label><textarea id="tx-msg" className="input" rows={3} value={tx.message} onChange={(e) => setTx({ ...tx, message: e.target.value })} /></div>
             <button type="button" className="btn" disabled={txBusy} onClick={() => void translateTx()}>🌐 แปลสองช่องข้างบนเป็นอังกฤษ</button>
             {txMsg && <p className="small" role="status" style={{ margin: '2px 0' }}>{txMsg}</p>}
@@ -309,6 +322,16 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             <button type="button" className="btn" onClick={() => { const ok = letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), signNameEn: sg.name, signRoleEn: sg.role, contactEn: sg.contact }]); setTxMsg(ok ? '💾 จำชื่อ/ตำแหน่ง/ข้อมูลติดต่อภาษาอังกฤษเป็นค่าตั้งต้นแล้ว — ใบต่อไปไม่ต้องกรอกใหม่' : 'ไม่มีสิทธิ์บันทึกค่าตั้งต้น') }}>💾 จำเป็นค่าตั้งต้น (ใช้กับใบต่อไป)</button>
           </div>
           <p className="small muted" style={{ margin: '4px 0' }}>แก้ข้อความไทยแล้ว อย่าลืมกด “แปล” เพื่ออัปเดตภาษาอังกฤษ · หัวกระดาษ โลโก้ ลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
+          {pfset && <Sheet title="⚙️ คำนำหน้าชื่อ" onClose={() => setPfset(null)}>
+            <p className="small muted">ช่องซ้ายภาษาไทย ช่องขวาภาษาอังกฤษ</p>
+            {pfset.map((x, i) => <div key={i} style={{ display: 'flex', gap: 4, margin: '4px 0' }}>
+              <input className="input" aria-label={`คำนำหน้า ${i + 1} ไทย`} value={x.th} onChange={(e) => setPfset(pfset.map((y, j) => (j === i ? { ...y, th: e.target.value } : y)))} />
+              <input className="input" aria-label={`คำนำหน้า ${i + 1} English`} value={x.en} onChange={(e) => setPfset(pfset.map((y, j) => (j === i ? { ...y, en: e.target.value } : y)))} />
+              <button type="button" className="btn btn--ghost" aria-label="ลบ" onClick={() => setPfset(pfset.filter((_, j) => j !== i))}>🗑</button>
+            </div>)}
+            <button type="button" className="btn btn--ghost" onClick={() => setPfset([...pfset, { th: '', en: '' }])}>＋ เพิ่มคำนำหน้า</button>
+            <button type="button" className="btn btn--block" onClick={() => { const list = pfset.filter((x) => x.th.trim()); if (letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), prefixes: list }])) { setPfPick(''); setPfset(null) } }}>บันทึก</button>
+          </Sheet>}
           {pset && <Sheet title="⚙️ หัวข้อวัตถุประสงค์สำเร็จรูป" onClose={() => setPset(null)}>
             <p className="small muted">ตั้งครั้งเดียว ใช้กับใบรับเงินถวายทุกใบ — ช่องซ้ายภาษาไทย ช่องขวาภาษาอังกฤษ</p>
             {pset.map((x, i) => <div key={i} style={{ display: 'flex', gap: 4, margin: '4px 0' }}>
@@ -320,7 +343,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             <button type="button" className="btn btn--block" onClick={() => { const list = pset.filter((x) => x.th.trim()); if (letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), purposes: list }])) { setPick(''); setPset(null) } }}>บันทึก</button>
           </Sheet>}
           <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (purposes[Number(pick)]?.th ?? '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (purposes[Number(pick)]?.en ?? '')} message={tx.message} messageEn={tx.messageEn} /></div>
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={txLang === 'en' && prefixes[Number(pfPick)] ? `${prefixes[Number(pfPick)]?.en ?? ''} ${dn}`.trim() : `${pfPick !== '' ? prefixes[Number(pfPick)]?.th ?? '' : ''}${dn}`} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (purposes[Number(pick)]?.th ?? '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (purposes[Number(pick)]?.en ?? '')} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
