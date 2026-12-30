@@ -35,7 +35,7 @@ export default function SlipSharePicker({ entries, sunday, typeName, donorOf, on
             <li key={x.id} style={{ display: 'block', padding: '6px 0', borderBottom: '1px solid var(--line)', background: pick.has(x.id) ? '#eef4ff' : undefined }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                 <input type="checkbox" style={{ width: 26, height: 26, marginTop: 4 }} disabled={!x.slipMasked} checked={pick.has(x.id)} onChange={() => toggle(x.id)} aria-label={`เลือกสลิป ${typeName(x.typeId)} ${fmtBaht(x.amount)}`} />
-                <span className="grow"><b>{typeName(x.typeId)}</b>{x.memberNo ? <span className="small muted"> · {x.memberNo}</span> : null}{donorOf(x.donorId) ? <span className="small" style={{ color: '#1a56db' }}> · 👤 {donorOf(x.donorId)}</span> : null}<br />
+                <span className="grow"><b>{typeName(x.typeId)}</b>{x.memberNo ? <span className="small muted"> · {x.memberNo}</span> : null}{(x.donorName || donorOf(x.donorId)) ? <span className="small" style={{ color: '#1a56db' }}> · 👤 {x.donorName || donorOf(x.donorId)}</span> : null}<br />
                   <span className="small muted">{fmtDate(x.date)}{x.time ? ` ${x.time} น.` : ''}</span>{!x.slipMasked && <span className="small" style={{ color: '#a4262c' }}> · ⚠ ยังไม่มีรูปปิดชื่อ</span>}</span>
                 <b className="num">{fmtBaht(x.amount)}</b>
               </div>
