@@ -96,8 +96,8 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
     remove: (id: string, nm: string) => { const used = rows.find((r) => r.id === id)?.lines.length ?? 0; if (confirm(`ลบหมวด “${nm}” ?${used ? `\n(มีรายจ่ายปีนี้ ${used} รายการในหมวดนี้ — ยังอยู่ครบ แต่จะไปอยู่ใน “ยังไม่ระบุหมวด”)` : ''}`)) cats.remove(id) },
   }
   const catItems = rows.filter((r) => cats.list.some((c) => c.id === r.id)).map((r) => ({ id: r.id, name: r.name }))
-  /** เรียงจากประมาณการมากสุดไปน้อยสุด (เท่ากันดูที่จ่ายจริง แล้วชื่อ) — ทั้งแท่งกราฟและรายการ */
-  const colV = [...rows].sort((x, y) => y.red - x.red || y.actual - x.actual || x.name.localeCompare(y.name)).map((r, i) => ({ n: i + 1, name: r.name, red: r.red, green: r.actual }))
+  /** เรียงจากประมาณการมากสุดไปน้อยสุด (เท่ากันดูที่จ่ายจริง แล้วชื่อ) — ทั้งแท่งกราฟและรายการ · ระหว่างแก้เลขในหน้าตั้งค่า กราฟเรียงใหม่ทันที (แสดงตัวอย่าง) แต่ช่องกรอกอยู่ที่เดิม ไม่เด้งหนี */
+  const colV = rows.map((r) => ({ ...r, red: edit?.[r.id] ?? r.red })).sort((x, y) => y.red - x.red || y.actual - x.actual || x.name.localeCompare(y.name)).map((r, i) => ({ n: i + 1, name: r.name, red: r.red, green: r.actual }))
   const cmax = Math.max(1, ...colV.map((x) => Math.max(x.red, x.green)))
   const chartBlock = (
     <section className="card" aria-label="กราฟแท่งแนวตั้งแยกประเภท" style={{ margin: '8px 0' }}>
