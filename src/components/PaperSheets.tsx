@@ -163,6 +163,8 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
   const name = (id: string) => id === '' ? UNKNOWN_INCOME_LABEL : incomeTypeName(types, id)
   /** ชื่อแถวในใบ: ประเภทถวาย + รหัสสมาชิก (เฉพาะเลขรหัส — ไม่ใส่ชื่อบุคคลที่อาจพิมพ์ไว้ในช่องผู้ถวาย) */
   const label = (x: IncomeEntry) => name(x.typeId) + (x.memberNo && /^\d{2,6}$/.test(x.memberNo.trim()) ? ` ${x.memberNo.trim()}` : '')
+  /** ที่มาของเงินตามที่ติ๊กตอนบันทึก: ตู้ถวาย / เงินสด (ส่งมอบตรง) / โอน — ต่อท้ายชื่อรายการให้ตรวจสอบได้ */
+  const chan = (x: IncomeEntry, t: string) => { const c = x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'; return t.includes(`(${c})`) || t.trim() === c ? t : `${t} (${c})` }
   const isPass = (x: IncomeEntry) => isPassIncome(types, x) // เงินผ่านบัญชี: แสดงไว้ให้แก้ไขได้ แต่ไม่นับในยอดรวม
   const sum = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k && !isPass(x)).reduce((s, x) => s + x.amount, 0)
   const cnt = (xs: IncomeEntry[], k: 'cash' | 'transfer') => xs.filter((x) => x.method === k && !isPass(x)).reduce((s, x) => s + (x.count ?? 1), 0)
@@ -202,7 +204,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
                   <tr key={i} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                     <td style={{ fontSize: 11 }}>{x ? fmtDate(x.date) : ''}</td>
                     <td>{k * per + i + 1}.</td>
-                    <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? (scope ? name(x.typeId) : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
+                    <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? chan(x, scope ? name(x.typeId) : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
                     <td className="num">{x && x.method === 'cash' ? x.count ?? 1 : ''}</td>
                     <td className="num">{x && x.method === 'cash' ? m(x.amount) : ''}</td>
                     <td className="num">{x && x.method === 'transfer' ? x.count ?? 1 : ''}</td>
@@ -255,7 +257,7 @@ export function IncomeSheetPaper({ headingText, church, entries, types, sunday, 
                     <tr key={i} className={onRowClick ? 'sheetrow' : undefined} onClick={onRowClick ? (e) => { e.stopPropagation(); onRowClick(x ?? null) } : undefined}>
                       <td>{x ? fmtDate(x.date) : ''}</td>
                       <td>{gi * ROWS + i + 1}.</td>
-                      <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? (scope ? name(x.typeId) + (x.note ? ` · ${x.note}` : '') : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
+                      <td style={x && isPass(x) ? { fontStyle: 'italic', color: '#666' } : undefined}>{x ? chan(x, scope ? name(x.typeId) + (x.note ? ` · ${x.note}` : '') : (x.source === 'slip' ? label(x) : x.note || label(x))) : ''}{x && isPass(x) ? ' (ไม่นับในยอด)' : ''}</td>
                       <td className="num">{x && x.method === 'cash' ? x.count ?? 1 : ''}</td>
                       <td className="num">{x && x.method === 'cash' ? m(x.amount) : ''}</td>
                       <td className="num">{x && x.method === 'transfer' ? x.count ?? 1 : ''}</td>
