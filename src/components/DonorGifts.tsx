@@ -4,12 +4,13 @@ import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
 import StoredImage from './StoredImage'
 import PdfTools from './PdfTools'
-import { ThanksPaper, thanksDefaults, type ReceiptLang } from './InviteLetter'
+import { ThanksPaper, thanksDefaults, defaultCfg, type ReceiptLang } from './InviteLetter'
 import { translateLines } from '../lib/translate'
+import { knownThaiToEn, hasThai } from '../lib/receiptEn'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
-import { useChurchMembers, useDonorExts, useDonorGifts, useFoodSlots, useIncome, useLoans } from '../lib/data'
+import { useLetterSettings, useChurchMembers, useDonorExts, useDonorGifts, useFoodSlots, useIncome, useLoans } from '../lib/data'
 import { useDonorDirectory } from './DonorPicker'
 import { GIFT_KINDS, checkImport, parseImportText, giftId, projectTotals, guessKind, isMonthlyGiver, kindInfo, missingMonths, missingWeeks, parseGiftLines } from '../lib/donorGifts'
 import { useRole } from '../lib/members'
@@ -44,6 +45,9 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [view, setView] = useState<DonorGift | null>(null)
   const [thanks, setThanks] = useState<DonorGift | null>(null)
   const [tx, setTx] = useState({ occasion: '', occasionEn: '', message: '', messageEn: '' })
+  const letterCfg = useLetterSettings('invite')
+  const cfgNow = { ...defaultCfg('invite'), ...(letterCfg.items.find((x) => x.id === 'settings') ?? {}) }
+  const [sg, setSg] = useState({ name: '', role: '', contact: '' })
   const [txLang, setTxLang] = useState<ReceiptLang>('both')
   const [txBusy, setTxBusy] = useState(false)
   const [txMsg, setTxMsg] = useState('')
@@ -69,16 +73,18 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
       const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
       store.put([{ id: `rcpt-${g0.id}`, updated: 0, code: real, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
     }
-    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
   }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
     setTxBusy(true); setTxMsg('กำลังแปล…')
     try {
-      const r = await translateLines([tx.occasion, tx.message], () => window.confirm('ข้อความที่จะแปล (หัวข้อและข้อความขอบพระคุณ) จะถูกส่งไปบริการแปลออนไลน์ฟรี เพราะเครื่องนี้แปลในเครื่องไม่ได้ ไม่มีชื่อผู้ถวายหรือยอดเงินในข้อความที่ส่ง ส่งไปแปลหรือไม่?'))
+      const need = [sg.name, sg.role, sg.contact]
+      const r = await translateLines([tx.occasion, tx.message, ...need.map((t) => (hasThai(t) ? t : ''))], () => window.confirm('ข้อความที่จะแปล (หัวข้อ ข้อความขอบพระคุณ และชื่อ/ตำแหน่ง/ข้อมูลติดต่อที่ยังเป็นไทย) จะถูกส่งไปบริการแปลออนไลน์ฟรี เพราะเครื่องนี้แปลในเครื่องไม่ได้ ไม่มีชื่อผู้ถวายหรือยอดเงินในข้อความที่ส่ง ส่งไปแปลหรือไม่?'))
       if (!r) { setTxMsg('ยกเลิกการแปล'); return }
       setTx((t) => ({ ...t, occasionEn: r.out[0] ?? t.occasionEn, messageEn: r.out[1] ?? t.messageEn }))
-      setTxMsg('แปลแล้ว — ตรวจและแก้คำอังกฤษได้ในช่องด้านล่าง')
+      setSg((s0) => ({ name: need[0] && hasThai(need[0]) ? (r.out[2] || s0.name) : s0.name, role: need[1] && hasThai(need[1]) ? (r.out[3] || s0.role) : s0.role, contact: need[2] && hasThai(need[2]) ? (r.out[4] || s0.contact) : s0.contact }))
+      setTxMsg('แปลแล้ว — ตรวจและแก้คำอังกฤษได้ในช่องด้านล่าง (ชื่อคนควรพิมพ์ให้ถูกเอง)')
     } catch (e) { setTxMsg(e instanceof Error ? e.message : 'แปลไม่สำเร็จ') } finally { setTxBusy(false) }
   }
   const thanksRef = useRef<HTMLDivElement>(null)
@@ -285,10 +291,15 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             {txMsg && <p className="small" role="status" style={{ margin: '2px 0' }}>{txMsg}</p>}
             <div className="field"><label htmlFor="tx-occe">Purpose (English) — แก้ได้</label><input id="tx-occe" className="input" value={tx.occasionEn} onChange={(e) => setTx({ ...tx, occasionEn: e.target.value })} /></div>
             <div className="field"><label htmlFor="tx-msge">Thank-you message (English) — แก้ได้</label><textarea id="tx-msge" className="input" rows={3} value={tx.messageEn} onChange={(e) => setTx({ ...tx, messageEn: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-sgn">ผู้ลงนาม — ชื่ออังกฤษ (พิมพ์ชื่อให้ถูกเอง)</label><input id="tx-sgn" className="input" value={sg.name} onChange={(e) => setSg({ ...sg, name: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-sgr">ผู้ลงนาม — ตำแหน่งอังกฤษ</label><input id="tx-sgr" className="input" value={sg.role} onChange={(e) => setSg({ ...sg, role: e.target.value })} /></div>
+            <div className="field"><label htmlFor="tx-sgc">ข้อมูลติดต่อ — อังกฤษ</label><textarea id="tx-sgc" className="input" rows={3} value={sg.contact} onChange={(e) => setSg({ ...sg, contact: e.target.value })} /></div>
+            {[sg.name, sg.role, sg.contact].some(hasThai) && <p className="small" style={{ color: '#a4262c', margin: '2px 0' }}>ยังมีตัวอักษรไทยในช่องอังกฤษของผู้ลงนาม/ติดต่อ — กดแปล หรือพิมพ์ภาษาอังกฤษเอง</p>}
+            <button type="button" className="btn" onClick={() => { const ok = letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), signNameEn: sg.name, signRoleEn: sg.role, contactEn: sg.contact }]); setTxMsg(ok ? '💾 จำชื่อ/ตำแหน่ง/ข้อมูลติดต่อภาษาอังกฤษเป็นค่าตั้งต้นแล้ว — ใบต่อไปไม่ต้องกรอกใหม่' : 'ไม่มีสิทธิ์บันทึกค่าตั้งต้น') }}>💾 จำเป็นค่าตั้งต้น (ใช้กับใบต่อไป)</button>
           </div>
           <p className="small muted" style={{ margin: '4px 0' }}>แก้ข้อความไทยแล้ว อย่าลืมกด “แปล” เพื่ออัปเดตภาษาอังกฤษ · หัวกระดาษ โลโก้ ลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
           <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion} occasionEn={tx.occasionEn} message={tx.message} messageEn={tx.messageEn} /></div>
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion} occasionEn={tx.occasionEn} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
