@@ -153,7 +153,7 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
             <div key={yr.y} style={{ border: '1px solid var(--line)', borderRadius: 12, margin: '0 0 12px', overflow: 'hidden' }}>
               <div style={{ background: '#14264a', color: '#fff', padding: '8px 12px' }}>
                 <div style={{ fontSize: 18, fontWeight: 800 }}>ปี {Number(yr.y) + 543}</div>
-                <div style={{ fontSize: 13, opacity: 0.9 }}>สิบลดรวม <b>{fmtBaht(yr.tithe)}</b> · ส่งภาค 7 (10%) <b>{fmtBaht(yr.share)}</b></div>
+                <div style={{ fontSize: 13, opacity: 0.95 }}>รับ 100% <b>{fmtBaht(yr.tithe)}</b> · ส่งภาค 10% <b>{fmtBaht(yr.share)}</b> · เหลือโบสถ์ 90% <b>{fmtBaht(yr.tithe - yr.share)}</b></div>
               </div>
               <ul className="list" style={{ margin: 0 }}>
                 {yr.rows.map((r) => {
@@ -165,9 +165,12 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
                           <b style={{ flex: 1, fontSize: 16 }}>{m ? (o ? '▼ ' : '▶ ') : ''}{ymLabel(r.ym)}</b>
                           <b style={{ fontSize: 17 }}>{fmtBaht(r.tithe)}</b>
                         </span>
+                        <span style={{ display: 'flex', gap: 14, fontSize: 14, flexWrap: 'wrap' }}>
+                          <span style={{ color: '#0e7490' }}>ส่งภาค 7 (10%) <b>{fmtBaht(r.share)}</b></span>
+                          <span style={{ color: '#166534' }}>เหลือโบสถ์ (90%) <b>{fmtBaht(r.tithe - r.share)}</b></span>
+                        </span>
                         <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: 13 }}>
-                          <span className="muted" style={{ flex: 1 }}>{m ? `${m.n} ครั้ง · ${ws.length} สัปดาห์` : 'คำนวณย้อนหลัง (ส่งภาค × 10)'}</span>
-                          <span>ส่งภาค 7 <b>{fmtBaht(r.share)}</b></span>
+                          <span className="muted" style={{ flex: 1 }}>{m ? `รับทั้งหมด 100% · ${m.n} ครั้ง · ${ws.length} สัปดาห์` : 'รับทั้งหมด 100% · คำนวณย้อนหลัง (ส่งภาค × 10)'}</span>
                           <span style={{ fontWeight: 800, color: paid ? '#166534' : '#b45309' }}>{paid ? '✅ ส่งแล้ว' : '⏳ ยังไม่ส่ง'}</span>
                         </span>
                       </button>
@@ -179,8 +182,15 @@ export default function TitheRegion({ year, onBack }: { year: number; onBack: ()
             </div>
           ))}
           {total === 0 && <p className="muted">ยังไม่มียอดสิบลด</p>}
-          <div className="row row--between" style={{ padding: '6px 4px' }}><b>รวมที่รับจริงในแอป ({countAll} ครั้ง)</b><b>{fmtBaht(total)}</b></div>
-          <p className="small muted">ปีเก่าที่เป็นยอดคำนวณย้อนหลัง (ส่งภาค × 10) ใช้แสดงผลอย่างเดียว ไม่นับเป็นรายรับและไม่กระทบยอดเงินใด ๆ</p>
+          {total > 0 || years.length > 0 ? (
+            <div style={{ border: '2px solid #14264a', borderRadius: 10, padding: '8px 12px', marginTop: 6 }}>
+              <div style={{ fontWeight: 800 }}>รวมทุกเดือนที่แสดง ({tRows.length} เดือน · รวมคำนวณย้อนหลัง)</div>
+              <div className="row row--between"><span>รับทั้งหมด 100%</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.tithe, 0))}</b></div>
+              <div className="row row--between" style={{ color: '#0e7490' }}><span>ส่งภาค 7 (10%)</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.share, 0))}</b></div>
+              <div className="row row--between" style={{ color: '#166534' }}><span>เหลือโบสถ์ (90%)</span><b>{fmtBaht(tRows.reduce((a, r) => a + r.tithe - r.share, 0))}</b></div>
+              <div className="small muted" style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>ในนี้ที่ <b>บันทึกจริงในแอป</b> ({countAll} ครั้ง) = <b>{fmtBaht(total)}</b> · ส่วนปีเก่าเป็นตัวเลขคำนวณ (ส่งภาค × 10) แสดงผลอย่างเดียว ไม่นับเป็นรายรับและไม่กระทบยอดเงินใด ๆ</div>
+            </div>
+          ) : null}
         </>
       )}
       {tab === 'r7' && (
