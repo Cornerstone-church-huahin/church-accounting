@@ -19,7 +19,7 @@ import type { ExpenseEntry, IncomeEntry } from '../lib/types'
 /** วันที่ของรายการในใบ: บันทึกมือ = วันที่จ่าย · บิล/สำรองจ่าย = วันที่จ่ายจริง · ค่าน้ำมันอัตโนมัติ = วันที่เดินทาง เสมอ (ไม่ย้ายตามวันที่จ่ายคืน) */
 const effDate = (x: ExpenseEntry) => (x.channel === 'manual' || x.derived === 'fuel' ? x.date : (x.paidDate ?? x.date))
 const kindManual = (x: IncomeEntry) => !x.roundId && !x.unknown && !(x.source === 'slip' || (!x.source && (x.slip || x.method === 'transfer')))
-const sheetOf = (x: ExpenseEntry): ExpenseEntry => x.channel === 'manual' ? x : { ...x, date: effDate(x), biller: x.biller || (x.channel === 'advance' ? x.who : undefined), who: x.channel === 'bill' ? x.who : undefined, requester: [x.channel === 'bill' ? 'วางบิล' : 'สำรองจ่าย', x.status === 'open' ? 'รอจ่าย' : ''].filter(Boolean).join(' · ') }
+const sheetOf = (x: ExpenseEntry): ExpenseEntry => x.channel === 'manual' ? x : { ...x, date: effDate(x), biller: x.biller || (x.channel === 'advance' ? x.who : undefined), who: x.channel === 'bill' ? x.who : undefined, requester: [x.channel === 'bill' ? 'วางบิล' : 'สำรองจ่าย', x.status === 'open' ? 'รอเบิก' : ''].filter(Boolean).join(' · ') }
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b) })
 const PER_PAGE = 4 // 2×2 ต่อหน้า: รูปบิลยาวๆ ยังเห็นเต็มใบและอ่านออก
 const pg = (from: number, n: number) => (n <= 0 ? '—' : n === 1 ? `หน้า ${from}` : `หน้า ${from}–${from + n - 1}`)

@@ -47,8 +47,8 @@ interface ExpInit { file: File; date?: string; amount?: number; desc?: string; w
 
 const CH: Record<Channel, { n: number; title: string; dateLabel: string; whoLabel: string; add: string; hint: string; openLabel: string; doneLabel: string }> = {
   manual: { n: 1, title: 'บันทึกด้วยมือ', dateLabel: 'วันที่จ่าย', whoLabel: 'ผู้รับเงิน/ร้านค้า', add: '＋ บันทึก', hint: 'รายจ่ายที่จ่ายไปแล้ว บันทึกได้ทุกวัน ระบุวันที่ หมวดรายจ่าย และจ่ายด้วยเงินสดหรือโอน', openLabel: '', doneLabel: '' },
-  bill: { n: 2, title: 'วางบิล', dateLabel: 'วันที่ในบิล', whoLabel: 'ผู้ออกบิล/ร้านค้า', add: '＋ วางบิล', hint: 'บิลที่ได้รับแต่ยังไม่จ่าย (เช่น ค่าไฟ ค่าน้ำ) แนบรูปบิลได้ — กด “จ่ายแล้ว” เมื่อจ่าย (ยอดนับเป็นรายจ่ายทันที ช่อง “ค้างจ่าย” จนกว่าจะจ่าย)', openLabel: 'ค้างจ่าย', doneLabel: '✓ จ่ายแล้ว' },
-  advance: { n: 3, title: 'สำรองจ่าย', dateLabel: 'วันที่สำรองจ่าย', whoLabel: 'ผู้สำรองจ่าย', add: '＋ สำรองจ่าย', hint: 'ผู้รับใช้ออกเงินส่วนตัวไปก่อน แนบใบเสร็จได้ — กด “คืนเงินแล้ว” เมื่อคริสตจักรคืนเงิน (ยอดนับเป็นรายจ่ายทันที ช่อง “ค้างจ่าย” จนกว่าจะคืน)', openLabel: 'รอคืนเงิน', doneLabel: '✓ คืนเงินแล้ว' },
+  bill: { n: 2, title: 'วางบิล', dateLabel: 'วันที่ในบิล', whoLabel: 'ผู้ออกบิล/ร้านค้า', add: '＋ วางบิล', hint: 'บิลที่ได้รับแต่ยังไม่จ่าย (เช่น ค่าไฟ ค่าน้ำ) แนบรูปบิลได้ — กด “จ่ายแล้ว” เมื่อจ่าย (ยอดนับเป็นรายจ่ายทันที ช่อง “ค้างจ่าย” จนกว่าจะจ่าย)', openLabel: 'รอเบิก', doneLabel: 'บันทึกเบิกแล้ว' },
+  advance: { n: 3, title: 'สำรองจ่าย', dateLabel: 'วันที่สำรองจ่าย', whoLabel: 'ผู้สำรองจ่าย', add: '＋ สำรองจ่าย', hint: 'ผู้รับใช้ออกเงินส่วนตัวไปก่อน แนบใบเสร็จได้ — กด “คืนเงินแล้ว” เมื่อคริสตจักรคืนเงิน (ยอดนับเป็นรายจ่ายทันที ช่อง “ค้างจ่าย” จนกว่าจะคืน)', openLabel: 'รอเบิก', doneLabel: 'บันทึกเบิกแล้ว' },
 }
 /** วันที่ของรายการในใบ: บันทึกมือ = วันที่จ่าย · บิล/สำรองจ่าย = วันที่จ่ายจริง · ค่าน้ำมันอัตโนมัติ = วันที่เดินทาง เสมอ (ไม่ย้ายตามวันที่จ่ายคืน) */
 const effDate = (x: ExpenseEntry) => (x.channel === 'manual' || x.derived === 'fuel' ? x.date : (x.paidDate ?? x.date))
@@ -146,7 +146,7 @@ export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, com
   const of = (c: Channel) => all.filter((x) => x.channel === c && (allWeeks || inWeek(x)))
   const ofAll = (c: Channel) => all.filter((x) => x.channel === c)
   // แถวในใบเบิก-จ่ายเงินสด: รายการบันทึกด้วยมือ + วางบิล/สำรองจ่าย (หมายเหตุขึ้นว่า วางบิล/สำรองจ่าย · ชื่อผู้นำบิลมาเบิก/ผู้สำรอง · รอเบิก)
-  const sheetOf = (x: ExpenseEntry): ExpenseEntry => x.channel === 'manual' ? x : { ...x, date: effDate(x), biller: x.biller || (x.channel === 'advance' ? x.who : undefined), who: x.channel === 'bill' ? x.who : undefined, requester: [x.channel === 'bill' ? 'วางบิล' : 'สำรองจ่าย', x.status === 'open' ? 'รอจ่าย' : ''].filter(Boolean).join(' · ') }
+  const sheetOf = (x: ExpenseEntry): ExpenseEntry => x.channel === 'manual' ? x : { ...x, date: effDate(x), biller: x.biller || (x.channel === 'advance' ? x.who : undefined), who: x.channel === 'bill' ? x.who : undefined, requester: [x.channel === 'bill' ? 'วางบิล' : 'สำรองจ่าย', x.status === 'open' ? 'รอเบิก' : ''].filter(Boolean).join(' · ') }
   const weekAll = all.filter(inWeek)
   const fundNm = (id?: string) => (id === 'own' ? 'เงินหมุนเวียน' : types.byId(id ?? '')?.name ?? 'กองทุน')
   const loanLines = fid ? [] : ownLoanLines(loansAll.items, fundNm, weekRange.from, weekRange.to)
@@ -196,7 +196,7 @@ export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, com
             ? <span className="small muted">จ่ายด้วย{x.method === 'transfer' ? 'โอน' : 'เงินสด'}</span>
             : x.status === 'open'
               ? <span className="badge badge--gold">{CH[x.channel].openLabel}{x.due ? ` · ครบกำหนด ${fmtDate(x.due)}` : ''}</span>
-              : <span className="badge">{x.channel === 'bill' ? 'จ่ายแล้ว' : 'คืนเงินแล้ว'} {x.paidDate ? fmtDate(x.paidDate) : ''} · {x.method === 'transfer' ? 'โอน' : 'เงินสด'}</span>}
+              : <span className="badge">เบิกแล้ว {x.paidDate ? fmtDate(x.paidDate) : ''} · {x.method === 'transfer' ? 'โอน' : 'เงินสด'}</span>}
         </span>
         <b className="num">{fmtBaht(x.amount)}</b>
       </div>
@@ -297,7 +297,7 @@ export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, com
               <button type="button" className="btn btn--ghost" onClick={() => window.print()}>🖨️ พิมพ์</button>
             </div>
             {(pending('bill').length > 0 || pending('advance').length > 0) && (
-              <p className="note">นับเป็นรายจ่ายแล้ว (ช่อง “ค้างจ่าย”) แต่เงินยังไม่ออก — ต้องเตรียมเบิก {fmtBaht(sum(pending('bill')) + sum(pending('advance')))}: วางบิลค้างจ่าย {pending('bill').length} รายการ ({fmtBaht(sum(pending('bill')))}) · สำรองจ่ายรอคืนเงิน {pending('advance').length} รายการ ({fmtBaht(sum(pending('advance')))}) — เมื่อกด “จ่ายแล้ว/คืนเงินแล้ว” จะย้ายเข้าเงินสด/โอน</p>
+              <p className="note">นับเป็นรายจ่ายแล้ว (ช่อง “รอเบิก”) แต่เงินยังไม่ออก — ต้องเตรียมเบิก {fmtBaht(sum(pending('bill')) + sum(pending('advance')))}: วางบิลค้างจ่าย {pending('bill').length} รายการ ({fmtBaht(sum(pending('bill')))}) · สำรองจ่ายรอคืนเงิน {pending('advance').length} รายการ ({fmtBaht(sum(pending('advance')))}) — เมื่อกด “จ่ายแล้ว/คืนเงินแล้ว” จะย้ายเข้าเงินสด/โอน</p>
             )}
           </div>
           <ScaledPage ref={paperRef} className="a4page a4page--doc a4page--exp">
@@ -403,8 +403,8 @@ function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init, onDropF
           {channel === 'bill' && <div className="field"><label htmlFor="e-due">วันครบกำหนดจ่าย (ไม่บังคับ)</label><input id="e-due" className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>}
           <div className="field"><label htmlFor="e-status">สถานะ</label>
             <select id="e-status" className="input" value={status} onChange={(e) => setStatus(e.target.value as 'open' | 'paid')}>
-              <option value="open">{c.openLabel} (นับเป็นรายจ่ายค้างจ่าย)</option>
-              <option value="paid">{channel === 'bill' ? 'จ่ายแล้ว' : 'คืนเงินแล้ว'}</option>
+              <option value="open">{c.openLabel} (นับเป็นรายจ่ายที่รอเบิก)</option>
+              <option value="paid">เบิกแล้ว</option>
             </select>
           </div>
           {status === 'paid' && (
