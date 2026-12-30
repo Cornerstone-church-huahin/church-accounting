@@ -29,7 +29,7 @@ function ChartPaper({ paperRef, year, colV }: { paperRef: React.Ref<HTMLDivEleme
           <div style={{ fontSize: 26, fontWeight: 800, color: '#14264a' }}>คริสตจักรศิลาเอก — บัญชีแยกประเภท ปี {be(year)}</div>
           <div style={{ fontSize: 15 }}><b style={{ color: '#d64545' }}>■ แดง</b> = ที่ตั้งไว้ · <b style={{ color: '#1b8a4b' }}>■ เขียว</b> = จ่ายจริง (หน่วย: บาท)</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 430, borderBottom: '2px solid #14264a', paddingTop: 24, marginTop: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 250, borderBottom: '2px solid #14264a', paddingTop: 24, marginTop: 6 }}>
           {colV.map((x) => (
             <div key={x.n} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 4, height: '100%' }}>
               {[{ v: x.red, c: '#d64545' }, { v: x.green, c: '#1b8a4b' }].map((b, j) => b.v > 0 ? (
@@ -38,9 +38,13 @@ function ChartPaper({ paperRef, year, colV }: { paperRef: React.Ref<HTMLDivEleme
             </div>))}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>{colV.map((x) => <div key={x.n} style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 800 }}>{x.n}</div>)}</div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 28, rowGap: 2, marginTop: 10, fontSize: 14 }}>
-          {colV.map((x) => <div key={x.n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b style={{ minWidth: 22 }}>{x.n}.</b><span style={{ flex: 1 }}>{x.name}</span><b style={{ color: '#d64545' }}>{m(x.red)}</b><b style={{ color: '#1b8a4b', minWidth: 64, textAlign: 'right' }}>{x.green ? m(x.green) : '—'}</b></div>)}
-        </div>
+        <table style={{ borderCollapse: 'collapse', width: '100%', marginTop: 10, fontSize: 14 }}>
+          <thead><tr>{['#', 'หมวด', 'ประมาณการ/ปี', 'เฉลี่ย/เดือน', 'เฉลี่ย/สัปดาห์', 'จ่ายจริง'].map((h, i) => <th key={h} style={{ border: '1px solid #9aa6c0', background: '#e8edf8', padding: '3px 6px', textAlign: i === 1 ? 'left' : 'center', color: h === 'จ่ายจริง' ? '#1b8a4b' : h === 'ประมาณการ/ปี' ? '#d64545' : undefined }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {colV.map((x) => <tr key={x.n}><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px', textAlign: 'center' }}>{x.n}</td><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px' }}>{x.name}</td><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px', textAlign: 'right', fontWeight: 700, color: '#d64545' }}>{m(x.red)}</td><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px', textAlign: 'right' }}>{m(Math.round(x.red / 12))}</td><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px', textAlign: 'right' }}>{m(Math.round(x.red / 52))}</td><td style={{ border: '1px solid #c3cbdb', padding: '2px 6px', textAlign: 'right', fontWeight: 700, color: '#1b8a4b' }}>{x.green ? m(x.green) : '—'}</td></tr>)}
+            <tr style={{ fontWeight: 800 }}><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px' }} /><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px' }}>รวมทุกหมวด</td><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px', textAlign: 'right', color: '#d64545' }}>{m(colV.reduce((a, x) => a + x.red, 0))}</td><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px', textAlign: 'right' }}>{m(Math.round(colV.reduce((a, x) => a + x.red, 0) / 12))}</td><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px', textAlign: 'right' }}>{m(Math.round(colV.reduce((a, x) => a + x.red, 0) / 52))}</td><td style={{ border: '1px solid #9aa6c0', padding: '3px 6px', textAlign: 'right', color: '#1b8a4b' }}>{colV.reduce((a, x) => a + x.green, 0) ? m(colV.reduce((a, x) => a + x.green, 0)) : '—'}</td></tr>
+          </tbody>
+        </table>
       </div>
     </ScaledPage>
   )
@@ -106,8 +110,21 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
           </div>))}
       </div>
       <div style={{ display: 'flex', gap: 4 }}>{colV.map((x) => <div key={x.n} style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: 700 }}>{x.n}</div>)}</div>
-      <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 0, listStyle: 'none', display: 'grid', gap: 2 }}>
-        {colV.map((x) => <li key={x.n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b style={{ minWidth: 20 }}>{x.n}.</b><span style={{ flex: 1 }}>{x.name}</span><span style={{ color: '#d64545', fontWeight: 700 }}>{m(x.red)}</span><span style={{ color: '#1b8a4b', fontWeight: 700, minWidth: 64, textAlign: 'right' }}>{x.green ? m(x.green) : '—'}</span></li>)}
+      <div style={{ margin: '10px 0 0', fontSize: 12, color: '#555', display: 'flex', gap: 6 }}><span style={{ flex: 1 }}>หมวด</span><span style={{ width: 84, textAlign: 'right', color: '#d64545', fontWeight: 700 }}>ประมาณการ/ปี</span><span style={{ width: 70, textAlign: 'right', color: '#1b8a4b', fontWeight: 700 }}>จ่ายจริง</span></div>
+      <ol style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
+        {colV.map((x) => (
+          <li key={x.n} style={{ padding: '5px 0', borderTop: '1px solid var(--line)' }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 15 }}>
+              <b style={{ minWidth: 22 }}>{x.n}.</b><span style={{ flex: 1, fontWeight: 600 }}>{x.name}</span>
+              <b style={{ width: 84, textAlign: 'right', color: '#d64545' }}>{m(x.red)}</b>
+              <b style={{ width: 70, textAlign: 'right', color: '#1b8a4b' }}>{x.green ? m(x.green) : '—'}</b>
+            </div>
+            <div style={{ fontSize: 12, color: '#666', paddingLeft: 28 }}>เฉลี่ย เดือนละ <b>{m(Math.round(x.red / 12))}</b> · สัปดาห์ละ <b>{m(Math.round(x.red / 52))}</b> บาท</div>
+          </li>))}
+        <li style={{ padding: '6px 0', borderTop: '2px solid #14264a' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'baseline', fontSize: 15 }}><b style={{ flex: 1, paddingLeft: 28 }}>รวมทุกหมวด</b><b style={{ width: 84, textAlign: 'right', color: '#d64545' }}>{m(totPlan)}</b><b style={{ width: 70, textAlign: 'right', color: '#1b8a4b' }}>{totAct ? m(totAct) : '—'}</b></div>
+          <div style={{ fontSize: 12, color: '#666', paddingLeft: 28 }}>เฉลี่ย เดือนละ <b>{m(Math.round(totPlan / 12))}</b> · สัปดาห์ละ <b>{m(Math.round(totPlan / 52))}</b> บาท</div>
+        </li>
       </ol>
       <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setPdf(true)}>📄 ไฟล์กราฟ (PDF · รูป · พิมพ์)</button>
       {pdf && <Sheet title="📄 กราฟบัญชีแยกประเภท" onClose={() => setPdf(false)}>
