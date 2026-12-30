@@ -953,13 +953,19 @@ function SignFirstTime({ onClose, onUse }: { onClose: () => void; onUse: (img: s
   )
 }
 
-/** ชื่อประเภทการถวายเป็นอังกฤษ (ใช้ในใบสำคัญรับเงินถวาย) */
-const KIND_EN: Record<string, string> = { weekly: 'weekly offering', tithe: 'tithe', thanks: 'thanksgiving offering', building: 'building fund offering', welfare: 'ministers’ welfare offering', project: 'special project offering', other: 'offering' }
+/** หัวข้อ "วัตถุประสงค์" สำเร็จรูป (แอดมินแก้ได้ในหน้าตั้งค่าของใบ) */
+export const DEFAULT_PURPOSES = [
+  { th: 'ถวายขอบพระคุณ', en: 'Thanksgiving offering' },
+  { th: 'ถวายสิบลด', en: 'Tithe' },
+  { th: 'ถวายประจำสัปดาห์', en: 'Weekly offering' },
+  { th: 'ถวายสร้างอาคาร', en: 'Building fund offering' },
+  { th: 'ถวายในโอกาสคริสต์มาส', en: 'Christmas offering' },
+]
 export type ReceiptLang = 'th' | 'en' | 'both'
 /** ข้อความตั้งต้นของใบสำคัญรับเงินถวาย (ไทย + อังกฤษ · แก้ได้ในหน้าต่างก่อนพิมพ์) */
-export const thanksDefaults = (kind: string, short: string, project?: string) => ({
-  occasion: `ถวาย${project || short}`,
-  occasionEn: project ? `Offering for ${project}` : `Offering – ${KIND_EN[kind] ?? 'offering'}`,
+export const thanksDefaults = (_kind: string, _short: string, _project?: string) => ({
+  occasion: '',
+  occasionEn: '',
   message: 'คริสตจักรขอขอบพระคุณพระเจ้าที่ทรงดลใจ และขอขอบพระคุณท่านสำหรับน้ำใจที่ถวายเพื่อพระราชกิจของพระองค์ ขอพระเจ้าทรงอวยพระพรท่านและครอบครัวอย่างอุดมสมบูรณ์ในทุกด้านของชีวิต',
   messageEn: 'We thank God, who moved your heart, and we thank you for your generous offering for His work. May God richly bless you and your family in every area of life.',
 })
@@ -1000,10 +1006,10 @@ export function ThanksPaper({ paperRef, lang, signEn, donor, amount, date, refNo
           <div>{bi('วันที่ถวาย', 'Date', 17, 13)}<div style={{ fontSize: 21, fontWeight: 700 }}>{th ? letterDate(date) : enDate(date)}</div>{th && en && <div style={{ fontSize: 15, color: blue }}>{enDate(date)}</div>}</div>
           {refNo && <div>{bi('เลขที่ใบ', 'Receipt No.', 17, 13)}<div style={{ fontSize: 18, fontWeight: 700 }}>{refNo}</div></div>}
         </div>
-        <div style={{ margin: '4px 0' }}>
+        {(occasion.trim() || occasionEn.trim()) && <div style={{ margin: '4px 0' }}>
           {bi('วัตถุประสงค์', 'Purpose', 15, 12)}
           {bi(occasion, occasionEn, 21, 15, true)}
-        </div>
+        </div>}
         <div style={{ maxWidth: 940, margin: '2px 0' }}>{bi(message, messageEn, 16, 13)}</div>
         <div style={{ flex: 1 }} />
         <div style={{ minWidth: 300 }}>
