@@ -19,3 +19,18 @@ describe('categoryPlan', () => {
     expect(rows.find((r) => r.id === 'other')!.actual).toBe(70)
   })
 })
+
+import { groupPlanRows, DEFAULT_RED } from './categoryPlan'
+import type { ExpenseCat } from './types'
+describe('groupPlanRows (หมวดตรงกับรายจ่ายจริง)', () => {
+  const cat = (id: string, name: string, order: number, active = true): ExpenseCat => ({ id, kind: 'group', group: id, code: id, name, order, active, updated: 0 })
+  const ln = (catKey: string, catLabel: string, amount: number): OutLine => ({ key: `${catKey}${amount}`, date: '2026-01-01', desc: 'x', amount, catKey, catLabel, status: 'paid', evidence: null })
+  it('ชื่อ/ลำดับตามหมวดรายจ่ายจริง · เขียว = รายจ่ายจริง · แดงตั้งต้น 30,000 · ไม่รวมเงินผ่านบัญชี/หมวดปิด', () => {
+    const cats = [cat('b', 'ค่าอาหาร', 2), cat('a', 'ซ่อมบำรุง', 1), cat('p', 'คืนเงินผ่านบัญชี', 3), cat('z', 'เก่า', 4, false)]
+    const rows = groupPlanRows([ln('a', 'ซ่อมบำรุง', 700), ln('a', 'ซ่อมบำรุง', 300), ln('__uncat', 'ยังไม่ระบุหมวด', 50)], cats, [{ id: 'b', name: 'ค่าอาหาร', plan: 0, keys: [], red: 1000 }])
+    expect(rows.map((r) => r.name)).toEqual(['ซ่อมบำรุง', 'ค่าอาหาร', 'ยังไม่ระบุหมวด'])
+    expect(rows[0]!.actual).toBe(1000); expect(rows[0]!.red).toBe(DEFAULT_RED)
+    expect(rows[1]!.red).toBe(1000); expect(rows[1]!.actual).toBe(0)
+    expect(rows[2]!.actual).toBe(50)
+  })
+})
