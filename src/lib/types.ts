@@ -639,6 +639,8 @@ export interface DonorGift extends SharedItem {
   src?: 'xlsx' | 'live' | 'food' | 'rcpt'
   /** เลขที่ใบรับเงินถวายที่ออกแล้ว (เฉพาะรายการ src = rcpt: ล็อกเลขไว้ ออกซ้ำได้เลขเดิม · ไม่นับเป็นเงินถวาย) */
   rno?: string
+  /** ไฟล์ใบรับเงินถวายที่บันทึกไว้ (PDF + รูป) ใน repo ข้อมูลส่วนตัว (เฉพาะ src = rcpt) */
+  rfiles?: { pdf: string; img: string; at: number }
   /** รูปสลิป/หลักฐานของรายรับจริง (เฉพาะรายการ live ที่ดึงมาแสดง ไม่เก็บซ้ำ) */
   photos?: { path: string; name: string }[]
 }
