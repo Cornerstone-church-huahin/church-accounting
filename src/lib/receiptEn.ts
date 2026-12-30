@@ -9,6 +9,8 @@ const DICT: [RegExp, string][] = [
   [/เลขานุการคริสตจักร/g, 'Church Secretary'],
   [/ผู้ปกครอง/g, 'Elder'],
   [/มน\./g, 'Elder '],
+  [/อนุศาสนาจารย์/g, 'Chaplain'],
+  [/อสจ\./g, 'Chaplain '],
   [/ศิษยาภิบาล/g, 'Pastor'],
   [/ติดต่อ/g, 'Contact'],
   [/โทร\./g, 'Tel.'],
