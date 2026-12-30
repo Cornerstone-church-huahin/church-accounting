@@ -63,6 +63,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
   const [method, setMethod] = useState<'cash' | 'transfer'>(entry?.method ?? 'cash')
   const [hand, setHand] = useState<boolean>(!!entry?.hand)
   const [donorId, setDonorId] = useState(entry?.donorId ?? '')
+  const [donorNm, setDonorNm] = useState(entry?.donorName ?? '')
   const [count, setCount] = useState(entry?.count ? String(entry.count) : '')
   const [amount, setAmount] = useState<number | null>(entry?.amount ?? null)
   const [err, setErr] = useState('')
@@ -103,7 +104,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
       try { for (const f of picks) photos.push(await onUpload(f)) } catch (x) { setBusy(false); return setErr(x instanceof Error ? x.message : 'แนบรูปไม่สำเร็จ') }
       setBusy(false)
     }
-    const e = { ...rest, id: entry?.id ?? newId('in'), updated: 0, date, typeId: useType, amount, method, hand: method === 'cash' && hand ? true : undefined, donorId: donorId || undefined, source: entry?.source ?? 'manual', ...(photos.length ? { photos } : {}), ...(subs?.length ? { subId } : {}), ...(n ? { count: n } : {}), ...(noteMode ? (typed ? { note: typed } : {}) : (donor ? { note: donor } : {})) } as IncomeEntry
+    const e = { ...rest, id: entry?.id ?? newId('in'), updated: 0, date, typeId: useType, amount, method, hand: method === 'cash' && hand ? true : undefined, donorId: donorId || undefined, donorName: donorId ? (donorId === entry?.donorId && entry?.donorName ? entry.donorName : donorNm || undefined) : undefined, source: entry?.source ?? 'manual', ...(photos.length ? { photos } : {}), ...(subs?.length ? { subId } : {}), ...(n ? { count: n } : {}), ...(noteMode ? (typed ? { note: typed } : {}) : (donor ? { note: donor } : {})) } as IncomeEntry
     const r = onSave(e)
     if (r) return setErr(r)
     for (const p of entry?.photos ?? []) if (!kept.some((k) => k.path === p.path)) onDropPhoto?.(p.path)
@@ -141,7 +142,7 @@ export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, o
           </div>
         </div>
       )}
-      {!subsOnly && <DonorPicker value={donorId} onChange={setDonorId} />}
+      {!subsOnly && <DonorPicker value={donorId} onChange={(id, nm) => { setDonorId(id); setDonorNm(nm ?? '') }} />}
       {err && <p className="err" role="alert">{err}</p>}
       <div className="row"><button type="button" className="btn btn--gold grow" disabled={busy} onClick={() => void save()}>{busy ? 'กำลังอัปโหลด…' : entry ? 'บันทึกการแก้ไข' : 'เพิ่มลงใบ'}</button>{entry && onDelete && <button type="button" className="btn btn--ghost" onClick={() => { onDelete(entry); onClose() }}>🗑 ลบ</button>}</div>
           </div>
