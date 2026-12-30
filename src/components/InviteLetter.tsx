@@ -1019,7 +1019,12 @@ export function ThanksPaper({ paperRef, lang, signEn, donor, amount, date, refNo
           {en && <div style={{ fontSize: th ? 13.5 : 16, color: th ? blue : '#111' }}>{(signEn.name || c.signName) ? `(${signEn.name || c.signName})` : '(………………………)'}</div>}
           {en && <div style={{ fontSize: th ? 13 : 16, color: th ? blue : '#111' }}>{signEn.role || c.signRole}</div>}
         </div>
-        <div style={{ fontSize: 11, color: '#444', marginTop: 5, maxWidth: 1000, lineHeight: 1.3, borderTop: '1px solid #c9cfdd', paddingTop: 4 }}>{th && <div>{c.contact.split('\n').join(' ')}</div>}{en && <div style={{ color: th ? blue : '#444' }}>{(signEn.contact || c.contact).split('\n').join(' ')}</div>}</div>
+        <div style={{ color: '#444', marginTop: 5, width: '100%', borderTop: '1px solid #c9cfdd', paddingTop: 4, lineHeight: 1.35, overflow: 'hidden' }}>
+          {(() => {
+            const one = (t: string) => t.split('\n').join(' ').replace(/\s+/g, ' ').trim()
+            const row = (t: string, col: string) => <div style={{ fontSize: Math.max(7.5, Math.min(12, 1010 / (Math.max(t.length, 1) * 0.56))), whiteSpace: 'nowrap', color: col }}>{t}</div>
+            return <>{th && row(one(c.contact), '#444')}{en && row(one(signEn.contact || c.contact), th ? blue : '#444')}</>
+          })()}</div>
       </div>
     </ScaledPage>
   )
