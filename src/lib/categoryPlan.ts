@@ -54,3 +54,18 @@ export function groupPlanRows(lines: OutLine[], cats: ExpenseCat[], cfg: PlanCfg
   }
   return rows
 }
+
+const DAY = 864e5
+/**
+ * ประเมินงบรายปีของแต่ละหมวดจากประวัติรายจ่ายจริง: รายจ่ายในหมวด ÷ จำนวนวันที่มีข้อมูล (นับจากรายการแรกถึงวันนี้/สิ้นปี) × 365
+ * ปัดขึ้นเป็นพันบาท · หมวดที่ยังไม่มีรายจ่ายเลย = ไม่ประเมิน (คงค่าเดิม) · คืน { ค่าประเมิน, จำนวนวัน }
+ */
+export function estimateYearly(rows: { id: string; actual: number; lines: { date: string }[] }[], today: string, yearEnd: string): { est: Record<string, number>; days: number } {
+  const dates = rows.flatMap((r) => r.lines.map((l) => l.date)).sort()
+  if (!dates.length) return { est: {}, days: 0 }
+  const end = today < yearEnd ? today : yearEnd
+  const days = Math.max(1, Math.round((Date.parse(end) - Date.parse(dates[0]!)) / DAY) + 1)
+  const est: Record<string, number> = {}
+  for (const r of rows) if (r.actual > 0) est[r.id] = Math.ceil(((r.actual / days) * 365) / 100000) * 100000
+  return { est, days }
+}
