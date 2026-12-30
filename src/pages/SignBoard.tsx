@@ -65,10 +65,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
   const [img, setImg] = useState<string | null>(null)
   const [padKey, setPadKey] = useState(0)
   const [add, setAdd] = useState('')
-  const [sendWho, setSendWho] = useState('')
-  const [sendSlot, setSendSlot] = useState('')
   const [sendMsg, setSendMsg] = useState('')
-  const [sendOpen, setSendOpen] = useState(false)
   const canManage = isAdmin || canWork(3, 'edit') // แอดมินกับเหรัญญิก: ส่งลิงก์ · เซ็นแทน · ล้าง/แก้/เซ็นใหม่ทุกตำแหน่ง
   const canSend = canManage
   // ย้อนข้ามปีได้: รวมสัปดาห์ของปีก่อนหน้าและปีถัดไป (ไม่ติดขอบวันอาทิตย์แรกของปี)
@@ -104,11 +101,11 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
     put({ ...st, signs: { ...st.signs, [week]: rest } }); setPop(null)
   }
   const sendLink = async () => {
-    const sg = signers.find((x) => x.id === sendWho)
-    if (!sg || !sendSlot || !week) return
-    setGrant(sg.id, sendSlot, true)
-    const url = `${location.origin}${location.pathname}#/sign?w=${week}&s=${sendSlot}&u=${sg.id}`
-    const text = `ขอเชิญ ${sg.name} ลงนามในฐานะ “${slotLabel(sendSlot)}” บอร์ดสัปดาห์ ${weekRange(week)}\n${url}`
+    const sg = signers.find((x) => x.id === who)
+    if (!sg || !chosen || !week) return
+    setGrant(sg.id, chosen, true)
+    const url = `${location.origin}${location.pathname}#/sign?w=${week}&s=${chosen}&u=${sg.id}`
+    const text = `ขอเชิญ ${sg.name} ลงนามในฐานะ “${slotLabel(chosen)}” บอร์ดสัปดาห์ ${weekRange(week)}\n${url}`
     try { if (navigator.share) { await navigator.share({ title: 'ลงนามเอกสารบอร์ด', text }); setSendMsg('✓ ส่งสิทธิ์แล้ว'); return } } catch { /* ยกเลิกการแชร์ → คัดลอกแทน */ }
     try { await navigator.clipboard.writeText(text); setSendMsg('✓ คัดลอกข้อความ+ลิงก์แล้ว — วางส่งใน LINE ได้เลย') } catch { setSendMsg(text) }
   }
@@ -165,17 +162,9 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
             {week && <PdfTools compact els={() => pagesFor(week).current.filter(Boolean)} file={weekFileName(week)} title={`บอร์ด ${weekRange(week)} (พร้อมลายเซ็น)`} label="บอร์ดสัปดาห์นี้ พร้อมลายเซ็น" />}
       {canManage && <p className="muted small" style={{ margin: '2px 0' }}>👆 แตะที่ช่องลงนาม (กรอบเส้นประสีทอง) ในใบ เพื่อล้าง/เซ็นใหม่/ลบลายเซ็นของตำแหน่งนั้น</p>}
       <div style={{ margin: '6px 0', overflowX: 'auto' }}><SigCtx.Provider value={docSigs}><SigPickCtx.Provider value={canManage ? pickSlot : null}><BoardNotice key={week} year={Number(week.slice(0, 4))} sunday={week} byCategory noTools pagesRef={pagesFor(week)} /></SigPickCtx.Provider></SigCtx.Provider></div>
-      {canSend && <details open={sendOpen} onToggle={(e) => setSendOpen((e.target as HTMLDetailsElement).open)} style={{ margin: '8px 0' }}><summary><b>📤 ส่งลิงก์ให้ผู้ลงนาม (แอดมิน/เหรัญญิก)</b></summary>
-        <p className="muted small" style={{ margin: '4px 0' }}>เลือกชื่อและ “ส่งในฐานะ” ตำแหน่งใด — ผู้รับเปิดลิงก์แล้วเซ็นได้เฉพาะตำแหน่งนั้นของสัปดาห์นี้ (ต้องเปิดแอปและเข้าใช้ด้วยชื่อตนเอง)</p>
-        <div className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งให้" value={sendWho} onChange={(e) => setSendWho(e.target.value)}><option value="">ส่งให้…</option>{signers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ส่งในฐานะ" value={sendSlot} onChange={(e) => setSendSlot(e.target.value)}><option value="">ในฐานะ…</option>{st.slots.map((x, i) => <option key={x.id} value={x.id}>{i + 1}. {x.label}</option>)}</select>
-        </div>
-        <button type="button" className="btn btn--gold" style={{ marginTop: 6 }} disabled={!sendWho || !sendSlot} onClick={sendLink}>📤 ส่งลิงก์ (แชร์ไป LINE)</button>
-        {sendMsg && <p role="status" className="small" style={{ margin: '4px 0' }}>{sendMsg}</p>}
-      </details>}
 
       <h3 style={{ margin: '12px 0 4px' }}>เลือกชื่อ · ตำแหน่ง</h3>
+      {canSend && <p className="muted small" style={{ margin: '0 0 4px' }}>เลือกชื่อและตำแหน่ง แล้วกด “📤 ส่งลิงก์” ให้เขาเซ็นบนมือถือของเขา — หรือเซ็นบนเครื่องนี้ในช่องด้านล่าง</p>}
       <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'nowrap' }}>
         <select className="input" style={{ flex: 1, minWidth: 0 }} aria-label="ชื่อผู้ลงนาม" value={who} onChange={(e) => { setWho(e.target.value); setSlotId(''); reset(); setMsg('') }}>
           <option value="">— เลือกชื่อ —</option>
@@ -186,6 +175,10 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
           {st.slots.map((x, i) => <option key={x.id} value={x.id} disabled={!canManage && ((!!signs[x.id] && signs[x.id].by !== who) || !granted(who, x.id))}>{i + 1}. {x.label}{signs[x.id] && signs[x.id].by !== who ? ` (เซ็นแล้ว: ${signs[x.id].name})` : !granted(who, x.id) ? ' 🔒 รอแอดมินส่งสิทธิ์' : ''}</option>)}
         </select>
       </div>
+      {canSend && <div style={{ margin: '6px 0' }}>
+        <button type="button" className="btn btn--gold" disabled={!who || !chosen} onClick={sendLink}>📤 ส่งลิงก์ (แชร์ไป LINE / คัดลอก)</button>
+        {sendMsg && <p role="status" className="small" style={{ margin: '4px 0' }}>{sendMsg}</p>}
+      </div>}
       {isAdmin && <div className="row" style={{ gap: 4, alignItems: 'center', margin: '4px 0', flexWrap: 'wrap' }}>
         <small className="muted">ชื่อ:</small>
         <button type="button" style={ico} disabled={!signer} aria-label="แก้ชื่อที่เลือก" title="แก้ชื่อ" onClick={() => { if (!signer) return; const n = window.prompt('แก้ชื่อผู้ลงนาม', signer.name); if (n?.trim()) renameSigner(signer.id, n.trim()) }}>✏️</button>
@@ -228,7 +221,7 @@ export default function SignBoard({ year, onBack }: { year: number; onBack?: () 
           <div className="row" style={{ gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn--gold" onClick={popSave}>💾 บันทึกลายเซ็นใหม่</button>
             {signs[pop] && <button type="button" className="mini" onClick={popDelete}>🗑️ ลบลายเซ็น</button>}
-            <button type="button" className="mini" onClick={() => { setSendWho(popWho || signs[pop]?.by || ''); setSendSlot(pop); setSendOpen(true); setPop(null) }}>📤 ส่งลิงก์ให้เซ็น</button>
+            <button type="button" className="mini" onClick={() => { setWho(popWho || signs[pop]?.by || ''); setSlotId(pop); setPop(null) }}>📤 ส่งลิงก์ให้เซ็น</button>
           </div>
         </div>
       </div>}
