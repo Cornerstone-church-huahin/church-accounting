@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import ScaledPage from '../components/ScaledPage'
+import PdfTools from '../components/PdfTools'
+import Sheet from '../components/Sheet'
 import { useBalances } from '../lib/useBalances'
 import { useSettings } from '../lib/data'
 import { useRole } from '../lib/members'
@@ -13,7 +16,36 @@ import { DEFAULT_PLAN, DEFAULT_PLAN_CFG, DEFAULT_RED, planRows } from '../lib/ca
 import type { PlanCfg } from '../lib/types'
 
 const m = (x: number) => fmtBaht(x, { dec: false })
+const kfmt = (v: number) => (v >= 100000 ? `${Math.round(v / 100000) / 10}`.replace(/\.0$/, '') + 'k' : String(v / 100))
 const baht = (s: string) => Math.max(0, parseInt(s.replace(/\D/g, ''), 10) || 0) * 100
+
+type ColV = { n: number; name: string; red: number; green: number }
+/** กราฟแท่งแนวตั้งบนกระดาษ A4 แนวนอน (สำหรับ PDF / รูป / พิมพ์) */
+function ChartPaper({ paperRef, year, colV }: { paperRef: React.Ref<HTMLDivElement>; year: number; colV: ColV[] }) {
+  const cmax = Math.max(1, ...colV.map((x) => Math.max(x.red, x.green)))
+  return (
+    <ScaledPage ref={paperRef} landscape noCredit className="a4page">
+      <div style={{ padding: '22px 36px', color: '#111', display: 'flex', flexDirection: 'column', height: '100%', boxSizing: 'border-box' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 26, fontWeight: 800, color: '#14264a' }}>คริสตจักรศิลาเอก — บัญชีแยกประเภท ปี {be(year)}</div>
+          <div style={{ fontSize: 15 }}><b style={{ color: '#d64545' }}>■ แท่งแดง</b> · <b style={{ color: '#1b8a4b' }}>■ แท่งเขียว</b> (หน่วย: บาท)</div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 430, borderBottom: '2px solid #14264a', paddingTop: 24, marginTop: 6 }}>
+          {colV.map((x) => (
+            <div key={x.n} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 4, height: '100%' }}>
+              {[{ v: x.red, c: '#d64545' }, { v: x.green, c: '#1b8a4b' }].map((b, j) => b.v > 0 ? (
+                <div key={j} style={{ flex: 1, maxWidth: 46, height: `${(b.v / cmax) * 100}%`, background: b.c, borderRadius: '4px 4px 0 0', position: 'relative' }}><span style={{ position: 'absolute', top: -18, left: '50%', transform: 'translateX(-50%)', fontSize: 13, color: b.c, fontWeight: 700, whiteSpace: 'nowrap' }}>{m(b.v)}</span></div>
+              ) : <div key={j} style={{ flex: 1, maxWidth: 46 }} />)}
+            </div>))}
+        </div>
+        <div style={{ display: 'flex', gap: 10 }}>{colV.map((x) => <div key={x.n} style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 800 }}>{x.n}</div>)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 28, rowGap: 2, marginTop: 10, fontSize: 14 }}>
+          {colV.map((x) => <div key={x.n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b style={{ minWidth: 22 }}>{x.n}.</b><span style={{ flex: 1 }}>{x.name}</span><b style={{ color: '#d64545' }}>{m(x.red)}</b><b style={{ color: '#1b8a4b', minWidth: 64, textAlign: 'right' }}>{x.green ? m(x.green) : '—'}</b></div>)}
+        </div>
+      </div>
+    </ScaledPage>
+  )
+}
 
 /**
  * แยกประเภท (ทดสอบ): กราฟแท่งคู่ต่อหมวดรายจ่าย — แดง = งบสมมติ (ตั้งต้น 50,000 บาททุกหมวด) · เขียว = รายจ่ายจริงของปีจากข้อมูลในแอป
@@ -26,6 +58,8 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const isAdmin = can(role, 'settings')
   const cfg = settings.catPlan?.length ? settings.catPlan : DEFAULT_PLAN_CFG
   const [edit, setEdit] = useState<PlanCfg[] | null>(null)
+  const [pdf, setPdf] = useState(false)
+  const paperRef = useRef<HTMLDivElement>(null)
   const rows = useMemo(() => planRows(outLinesOf(rangeOf('year', year), input), cfg), [input, year, cfg])
   const totPlan = rows.reduce((a, r) => a + (r.plan ?? 0), 0)
   const totAct = rows.reduce((a, r) => a + r.actual, 0)
@@ -63,7 +97,6 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   }
   const colV = cfg.map((c, i) => ({ n: i + 1, name: c.name, red: c.red ?? DEFAULT_RED, green: c.green ?? 0 }))
   const cmax = Math.max(1, ...colV.map((x) => Math.max(x.red, x.green)))
-  const kfmt = (v: number) => (v >= 100000 ? `${Math.round(v / 100000) / 10}`.replace(/\.0$/, '') + 'k' : String(v / 100))
   const chartBlock = (
     <section className="card" aria-label="กราฟแท่งแนวตั้งแยกประเภท" style={{ margin: '8px 0' }}>
       <div className="row" style={{ gap: 12, flexWrap: 'wrap', fontSize: 13 }}><b>ปี {be(year)}</b><span><b style={{ color: '#d64545' }}>■</b> แดง</span><span><b style={{ color: '#1b8a4b' }}>■</b> เขียว</span></div>
@@ -79,6 +112,11 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
       <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 0, listStyle: 'none', display: 'grid', gap: 2 }}>
         {colV.map((x) => <li key={x.n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}><b style={{ minWidth: 20 }}>{x.n}.</b><span style={{ flex: 1 }}>{x.name}</span><span style={{ color: '#d64545', fontWeight: 700 }}>{m(x.red)}</span><span style={{ color: '#1b8a4b', fontWeight: 700, minWidth: 56, textAlign: 'right' }}>{x.green ? m(x.green) : '—'}</span></li>)}
       </ol>
+      <button type="button" className="btn btn--block" style={{ marginTop: 8 }} onClick={() => setPdf(true)}>📄 ไฟล์กราฟ (PDF · รูป · พิมพ์)</button>
+      {pdf && <Sheet title="📄 กราฟบัญชีแยกประเภท" onClose={() => setPdf(false)}>
+        <PdfTools els={() => (paperRef.current ? [paperRef.current] : [])} file={`บัญชีแยกประเภท-${year}`} title="กราฟบัญชีแยกประเภท" label="กราฟบัญชีแยกประเภท" mode="landscape" />
+        <ChartPaper paperRef={paperRef} year={year} colV={colV} />
+      </Sheet>}
     </section>
   )
   return (
