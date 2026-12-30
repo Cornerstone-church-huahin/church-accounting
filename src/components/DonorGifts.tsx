@@ -47,7 +47,30 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [txLang, setTxLang] = useState<ReceiptLang>('both')
   const [txBusy, setTxBusy] = useState(false)
   const [txMsg, setTxMsg] = useState('')
-  const openThanks = (g: DonorGift) => { setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setTxMsg(''); setThanks(g) }
+  /** รหัสผู้ถวายจริงของรายการ: สมาชิกที่ยังไม่มีรหัส → สร้างให้อัตโนมัติ (เลขถัดจากสูงสุดที่ใช้อยู่ · ไม่ซ้ำ) แล้วบันทึกติดตัวสมาชิกถาวร */
+  const ensureCode = (c: string): string => {
+    if (!c.startsWith('M:')) return c
+    const m = members.items.find((x) => !x.deleted && x.id === c.slice(2))
+    if (!m) return c
+    const have = (m.code ?? '').trim()
+    if (have) return have
+    const used = [...members.items.map((x) => (x.code ?? '').trim()), ...store.items.map((x) => x.code)].filter((x) => /^\d+$/.test(x)).map(Number)
+    const next = String((used.length ? Math.max(...used) : 1000) + 1)
+    return members.put([{ ...m, code: next, updated: 0 }]) ? next : c
+  }
+  const openThanks = (g0: DonorGift) => {
+    let g = g0
+    const real = ensureCode(g0.code)
+    if (real !== g0.code) { g = { ...g0, code: real }; if (code === g0.code) setCode(real); setMsg(`สร้างรหัสผู้ถวายให้อัตโนมัติ: ${real}`) }
+    // เลขที่ใบ: ล็อกตอนเปิดออกใบครั้งแรก · DR-ปี พ.ศ.-รหัส-ลำดับใบของคนนี้ในปีนั้น
+    if (!rnoOf(g0)) {
+      const yr = g.date.slice(0, 4), part = real.replace(/^[A-Z]:/, '').slice(-6)
+      const seq = rcpts.filter((r) => (r.code === real || r.code === g0.code) && r.date.slice(0, 4) === yr).length + 1
+      const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
+      store.put([{ id: `rcpt-${g0.id}`, updated: 0, code: real, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
+    }
+    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+  }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
     setTxBusy(true); setTxMsg('กำลังแปล…')
@@ -60,7 +83,10 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   }
   const thanksRef = useRef<HTMLDivElement>(null)
 
-  const old = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
+  const old = useMemo(() => store.items.filter((g) => !g.deleted && g.src !== 'rcpt'), [store.items])
+  /** เลขที่ใบรับเงินถวายที่ออกแล้ว (รายการ rcpt ไม่นับเป็นเงินถวาย) */
+  const rcpts = useMemo(() => store.items.filter((g) => !g.deleted && g.src === 'rcpt'), [store.items])
+  const rnoOf = (g: DonorGift) => rcpts.find((r) => r.id === `rcpt-${g.id}`)?.rno
   /** รายรับจริงที่เลือกชื่อผู้ถวาย + ถวายอาหารเงินสดที่จ่ายแล้ว → แสดงต่อท้ายประวัติเดิมในหน้านี้ (รายรับจริงนับในยอดที่หน้ารายรับอยู่แล้ว · หน้านี้ไม่คำนวณเอง) */
   const live = useMemo(() => {
     const codeOf = (id: string) => { const p = dir.list.find((x) => x.id === id); return p?.code ?? `${p?.from === 'donor' ? 'D' : 'M'}:${id}` }
@@ -199,7 +225,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
 
           <h3>🙏 การถวาย ({gifts.length})</h3>
           {gifts.length === 0 && <p className="empty">ยังไม่มีรายการ</p>}
-          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onThanks={() => openThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
+          {gifts.map((g) => <GiftRow key={g.id} g={g} rno={rnoOf(g)} ok={inLedger(g)} onThanks={() => openThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
 
           <h3 style={{ marginTop: 12, color: '#7a3fb0' }}>🤝 ให้คริสตจักรยืม ({lent.length}) · {fmtBaht(sum(lent))}</h3>
           {lent.length === 0 && <p className="empty">ไม่มีรายการให้ยืม</p>}
@@ -262,7 +288,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           </div>
           <p className="small muted" style={{ margin: '4px 0' }}>แก้ข้อความไทยแล้ว อย่าลืมกด “แปล” เพื่ออัปเดตภาษาอังกฤษ · หัวกระดาษ โลโก้ ลายเซ็นใช้ชุดเดียวกับหนังสือเชิญ · แนวนอน A4</p>
           <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(thanks.ref ? { refNo: thanks.ref } : {})} occasion={tx.occasion} occasionEn={tx.occasionEn} message={tx.message} messageEn={tx.messageEn} /></div>
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion} occasionEn={tx.occasionEn} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
@@ -271,14 +297,14 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   )
 }
 
-function GiftRow({ g, ok, onClick, onThanks }: { g: DonorGift; ok: boolean; onClick: () => void; /** ออกใบโมทนาขอบพระคุณ (เฉพาะเงินถวาย ไม่ใช่เงินยืม) */ onThanks?: () => void }) {
+function GiftRow({ g, ok, onClick, onThanks, rno }: { /** เลขที่ใบรับเงินถวายที่ออกแล้ว */ rno?: string; g: DonorGift; ok: boolean; onClick: () => void; /** ออกใบโมทนาขอบพระคุณ (เฉพาะเงินถวาย ไม่ใช่เงินยืม) */ onThanks?: () => void }) {
   const k = kindInfo(g.kind)
   return (
     <div style={{ display: 'flex', alignItems: 'stretch', gap: 4 }}>
     <button type="button" onClick={onClick} style={{ flex: 1, minWidth: 0, display: 'flex', width: '100%', textAlign: 'left', gap: 8, alignItems: 'center', background: k.soft, borderLeft: `6px solid ${k.color}`, borderRadius: 10, padding: '6px 10px', margin: '4px 0', border: 0, borderLeftStyle: 'solid', borderLeftWidth: 6, borderLeftColor: k.color }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b>{fmtDate(g.date)}{g.time ? ` · ${g.time}` : ''}</b> <span className="small" style={{ background: k.color, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{g.kind === 'project' && g.project ? g.project : k.short}</span>{g.src === 'xlsx' && <span className="small muted"> · จากไฟล์เดิม</span>}
-        <br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
+        {rno && <><br /><small style={{ fontWeight: 700, color: '#14264a' }}>🧾 ใบรับเงินถวายเลขที่ {rno}</small></>}<br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
         {(g.src === 'live' || g.src === 'food') && <><br /><small style={{ fontWeight: 700, color: g.src === 'live' ? '#166534' : '#4b5563' }}>{g.src === 'live' ? '✓ รายรับจริง · นับในยอดเงินแล้ว (ที่หน้ารายรับ)' : 'รายงานอย่างเดียว · ไม่เข้ารายรับ'}</small></>}
         {g.src !== 'xlsx' && g.src !== 'live' && g.src !== 'food' && <><br /><small style={{ color: ok ? '#1b6b3a' : '#8a6a00' }}>{ok ? (g.kind === 'loan' ? '✓ อยู่ในหนี้ภายนอกแล้ว' : '✓ อยู่ในบัญชีรายรับแล้ว') : (g.kind === 'loan' ? 'ยังไม่อยู่ในหนี้ภายนอก' : 'ยังไม่พบในบัญชีรายรับ')}</small></>}
       </span>
