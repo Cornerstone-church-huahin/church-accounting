@@ -3,7 +3,9 @@ import ScaledPage from '../components/ScaledPage'
 import PdfTools from '../components/PdfTools'
 import Sheet from '../components/Sheet'
 import { useBalances } from '../lib/useBalances'
-import { useSettings } from '../lib/data'
+import { useSettings, useExpenseCats } from '../lib/data'
+import { makeExpenseGroup } from '../lib/catalog'
+import CatalogManager from '../components/CatalogManager'
 import { useRole } from '../lib/members'
 import { can } from '../lib/access'
 import { outLinesOf } from '../lib/report'
@@ -52,6 +54,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
   const { input } = useBalances(year)
   const role = useRole()
   const { settings, save } = useSettings()
+  const cats = useExpenseCats()
   const isAdmin = can(role, 'settings')
   const cfg = useMemo(() => settings.catPlan ?? [], [settings.catPlan])
   const [edit, setEdit] = useState<Record<string, number> | null>(null)
@@ -72,6 +75,13 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
     save({ catPlan: [...rows.map((r) => ({ id: r.id, name: r.name, plan: 0, keys: [] as string[], red: edit?.[r.id] ?? r.red }))] })
     setEdit(null)
   }
+  /** เพิ่ม/แก้ชื่อ/ลบ หมวดรายจ่ายจริงของแอป (ชุดเดียวกับหน้ารายจ่าย) — ไม่แก้รายการที่บันทึกไว้แล้ว */
+  const catOps = {
+    add: (name: string) => { const g = makeExpenseGroup(cats.list, name); if (typeof g === 'string') return { error: g }; return cats.put([g]) ? { id: g.id } : { error: 'สิทธิ์ของท่านเพิ่มไม่ได้' } },
+    rename: (id: string, cur: string) => { const n = prompt('แก้ชื่อหมวด (ชื่อเก่าในรายการที่บันทึกไว้แล้วจะแสดงตามชื่อใหม่ของหมวด)', cur)?.trim(); const x = cats.byId(id); if (n && x && n !== cur) cats.put([{ ...x, name: n }]) },
+    remove: (id: string, nm: string) => { const used = rows.find((r) => r.id === id)?.lines.length ?? 0; if (confirm(`ลบหมวด “${nm}” ?${used ? `\n(มีรายจ่ายปีนี้ ${used} รายการในหมวดนี้ — ยังอยู่ครบ แต่จะไปอยู่ใน “ยังไม่ระบุหมวด”)` : ''}`)) cats.remove(id) },
+  }
+  const catItems = rows.filter((r) => cats.list.some((c) => c.id === r.id)).map((r) => ({ id: r.id, name: r.name }))
   const colV = rows.map((r, i) => ({ n: i + 1, name: r.name, red: r.red, green: r.actual }))
   const cmax = Math.max(1, ...colV.map((x) => Math.max(x.red, x.green)))
   const chartBlock = (
@@ -115,6 +125,10 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
               <input id={`cr-${r.id}`} className="input" style={{ maxWidth: 110 }} inputMode="numeric" value={String((edit[r.id] ?? r.red) / 100)} onChange={(e) => setEdit({ ...edit, [r.id]: baht(e.target.value) })} />
               <span className="small">บาท</span>
             </div>))}
+          <div style={{ borderTop: '1px solid var(--line)', marginTop: 8, paddingTop: 6 }}>
+            <p className="small"><b>เพิ่ม / แก้ชื่อ / ลบ หมวด</b> — ชุดเดียวกับหมวดรายจ่ายในหน้ารายจ่าย เห็นหมวดซ้ำให้ลบหรือแก้ชื่อได้ที่นี่ (รายการที่บันทึกไว้แล้วไม่ถูกแก้)</p>
+            <CatalogManager bare noun="หมวดรายจ่าย" items={catItems} ops={catOps} />
+          </div>
           <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn--ghost" onClick={() => setEdit(Object.fromEntries(rows.map((r) => [r.id, DEFAULT_RED])))}>คืนค่าเริ่มต้น 30,000</button>
             <span className="grow" />
