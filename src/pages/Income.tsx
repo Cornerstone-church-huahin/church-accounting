@@ -4,7 +4,7 @@ import NoAccess from '../components/NoAccess'
 import MoneyInput from '../components/MoneyInput'
 import Sheet from '../components/Sheet'
 import { can } from '../lib/access'
-import { useAccounts, useChurchMembers, useIncome, useIncomeTypes, usePassbook } from '../lib/data'
+import { useAccounts, useChurchMembers, useIncomeBridged, inYearWindow, useIncomeTypes, usePassbook } from '../lib/data'
 import DonorField from '../components/DonorField'
 import { maskLabel } from '../lib/slipMask'
 import { renderMaskedSlip, type MaskBoxes } from '../lib/slipMaskRender'
@@ -28,7 +28,7 @@ export default function Income() {
 
 function IncomeList({ year }: { year: number }) {
   const role = useRole()
-  const inc = useIncome(year)
+  const inc = useIncomeBridged(year)
   const types = useIncomeTypes()
   const [month, setMonth] = useState(() => (yearOf(todayISO()) === year ? monthOf(todayISO()) : 0))
   const [edit, setEdit] = useState<IncomeEntry | 'new' | null>(null)
@@ -102,7 +102,7 @@ function IncomeList({ year }: { year: number }) {
 /** ค่าที่ระบบอ่านจากสลิปมาใส่ให้ล่วงหน้า (ผู้ใช้ตรวจแล้วกดยืนยัน) */
 export interface SlipInit { date?: string; time?: string; amount?: number; ref?: string; note?: string; typeId?: string; /** รหัสสมาชิกที่อ่านจากหัวแชต */ memberNo?: string; /** ข้อมูลอ่านจากสลิป/หัวแชตสำหรับจับคู่ผู้ถวายกับทะเบียน */ hint?: DonorHint; /** กรอบปิดชื่อ/คิวอาร์ที่ระบบหาให้ (ใช้สร้างรูปแชร์ตอนบันทึก) */ boxes?: MaskBoxes | null; file: File }
 
-export function IncomeForm({ year, entry, onClose, inc, defaultDate, preset, init, onSaved }: { year: number; entry: IncomeEntry | null; onClose: () => void; inc: ReturnType<typeof useIncome>; defaultDate?: string; preset?: 'manual' | 'slip'; init?: SlipInit; onSaved?: (date: string) => void }) {
+export function IncomeForm({ year, entry, onClose, inc, defaultDate, preset, init, onSaved }: { year: number; entry: IncomeEntry | null; onClose: () => void; inc: ReturnType<typeof useIncomeBridged>; defaultDate?: string; preset?: 'manual' | 'slip'; init?: SlipInit; onSaved?: (date: string) => void }) {
   const types = useIncomeTypes()
   const accounts = useAccounts()
   const active = types.list.filter((t) => t.active || t.id === entry?.typeId)
@@ -126,7 +126,7 @@ export function IncomeForm({ year, entry, onClose, inc, defaultDate, preset, ini
   const [note, setNote] = useState(entry?.note ?? init?.note ?? '')
   const [err, setErr] = useState('')
   const save = async () => {
-    if (yearOf(date) !== year) return setErr(`วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`)
+    if (!inYearWindow(date, year)) return setErr(`วันที่ต้องอยู่ในปี ${year + 543} หรือสัปดาห์ท้ายปีก่อนที่คร่อมเข้ามา (22–31 ธ.ค.)`)
     if (typeId === UNSORTED && method === 'cash') return setErr('เงินสดต้องเลือกประเภทถวาย (เลือก “โอน (ไม่แจ้งวัตถุประสงค์)” ได้เฉพาะเงินโอน)')
     if (!amount || amount <= 0) return setErr('ใส่จำนวนเงินมากกว่า 0')
     if (method === 'transfer' && ref.trim()) {
