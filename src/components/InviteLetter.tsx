@@ -999,7 +999,7 @@ export function ThanksPaper({ paperRef, lang, donor, amount, date, refNo, occasi
         <div style={{ display: 'flex', gap: 28, justifyContent: 'center', margin: '4px 0' }}>
           <div>{bi('จำนวนเงิน', 'Amount', 17, 13)}<div style={{ fontSize: 30, fontWeight: 800, color: navy }}>{baht} {th ? 'บาท' : 'THB'}</div></div>
           <div>{bi('วันที่ถวาย', 'Date', 17, 13)}<div style={{ fontSize: 24, fontWeight: 700 }}>{th ? letterDate(date) : enDate(date)}</div>{th && en && <div style={{ fontSize: 15, color: blue }}>{enDate(date)}</div>}</div>
-          {refNo && <div>{bi('เลขที่รายการ', 'Ref. No.', 17, 13)}<div style={{ fontSize: 20, fontWeight: 700 }}>{refNo}</div></div>}
+          {refNo && <div>{bi('เลขที่ใบ', 'Receipt No.', 17, 13)}<div style={{ fontSize: 20, fontWeight: 700 }}>{refNo}</div></div>}
         </div>
         <div style={{ margin: '6px 0' }}>
           {bi('วัตถุประสงค์', 'Purpose', 17, 13)}
