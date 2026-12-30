@@ -1,5 +1,5 @@
 import type { OutLine } from './report'
-import type { PlanCfg } from './types'
+import type { ExpenseCat, PlanCfg } from './types'
 
 /** หมวดรายจ่ายตามตารางงบประมาณ (หน้า “แยกประเภท”) — แสดงผล/ทดสอบเท่านั้น ไม่มีผลกับยอดเงินจริง */
 /** งบสมมติตั้งต้นต่อหมวด = 50,000 บาท (เก็บเป็นสตางค์) */
@@ -32,6 +32,24 @@ export function planRows(lines: OutLine[], cfg: PlanCfg[] = DEFAULT_PLAN_CFG): P
   for (const l of lines) {
     const c = catOf(`${l.catLabel} ${l.desc}`, cfg)
     const r = rows.find((x) => x.id === (c?.id ?? OTHER_ID))!
+    r.actual += l.amount; r.lines.push(l)
+  }
+  return rows
+}
+
+export interface GroupRow { id: string; name: string; red: number; actual: number; lines: OutLine[] }
+/**
+ * แยกประเภท = หมวดรายจ่ายจริงของแอป (ExpenseCat หมวดหลักที่ใช้งาน) — ชื่อและหมวดตรงกับตอนบันทึกรายจ่ายเสมอ
+ * green(actual) = รายจ่ายจริงของช่วงในหมวดนั้น (เฉพาะรายการที่บันทึกไว้แล้ว ไม่แก้ย้อนหลัง) · red = ค่าที่ตั้งไว้ (ตั้งต้น 30,000)
+ * รายการที่ไม่อยู่ในหมวดหลักใด ๆ (เช่น ค่าน้ำมัน/ยังไม่ระบุหมวด) แสดงเป็นแถวของตัวเองท้ายตาราง
+ */
+export function groupPlanRows(lines: OutLine[], cats: ExpenseCat[], cfg: PlanCfg[]): GroupRow[] {
+  const groups = cats.filter((c) => c.kind === 'group' && c.active && !/ผ่านบัญชี/.test(c.name)).sort((a, b) => a.order - b.order)
+  const red = (id: string) => cfg.find((c) => c.id === id)?.red ?? DEFAULT_RED
+  const rows: GroupRow[] = groups.map((g) => ({ id: g.id, name: g.name, red: red(g.id), actual: 0, lines: [] }))
+  for (const l of lines) {
+    let r = rows.find((x) => x.id === l.catKey)
+    if (!r) { r = { id: l.catKey, name: l.catLabel, red: red(l.catKey), actual: 0, lines: [] }; rows.push(r) }
     r.actual += l.amount; r.lines.push(l)
   }
   return rows
