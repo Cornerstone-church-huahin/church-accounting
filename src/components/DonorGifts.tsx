@@ -7,6 +7,10 @@ import PdfTools from './PdfTools'
 import { ThanksPaper, thanksDefaults, defaultCfg, DEFAULT_PURPOSES, DEFAULT_PREFIXES, type ReceiptLang } from './InviteLetter'
 import { translateLines } from '../lib/translate'
 import { knownThaiToEn, hasThai } from '../lib/receiptEn'
+import { buildPagesPdf, buildPageImage, saveBlob, shareBlob } from '../lib/pdf'
+import { loadAttachment } from '../lib/imageExport'
+import { getSync, putBinary } from '../lib/sync'
+import { cacheImage } from '../lib/imageCache'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
@@ -53,6 +57,8 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [dn, setDn] = useState('')
   const [pfset, setPfset] = useState<{ th: string; en: string }[] | null>(null)
   const [savedDef, setSavedDef] = useState(false)
+  const [rcBusy, setRcBusy] = useState(false)
+  const [rcDone, setRcDone] = useState('')
   const [pick, setPick] = useState('')
   const [pset, setPset] = useState<{ th: string; en: string }[] | null>(null)
   const [sg, setSg] = useState({ name: '', role: '', contact: '' })
@@ -70,6 +76,25 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     const next = String((used.length ? Math.max(...used) : 1000) + 1)
     return members.put([{ ...m, code: next, updated: 0 }]) ? next : c
   }
+  /** ทำใบเป็น PDF + รูป เก็บใน repo ข้อมูลส่วนตัว แล้วผูกกับรายการถวาย (เปิดดูได้ในหน้ารายละเอียดการถวาย) */
+  const saveReceipt = async () => {
+    const el = thanksRef.current, g = thanks
+    const rec = g ? rcpts.find((r) => r.id === `rcpt-${g.id}`) : undefined
+    if (!el || !g || !rec) return
+    setRcBusy(true); setRcDone('')
+    try {
+      const pdf = await buildPagesPdf([{ el, landscape: true }])
+      if (!pdf) throw new Error('สร้างไฟล์ PDF ไม่สำเร็จ')
+      const pdfBuf = await (pdf.output('blob') as Blob).arrayBuffer()
+      const imgBuf = await (await buildPageImage(el, 1123)).arrayBuffer()
+      const base = `attachments/receipts/${rec.rno ?? g.id}-${Date.now().toString(36)}`
+      const cfg = getSync()
+      if (cfg) { await putBinary(cfg, `${base}.pdf`, pdfBuf, 'ใบสำคัญรับเงินถวาย'); await putBinary(cfg, `${base}.png`, imgBuf, 'ใบสำคัญรับเงินถวาย') }
+      await cacheImage(`${base}.png`, imgBuf, 'image/png'); await cacheImage(`${base}.pdf`, pdfBuf, 'application/pdf')
+      if (!store.put([{ ...rec, rfiles: { pdf: `${base}.pdf`, img: `${base}.png`, at: Date.now() }, updated: 0 }])) throw new Error('ไม่มีสิทธิ์บันทึก')
+      setRcDone('✅ บันทึกใบนี้ไว้กับรายการถวายแล้ว — เปิดดู/ดาวน์โหลด/แชร์ได้ที่หน้ารายละเอียดการถวาย')
+    } catch (e) { setRcDone(`บันทึกไม่สำเร็จ: ${e instanceof Error ? e.message : 'ลองใหม่'}`) } finally { setRcBusy(false) }
+  }
   const openThanks = (g0: DonorGift) => {
     let g = g0
     const real = ensureCode(g0.code)
@@ -81,7 +106,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
       const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
       store.put([{ id: `rcpt-${g0.id}`, updated: 0, code: real, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
     }
-    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setPick(''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setRcDone(''); setPick(''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
   }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
@@ -284,6 +309,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           {view.src === 'live' && <p className="small" style={{ color: '#166534', fontWeight: 700 }}>✓ รายรับจริง · นับในยอดเงินแล้ว (แก้ที่หน้ารายรับ)</p>}
           <h4 style={{ margin: '8px 0 4px' }}>🧾 สลิป / หลักฐาน</h4>
           {view.photos?.length ? view.photos.map((p) => <div key={p.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginBottom: 6 }}><StoredImage path={p.path} alt={`สลิป ${p.name}`} /></div>) : <p className="empty">ไม่มีรูปแนบ (แนบได้ที่หน้ารายรับ แตะแถวนั้นในใบบันทึกการถวาย)</p>}
+          {(() => { const rec = rcpts.find((r) => r.id === `rcpt-${view.id}`); return rec?.rfiles && rec.rno ? <><h4 style={{ margin: '8px 0 4px' }}>🧾 ใบสำคัญรับเงินถวายที่บันทึกไว้ · {rec.rno}</h4><ReceiptFiles rno={rec.rno} files={rec.rfiles} /></> : null })()}
           {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { openThanks(view); setView(null) }}>🧾 ใบสำคัญรับเงินถวาย (PDF)</button>}
         </Sheet>
       )}
@@ -344,6 +370,8 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
             <button type="button" className="btn btn--ghost" onClick={() => setPset([...pset, { th: '', en: '' }])}>＋ เพิ่มหัวข้อ</button>
             <button type="button" className="btn btn--block" onClick={() => { const list = pset.filter((x) => x.th.trim()); if (letterCfg.put([{ ...cfgNow, id: 'settings', updated: Date.now(), purposes: list }])) { setPick(''); setPset(null) } }}>บันทึก</button>
           </Sheet>}
+          <button type="button" className="btn btn--gold btn--block" disabled={rcBusy} onClick={() => void saveReceipt()}>{rcBusy ? 'กำลังบันทึก…' : '💾 บันทึกใบนี้ไว้กับรายการถวาย'}</button>
+          {rcDone && <p className="small" role="status" style={{ margin: '2px 0', fontWeight: 700, color: rcDone.startsWith('✅') ? '#1b7a3a' : '#a4262c' }}>{rcDone}</p>}
           <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
           <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={txLang === 'en' && prefixes[Number(pfPick)] ? `${prefixes[Number(pfPick)]?.en ?? ''} ${dn}`.trim() : `${pfPick !== '' ? `${prefixes[Number(pfPick)]?.th ?? ''} ` : ''}${dn}`} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (purposes[Number(pick)]?.th ?? '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (purposes[Number(pick)]?.en ?? '')} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
@@ -453,5 +481,29 @@ function ImportPaste({ onClose, onRun }: { onClose: () => void; onRun: (r: Retur
       {r && (r.ok ? <p className="small">อ่านได้ {r.data.gifts.length} รายการ รวม {fmtBaht(r.data.gifts.reduce((a, g) => a + g.amount, 0))} บาท · ผู้ถวายภายนอก {r.data.exts.length}</p> : <p className="note" role="alert">{r.error}</p>)}
       <button type="button" className="btn btn--gold" disabled={!r || !r.ok} onClick={() => r && onRun(r)}>ตรวจและนำเข้า…</button>
     </Sheet>
+  )
+}
+
+/** ไฟล์ใบสำคัญรับเงินถวายที่บันทึกไว้ — ดูรูป เปิด PDF ดาวน์โหลด แชร์ */
+function ReceiptFiles({ rno, files }: { rno: string; files: { pdf: string; img: string } }) {
+  const [msg, setMsg] = useState('')
+  const act = async (kind: 'pdf' | 'img', what: 'open' | 'dl' | 'share') => {
+    try {
+      const b = await loadAttachment(kind === 'pdf' ? files.pdf : files.img)
+      const blob = new Blob([b], { type: kind === 'pdf' ? 'application/pdf' : 'image/png' })
+      const name = `${rno}.${kind === 'pdf' ? 'pdf' : 'png'}`
+      if (what === 'dl') saveBlob(blob, name)
+      else if (what === 'open') { const u = URL.createObjectURL(blob); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000) }
+      else if ((await shareBlob(blob, name, `ใบสำคัญรับเงินถวาย ${rno}`)) === 'unsupported') { saveBlob(blob, name); setMsg('เครื่องนี้แชร์ไฟล์โดยตรงไม่ได้ — ดาวน์โหลดให้แทนแล้ว') }
+    } catch (e) { setMsg(e instanceof Error ? e.message : 'เปิดไฟล์ไม่สำเร็จ') }
+  }
+  const B = ({ k, w, t }: { k: 'pdf' | 'img'; w: 'open' | 'dl' | 'share'; t: string }) => <button type="button" className="btn btn--ghost" onClick={() => void act(k, w)}>{t}</button>
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, margin: '6px 0' }}>
+      <StoredImage path={files.img} alt={`ใบสำคัญรับเงินถวาย ${rno}`} />
+      <p className="small" style={{ margin: '4px 0' }}>ไฟล์ PDF: <B k="pdf" w="open" t="เปิด" /> <B k="pdf" w="dl" t="ดาวน์โหลด" /> <B k="pdf" w="share" t="แชร์" /></p>
+      <p className="small" style={{ margin: '4px 0' }}>รูปภาพ: <B k="img" w="open" t="เปิด" /> <B k="img" w="dl" t="ดาวน์โหลด" /> <B k="img" w="share" t="แชร์" /></p>
+      {msg && <p className="small" role="status" style={{ color: '#a4262c' }}>{msg}</p>}
+    </div>
   )
 }
