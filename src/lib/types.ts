@@ -659,6 +659,8 @@ export interface RegionPay extends SharedItem {
   legacyPaid?: boolean
   /** ยอดรวมช่วงยาว: สิ้นสุดเดือน (YYYY-MM) */
   toYm?: string
+  /** รายจ่ายที่สร้างจากการบันทึกจ่ายส่งภาค (ลบรายจ่าย = เดือนนี้กลับเป็นยังไม่ส่ง) · ผู้สำรองจ่าย */
+  expId?: string; advBy?: string
   /** รายการตั้งค่าบัญชีภาค 7 (id = region7-cfg) */
   bank?: string; accName?: string; accNo?: string
 }
