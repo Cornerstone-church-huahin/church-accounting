@@ -16,8 +16,8 @@ import { compressImage } from '../lib/image'
 import { cacheImage } from '../lib/imageCache'
 import { getSync, putBinary } from '../lib/sync'
 
-/** สีประจำคน (พื้นอ่อน + แถบซ้ายเข้ม) — คนที่มีหลายรายการ */
-const TONES = [['#e7f0ff', '#2f6fdd'], ['#fff0dc', '#e08a1e'], ['#e6f6ea', '#2e9d52'], ['#f5e8fb', '#9b4fc7'], ['#fde8e8', '#d64545'], ['#e3f5f7', '#1a98a8']]
+/** สีประจำคน (พื้นอ่อน + แถบซ้ายเข้ม) — ทุกคนที่มีชื่อได้สีของตัวเอง ไม่ซ้ำกัน (ซ้ำสีเมื่อมีเกิน 12 คนในสัปดาห์เดียว) */
+const TONES = [['#e7f0ff', '#2f6fdd'], ['#fff0dc', '#e08a1e'], ['#e6f6ea', '#2e9d52'], ['#f5e8fb', '#9b4fc7'], ['#fde8e8', '#d64545'], ['#e3f5f7', '#1a98a8'], ['#fff9c4', '#c9a400'], ['#fce4ec', '#d81b60'], ['#e8eaf6', '#3949ab'], ['#efebe9', '#8d6e63'], ['#f1f8e9', '#7cb342'], ['#e0f2f1', '#00796b']]
 const DONE_BG = '#e9f7ee'
 /** กล่องสรุป “ต้องคืนผู้สำรองจ่าย” — ปิดไว้ก่อน (ผู้สำรองจ่ายไม่กระทบยอดต้องเบิก) */
 const SHOW_ADV_TOTALS = false
@@ -159,12 +159,12 @@ export default function WithdrawPrep({ year }: { year: number }) {
           <tbody>
             {rows.map((r, i) => {
               const it = r.item
-              const [bg, bar] = r.multi ? TONES[r.g % TONES.length] : ['', '']
-              const st: React.CSSProperties = it.done ? { background: DONE_BG } : r.multi ? { background: bg } : { background: '#fff' }
+              const [bg, bar] = r.g >= 0 ? TONES[r.g % TONES.length] : ['', '']
+              const st: React.CSSProperties = it.done ? { background: DONE_BG } : r.g >= 0 ? { background: bg } : { background: '#fff' }
               const canMark = canPay && !!it.id && it.kind !== 'loan'
               return (
                 <tr key={i} style={st} data-done={it.done ? '1' : undefined}>
-                  <td style={{ textAlign: 'center', ...(r.multi ? { borderLeft: `5px solid ${bar}` } : {}) }}>{i + 1}</td>
+                  <td style={{ textAlign: 'center', ...(r.g >= 0 ? { borderLeft: `5px solid ${bar}` } : {}) }}>{i + 1}</td>
                   <td onClick={canMark && it.person && !it.done ? () => openAdv(it.person) : undefined} style={canMark && it.person && !it.done ? { cursor: 'pointer' } : undefined} title={canMark && it.person && !it.done ? 'แตะเพื่อบันทึก/แก้ผู้สำรองจ่าย' : undefined}>{it.person && <b>{it.person} — </b>}{it.desc}{it.advBy && <><br /><small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.advBy} สำรองจ่ายให้ก่อน</small></>}</td>
                   <td style={{ textAlign: 'center' }}>
                     {it.kind === 'loan' ? <span className="muted">ให้ยืม</span> : it.done
@@ -174,7 +174,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
                         : <b style={{ color: '#b25e00', fontSize: 13 }}>⏳ รอเบิก</b>}</div>}
                   </td>
                   <td className="num" style={it.done ? { color: '#1b6b3a' } : undefined}><b>{fmtBaht(it.amount)}</b>{it.done && <> ✓</>}</td>
-                  {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
+                  {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.g >= 0 ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
                 </tr>)
             })}
             {rows.length === 0 && <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>สัปดาห์นี้ไม่มีรายการเงินหมุนเวียนที่ต้องเบิก</td></tr>}
