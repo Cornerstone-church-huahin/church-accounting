@@ -13,6 +13,7 @@ import QuotaMeter from '../components/QuotaMeter'
 import TimeMachine from '../components/TimeMachine'
 import { DEFAULT_REPO, deleteFile, fileAt, fileHistory, getSync, listDir, saveSync, testSync } from '../lib/sync'
 import InstallApp from '../components/InstallApp'
+import NameSnapshotCard from '../components/NameSnapshotCard'
 import { WORK_LEVELS, workLevelHelp, WORK_LEVEL_LABEL, workLevelOf, type Member, type WorkLevel } from '../lib/access'
 import { buildInstallOnlyMessage, buildInviteMessage, installUrlOf } from '../lib/inviteMessage'
 import { DEFAULT_MODEL, getGemini, publishSharedGemini, refreshSharedGemini, saveGemini, testGemini } from '../lib/gemini'
@@ -45,6 +46,7 @@ export default function Settings() {
       {can(role, 'settings') && <OpeningCard />}
       {can(role, 'settings') && <Types />}
       {can(role, 'settings') && <ExpenseCatsCard />}
+      {can(role, 'settings') && <NameSnapshotCard />}
       {can(role, 'settings') && <DataClean />}
       {role === 'admin' && !!cfg && <Fold id="h-tm" title={<>⏪ ย้อนข้อมูลกลับไปวันก่อนหน้า (7 วัน)</>}><TimeMachine /></Fold>}
       <Fold id="h-inst" title="📲 ติดตั้งเป็นแอป"><InstallApp /></Fold>
