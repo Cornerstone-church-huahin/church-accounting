@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import PassBox from '../components/PassBox'
 import { Link } from 'react-router-dom'
 import { can } from '../lib/access'
-import { useLoans, useChurchMembers, usePassbook, useIncome, useIncomeTypes, useRounds, useSettings, useSheetFiles } from '../lib/data'
+import { useLoans, useChurchMembers, usePassbook, useIncomeBridged, inYearWindow, useIncomeTypes, useRounds, useSettings, useSheetFiles } from '../lib/data'
 import { roundTotal } from '../lib/ledger'
 import { computeLedger, rangeOf } from '../lib/weekLedger'
 import LedgerTable from '../components/LedgerTable'
@@ -49,7 +49,7 @@ const byDateDesc = (a: IncomeEntry, b: IncomeEntry) => (a.date < b.date ? 1 : a.
 /** โหมด "รับ": ช่อง 1 บันทึกด้วยมือ · 2 บันทึกสลิป · 3 ใบบันทึกการถวาย → รวมเป็นใบสรุปรายสัปดาห์ (4) ใบเดียว */
 export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; /** หน้ากองทุน: ใบรายเดือน “YYYY-MM” (แทนรายสัปดาห์) */ month?: string; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบบันทึกการถวายรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: รับของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) */ fund?: FundScope }) {
   const role = useRole()
-  const inc = useIncome(year)
+  const inc = useIncomeBridged(year)
   const passbook = usePassbook(year)
   const rounds = useRounds(year)
   const types = useIncomeTypes()
@@ -228,7 +228,7 @@ export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar,
       {scanFiles && <IncomeScan files={scanFiles} from={addDays(sunday, -6)} to={sunday} sunday={sunday} year={year} types={scopeTypes} existing={inc.items} onClose={() => setScanFiles(null)} onSave={(es) => { const ok = putInc(es); if (ok) goWeek(es[0].date); return ok }} />}
       {viewAtt && <AttachViewer title={`${viewAtt.note || fmtDate(viewAtt.date)} · ${fmtBaht(viewAtt.amount)} บาท`} files={[...(viewAtt.slip ? [viewAtt.slip] : []), ...(viewAtt.photos ?? [])]} onClose={() => setViewAtt(null)} />}
       {rowEdit && <IncomeRowEditor fundItems={fund?.inItems} itemOps={fund?.inOps} subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onUpload={canWrite ? uploadPic : undefined} onDropPhoto={(p) => void dropFile(p)} onManage={incomeOps} noteMode={!!fid} entry={rowEdit.entry} types={scopeTypes} defaultDate={(() => { const t = todayISO(); if (month) return t.startsWith(month) ? t : `${month}-01`; return sheetSunday(t) === sunday ? t : sunday })()} onClose={() => setRowEdit(null)} onDelete={delEntry}
-        onSave={(e) => { if (yearOf(e.date) !== year) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!putInc([e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; goWeek(e.date); return null }} />}
+        onSave={(e) => { if (!inYearWindow(e.date, year)) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!putInc([e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; goWeek(e.date); return null }} />}
 
       {!fid && !compact && <div className="subtabs no-print" role="tablist" aria-label="ช่องบันทึกเงินรับ">
         <button type="button" role="tab" aria-selected={sub === 'manual'} className={sub === 'manual' ? 'on' : ''} onClick={() => setSub('manual')}><i className="dot">1</i><span>บันทึกด้วยมือ{manual.length ? ` (${manual.length})` : ''}</span></button>
@@ -329,7 +329,7 @@ export default function Receive({ month, year, fund, view, weekCtl, hideWeekBar,
 
 
 /** แนบสลิป: เลือกรูป → ระบบอ่านในเครื่อง → ใส่ค่าให้ในฟอร์ม → ตรวจและยืนยัน */
-function SlipFlow({ year, inc, initialFile, onClose, onSaved }: { year: number; initialFile?: File; inc: ReturnType<typeof useIncome>; onClose: () => void; onSaved?: (date: string) => void }) {
+function SlipFlow({ year, inc, initialFile, onClose, onSaved }: { year: number; initialFile?: File; inc: ReturnType<typeof useIncomeBridged>; onClose: () => void; onSaved?: (date: string) => void }) {
   const types = useIncomeTypes()
   const [stage, setStage] = useState<'pick' | 'read' | 'confirm'>('pick')
   const [pct, setPct] = useState(0)

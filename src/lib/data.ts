@@ -326,3 +326,27 @@ export const useMediaLines = () => useSharedStore<MediaLine>({ localKey: k('medi
 export const useMediaJobs = () => useSharedStore<MediaJob>({ localKey: k('media-jobs'), file: 'media-jobs.json', label: 'แผนงานมีเดีย', writeCheck: workWriter(13, 'detail') })
 export const useGraveAdvances = () => useSharedStore<GraveAdvance>({ localKey: k('grave-advances'), file: 'grave-advances.json', label: 'ผู้สำรองจ่ายงานสุสาน', writeCheck: writeWork5 })
 export const useGravePays = () => useSharedStore<GravePay>({ localKey: k('grave-pays'), file: 'grave-pays.json', label: 'การชำระค่าสุสาน', writeCheck: writeWork5 })
+
+/** วันที่อยู่ในปีบัญชีนี้ หรือในสัปดาห์ท้ายปีก่อนที่คร่อมเข้ามา (22 ธ.ค.–31 ธ.ค. ของปีก่อน) */
+export const inYearWindow = (date: string, year: number): boolean => { const y = Number(date.slice(0, 4)); return y === year || (y === year - 1 && date >= `${year - 1}-12-22`) }
+
+type Bridged = { id: string; date: string; deleted?: boolean }
+type BStore<T> = { items: T[]; all: T[]; put: (xs: T[]) => boolean; remove: (id: string) => boolean }
+/**
+ * สัปดาห์ที่คร่อมปี (28 ธ.ค.–3 ม.ค.) เปิดอยู่ในปีใหม่: รวมรายการท้ายปีก่อนเข้ามาแสดง และเวลาบันทึก/ลบ
+ * ส่งเข้าไฟล์ของปีตามวันที่จริงของรายการ (วันที่ธันวาคมอยู่ไฟล์ปีเก่า → ยอดสิ้นปีเก่าถูกต้อง)
+ */
+function bridge<T extends Bridged>(year: number, cur: BStore<T>, prev: BStore<T>): BStore<T> {
+  const from = `${year - 1}-12-22`
+  const items = [...cur.items, ...prev.items.filter((x) => x.date >= from)]
+  const put = (xs: T[]): boolean => {
+    const toPrev = xs.filter((x) => Number(x.date.slice(0, 4)) < year), toCur = xs.filter((x) => Number(x.date.slice(0, 4)) >= year)
+    for (const x of toPrev) if (cur.all.some((y) => y.id === x.id && !y.deleted)) cur.remove(x.id)
+    for (const x of toCur) if (prev.all.some((y) => y.id === x.id && !y.deleted)) prev.remove(x.id)
+    return (!toCur.length || cur.put(toCur)) && (!toPrev.length || prev.put(toPrev))
+  }
+  const remove = (id: string): boolean => (prev.items.some((y) => y.id === id) ? prev.remove(id) : cur.remove(id))
+  return { items, all: cur.all, put, remove }
+}
+export const useIncomeBridged = (year: number) => { const cur = useIncome(year), prev = useIncome(year - 1); return { ...cur, ...bridge(year, cur, prev) } }
+export const useExpensesBridged = (year: number) => { const cur = useExpenses(year), prev = useExpenses(year - 1); return { ...cur, ...bridge(year, cur, prev) } }

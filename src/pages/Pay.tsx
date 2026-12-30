@@ -16,7 +16,7 @@ import StoredImage, { LocalImage } from '../components/StoredImage'
 import { can, canSeeBalances } from '../lib/access'
 import { maskExpenses, maskPending } from '../lib/maskPay'
 import { useFuelExpenses } from '../lib/useFuelExpenses'
-import { useFundDeposits, usePassbook, useBudgetEntries, useBudgetLines, useExpenseCats, useExpenses, useFuelPaid, useFunds, useLoans, useIncomeTypes, useIncome, useRounds, useSettings, useVouchers } from '../lib/data'
+import { useFundDeposits, usePassbook, useBudgetEntries, useBudgetLines, useExpenseCats, useExpenses, useExpensesBridged, inYearWindow, useFuelPaid, useFunds, useLoans, useIncomeTypes, useIncome, useRounds, useSettings, useVouchers } from '../lib/data'
 import { ensureGemini, getGemini, readBill } from '../lib/gemini'
 import { compressImage } from '../lib/image'
 import { readSlip } from '../lib/slipOcr'
@@ -57,7 +57,7 @@ const byDateDesc = (a: ExpenseEntry, b: ExpenseEntry) => (effDate(a) < effDate(b
 /** โหมด "จ่าย": 1 บันทึกด้วยมือ · 2 วางบิล · 3 สำรองจ่าย · 4 รวมจ่าย (หักลบกับรายรับในแท็บสรุป) */
 export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, compact, fourTools }: { /** แถบไอคอนเล็ก 4 ปุ่มใต้ใบ (หน้ากองทุน) */ fourTools?: boolean; /** หน้ากองทุน: ใบรายเดือน “YYYY-MM” (แทนรายสัปดาห์) */ month?: string; year: number; /** หน้า “บันทึก”: แสดงเฉพาะแผ่นใบ + แถบเครื่องมือเล็ก (ไม่มีสแกน รายการใต้ใบ ช่องบันทึก 1–4) */ compact?: boolean; /** หน้า “บันทึก” (รับ+จ่ายในหน้าเดียว): ใช้สัปดาห์ร่วมกัน + ซ่อนแถบสัปดาห์ของตัวเอง */ weekCtl?: { sunday: string; set: (s: string) => void }; hideWeekBar?: boolean; /** ดูอย่างเดียว: แสดงเฉพาะใบเบิก-จ่ายเงินสดรายสัปดาห์ (ย้อนดูได้) ไม่มีปุ่มแก้ไข/โหมดอื่น */ view?: boolean; /** หน้ากองทุน: จ่ายของกองทุนนี้เท่านั้น (แยกจากบัญชีหมุนเวียนโดยสิ้นเชิง) — balance = ยอดคงเหลือกองทุน */ fund?: FundScope }) {
   const role = useRole()
-  const expRaw = useExpenses(year)
+  const expRaw = useExpensesBridged(year)
   const fuelItems = useFuelExpenses(year) // ค่าน้ำมันรถส่วนตัวที่ระบบคำนวณให้ (ค้างจ่าย/รอคืนเงิน) — แก้ไม่ได้ ทำได้แค่กดจ่ายคืนแล้ว
   const fuelPaid = useFuelPaid()
   const subsOn = !!fund?.subs?.length
@@ -268,7 +268,7 @@ export default function Pay({ month, year, fund, view, weekCtl, hideWeekBar, com
       {viewer && <AttachViewer title={viewer.title} files={viewer.files} onClose={() => setViewer(null)} />}
       {scanFiles && <VoucherScan files={scanFiles} from={addDays(sunday, -6)} to={sunday} sunday={sunday} year={year} cats={cats.list} existing={all} fundId={fid} onClose={() => setScanFiles(null)} onSave={(es) => { const ok = exp.put(es); if (ok) { const w = sheetSunday(es[0].date); if (sundays.includes(w)) setSunday(w) } return ok }} />}
       {rowEdit && <ExpenseRowEditor fundItems={fund?.outItems} subs={fund?.pickSubs ?? fund?.subs} acts={fund?.acts} subOps={fund?.subOps} subsOnly={fund?.subsOnly} defaultSub={fcat === 'all' ? (fund?.subs?.[0]?.id ?? '') : fcat} onManage={fund ? fund.outOps : expOps} onUpload={uploadPic} onDropFile={(p) => void dropFile(p)} entry={rowEdit.entry} cats={cats.list} defaultDate={weekDefaultDate} onClose={() => setRowEdit(null)} onDelete={del}
-        onSave={(e) => { if (yearOf(e.date) !== year) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!exp.put([fid ? { ...e, fundId: fid } : e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; const w = sheetSunday(e.date); if (sundays.includes(w)) setSunday(w); return null }} />}
+        onSave={(e) => { if (!inYearWindow(e.date, year)) return `วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!exp.put([fid ? { ...e, fundId: fid } : e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; const w = sheetSunday(e.date); if (sundays.includes(w)) setSunday(w); return null }} />}
       {!fid && !compact && <div className="subtabs subtabs--out no-print" role="tablist" aria-label="ช่องบันทึกรายจ่าย">
         {tab('manual', 1, 'บันทึกด้วยมือ', of('manual').length)}
         {tab('bill', 2, 'วางบิล', of('bill').length)}
@@ -349,11 +349,11 @@ function ExpenseForm({ year, fundId, entry, channel, exp, onClose, init, onDropF
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const save = async () => {
-    if (yearOf(date) !== year) return setErr(`วันที่ต้องอยู่ในปี ${year + 543} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`)
+    if (!inYearWindow(date, year)) return setErr(`วันที่ต้องอยู่ในปี ${year + 543} หรือสัปดาห์ท้ายปีก่อนที่คร่อมเข้ามา (22–31 ธ.ค.)`)
     if (!amount || amount <= 0) return setErr('ใส่จำนวนเงินมากกว่า 0')
     const name = desc.trim() || (catId ? cats.byId(catId)?.name ?? '' : '')
     if (!name) return setErr('เลือกหมวดรายจ่ายหรือพิมพ์ชื่อรายการ')
-    if (status === 'paid' && yearOf(paidDate) !== year && channel !== 'manual') return setErr(`วันที่จ่ายต้องอยู่ในปี ${year + 543}`)
+    if (status === 'paid' && !inYearWindow(paidDate, year) && channel !== 'manual') return setErr(`วันที่จ่ายต้องอยู่ในปี ${year + 543}`)
     const files = [...kept]
     if (picks.length) {
       const cfg = getSync()
