@@ -79,7 +79,7 @@ export default function CategoryPlan({ year, onBack }: { year: number; onBack?: 
     const tithe = (items: { typeId: string; amount: number; deleted?: boolean }[]) => items.filter((x) => x.typeId === 'tt1' && !x.deleted).reduce((a, x) => a + x.amount, 0)
     const t = tithe(incPrev.items) || tithe(incNow.items)
     const est = { ...e.est }
-    if (t > 0) for (const c of cats.list) if (c.kind === 'group' && c.active && c.name.trim() === 'สิบลด') est[c.id] = Math.ceil(regionShare(t) / 100000) * 100000
+    if (t > 0) for (const c of cats.list) if (c.kind === 'group' && c.active && /^สิบลด/.test(c.name.trim())) est[c.id] = Math.ceil(regionShare(t) / 100000) * 100000
     return { ...e, est, before }
   }, [input, start, cfg, incPrev.items, incNow.items, cats.list])
   /** แท่งเขียว = รายจ่ายจริงตั้งแต่วันเริ่มนับถึงสิ้นปีที่ดู (ยังไม่มีรายจ่ายหลังวันเริ่ม = 0) */
