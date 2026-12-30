@@ -117,7 +117,7 @@ export function letterText(l: Draft, c: Cfg): string {
 }
 
 /** หน้า A4: หัวจดหมาย (โลโก้ + ข้อความ) บน · เนื้อหากลาง · ลงนามขวา · ข้อมูลติดต่อล็อกท้ายกระดาษ */
-function Paper({ l, c, paperRef, internal, crop, en }: { /** ฉบับภาษาอังกฤษ: ป้ายหัวข้อ/วันที่เป็นอังกฤษ */ en?: boolean; l: Draft; c: Cfg; paperRef: React.Ref<HTMLDivElement>; internal?: boolean; /** โหมดแบ่งจอ: แสดงตั้งแต่ เรื่อง/เรียน จนถึงลายเซ็น ย่อให้พอดีกล่อง */ crop?: boolean }) {
+function Paper({ l, c, paperRef, internal, crop, en, noRef }: { /** ซ่อนบรรทัด “ที่ …” (ใบโมทนาไม่มีเลขที่) */ noRef?: boolean; /** ฉบับภาษาอังกฤษ: ป้ายหัวข้อ/วันที่เป็นอังกฤษ */ en?: boolean; l: Draft; c: Cfg; paperRef: React.Ref<HTMLDivElement>; internal?: boolean; /** โหมดแบ่งจอ: แสดงตั้งแต่ เรื่อง/เรียน จนถึงลายเซ็น ย่อให้พอดีกล่อง */ crop?: boolean }) {
   const signed = !!l.signed && !!c.signImg
   const lw = attachOf(l) ? (en ? 80 : 100) : (en ? 62 : 50) // ความกว้างช่องป้าย เรื่อง/เรียน (ชิดค่ามากขึ้น) · มี “สิ่งที่ส่งมาด้วย” ต้องกว้างพอ
   // หนังสือภายใน (แจ้งการประชุม): แถบหัวเรื่องบอกทันทีว่าเป็นการแจ้งประชุมประจำเดือนอะไร ปีอะไร
@@ -136,7 +136,7 @@ function Paper({ l, c, paperRef, internal, crop, en }: { /** ฉบับภา�
         </header>
         {mt && <div className="il__banner il__banner--3">{noticeHeading(l.date || todayISO(), !!l.category, String(noDigits(l.no) || ''), l.toName).map((x, i) => <div key={i}>{x}</div>)}</div>}
         <div className="il__body">
-          <div style={{ textAlign: 'right', marginBottom: 4 }}>{en ? 'Ref.' : 'ที่'} {l.no ? `${l.no}/${yearBEOf(l.date)}` : '………'}</div>
+          {!noRef && <div style={{ textAlign: 'right', marginBottom: 4 }}>{en ? 'Ref.' : 'ที่'} {l.no ? `${l.no}/${yearBEOf(l.date)}` : '………'}</div>}
           <div style={{ textAlign: 'center', margin: '14px 0 22px' }}>{(en ? enDate(l.date) : letterDate(l.date)) || '………………'}</div>
           <div className="letter__row" data-split-start><span style={{ width: lw }}>{en ? 'Subject' : 'เรื่อง'}</span><span style={{ flex: 1 }}>{l.subject || '………'}</span></div>
           <div className="letter__row"><span style={{ width: lw }}>{en ? 'To' : 'เรียน'}</span><span style={{ flex: 1 }}>{l.to || '………'}</span></div>
@@ -951,4 +951,20 @@ function SignFirstTime({ onClose, onUse }: { onClose: () => void; onUse: (img: s
       </div>
     </Sheet>
   )
+}
+
+/**
+ * ใบโมทนาขอบพระคุณผู้ถวาย: ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าที่หน้าหนังสือเชิญ)
+ * สร้างจากข้อมูลการถวายทันที ไม่เก็บเป็นหนังสือแยก
+ */
+export function ThanksPaper({ paperRef, donor, amount, date, what, note }: { paperRef: React.Ref<HTMLDivElement>; donor: string; /** สตางค์ */ amount: number; date: string; /** ประเภทการถวาย เช่น สิบลด / ขอบพระคุณ */ what: string; note?: string }) {
+  const cfgStore = useLetterSettings('invite')
+  const c: Cfg = { ...defaultCfg('invite'), ...(cfgStore.items.find((x) => x.id === 'settings') ?? {}), signMode: 'single', proceed: '' }
+  const base = toDraft('invite', undefined)
+  const baht = (amount / 100).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const l: Draft = {
+    ...base, signMode: 'single', no: '', date: todayISO(), subject: 'ขอบพระคุณสำหรับการถวาย', to: donor || '………………', signed: c.signImg ? { at: Date.now(), by: '', snap: '' } : undefined,
+    body: `ด้วยคริสตจักรได้รับการถวาย${what} จำนวน ${baht} บาท จาก ${donor || '………………'} เมื่อวันที่ ${letterDate(date)}${note ? ` (${note})` : ''}\nคริสตจักรขอขอบพระคุณพระเจ้าที่ทรงดลใจ และขอขอบพระคุณท่านสำหรับน้ำใจที่ถวายเพื่อพระราชกิจของพระองค์ ขอพระเจ้าทรงอวยพระพรท่านและครอบครัวอย่างอุดมสมบูรณ์ในทุกด้านของชีวิต`,
+  }
+  return <Paper l={l} c={c} paperRef={paperRef} noRef />
 }

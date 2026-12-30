@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import MemberAvatar from './MemberAvatar'
 import MoneyInput from './MoneyInput'
 import Sheet from './Sheet'
+import StoredImage from './StoredImage'
+import PdfTools from './PdfTools'
+import { ThanksPaper } from './InviteLetter'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
@@ -37,6 +40,9 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [edit, setEdit] = useState<DonorGift | 'new' | null>(null)
   const [paste, setPaste] = useState(false)
   const [msg, setMsg] = useState('')
+  const [view, setView] = useState<DonorGift | null>(null)
+  const [thanks, setThanks] = useState<DonorGift | null>(null)
+  const thanksRef = useRef<HTMLDivElement>(null)
 
   const old = useMemo(() => store.items.filter((g) => !g.deleted), [store.items])
   /** รายรับจริงที่เลือกชื่อผู้ถวาย + ถวายอาหารเงินสดที่จ่ายแล้ว → แสดงต่อท้ายประวัติเดิมในหน้านี้ (รายรับจริงนับในยอดที่หน้ารายรับอยู่แล้ว · หน้านี้ไม่คำนวณเอง) */
@@ -47,7 +53,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     const kindOfType = (t: string): GiftKind => (t === 'tt1' ? 'tithe' : t === 'tt2' ? 'weekly' : t === 'tt3' ? 'thanks' : t === 'tt7' ? 'building' : 'other')
     for (const x of [...incPrev.items, ...income.items, ...incNext.items]) {
       if (x.deleted || !x.donorId || (x.ref && refs.has(x.ref))) continue
-      out.push({ id: `live-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount, kind: kindOfType(x.typeId), ...(x.ref ? { ref: x.ref } : {}), note: `${x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'}${x.note ? ` · ${x.note}` : ''}`, src: 'live' })
+      out.push({ id: `live-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount, kind: kindOfType(x.typeId), ...(x.ref ? { ref: x.ref } : {}), note: `${x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'}${x.note ? ` · ${x.note}` : ''}`, src: 'live', ...(x.photos?.length ? { photos: x.photos } : {}) })
     }
     for (const x of food.items) {
       if (x.deleted || !x.donorId || x.status !== 'paid' || x.way === 'transfer' || !(x.amount ?? 0)) continue // แบบโอนมีรายรับอยู่แล้ว ไม่นับซ้ำ
@@ -177,7 +183,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
 
           <h3>🙏 การถวาย ({gifts.length})</h3>
           {gifts.length === 0 && <p className="empty">ยังไม่มีรายการ</p>}
-          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setMsg('รายการนี้มาจากหน้ารายรับ/ตารางถวายอาหาร — แก้ที่ต้นทาง') : setEdit(g))} />)}
+          {gifts.map((g) => <GiftRow key={g.id} g={g} ok={inLedger(g)} onThanks={() => setThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
 
           <h3 style={{ marginTop: 12, color: '#7a3fb0' }}>🤝 ให้คริสตจักรยืม ({lent.length}) · {fmtBaht(sum(lent))}</h3>
           {lent.length === 0 && <p className="empty">ไม่มีรายการให้ยืม</p>}
@@ -214,16 +220,35 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
         if (x.code !== code) { store.put(store.items.filter((g) => g.code === code && !g.deleted).map((g) => ({ ...g, code: x.code, updated: 0 }))); const o = extOf(code); if (o) exts.put([{ ...o, deleted: true, updated: 0 }]) }
         exts.put([{ ...x, id: `dx:${x.code}` }]); setEditExt(false); setCode(x.code); setMsg('แก้ไขแล้ว')
       }} />}
+      {view && (
+        <Sheet title="รายละเอียดการถวาย" onClose={() => setView(null)}>
+          <p style={{ margin: '0 0 6px' }}><b>{nameOf(view.code)}</b><br />{fmtDate(view.date)}{view.time ? ` · ${view.time}` : ''} · <span style={{ background: kindInfo(view.kind).color, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{view.kind === 'project' && view.project ? view.project : kindInfo(view.kind).short}</span></p>
+          <p style={{ fontSize: '1.3rem', margin: '4px 0' }}><b>{fmtBaht(view.amount)} บาท</b></p>
+          {view.note && <p className="small muted" style={{ margin: '2px 0' }}>{view.note}</p>}
+          {view.src === 'live' && <p className="small" style={{ color: '#166534', fontWeight: 700 }}>✓ รายรับจริง · นับในยอดเงินแล้ว (แก้ที่หน้ารายรับ)</p>}
+          <h4 style={{ margin: '8px 0 4px' }}>🧾 สลิป / หลักฐาน</h4>
+          {view.photos?.length ? view.photos.map((p) => <div key={p.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginBottom: 6 }}><StoredImage path={p.path} alt={`สลิป ${p.name}`} /></div>) : <p className="empty">ไม่มีรูปแนบ (แนบได้ที่หน้ารายรับ แตะแถวนั้นในใบบันทึกการถวาย)</p>}
+          {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { setThanks(view); setView(null) }}>🙏 ใบโมทนาขอบพระคุณ (PDF)</button>}
+        </Sheet>
+      )}
+      {thanks && (
+        <Sheet title="🙏 ใบโมทนาขอบพระคุณ" onClose={() => setThanks(null)}>
+          <p className="small muted" style={{ margin: '0 0 6px' }}>ใช้หัวหนังสือ โลโก้ และลายเซ็นชุดเดียวกับหนังสือเชิญ (ตั้งค่าลายเซ็นที่หน้าหนังสือเชิญ) · ดาวน์โหลด/แชร์ PDF/แชร์เป็นรูป/พิมพ์ได้จากแถบด้านล่าง</p>
+          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบโมทนา-${nameOf(thanks.code)}-${thanks.date}`} title="ใบโมทนาขอบพระคุณ" label="ใบโมทนาขอบพระคุณ" mode="full" />
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} donor={nameOf(thanks.code)} amount={thanks.amount} date={thanks.date} what={thanks.kind === 'project' && thanks.project ? thanks.project : kindInfo(thanks.kind).short} /></div>
+        </Sheet>
+      )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
       {paste && <PasteSheet code={code} existing={store.items} onClose={() => setPaste(false)} onSave={(rows) => { const ok = store.put(rows); setPaste(false); setMsg(ok ? `เพิ่ม ${rows.length} รายการแล้ว` : 'บันทึกไม่ได้ (ไม่มีสิทธิ์)') }} />}
     </section>
   )
 }
 
-function GiftRow({ g, ok, onClick }: { g: DonorGift; ok: boolean; onClick: () => void }) {
+function GiftRow({ g, ok, onClick, onThanks }: { g: DonorGift; ok: boolean; onClick: () => void; /** ออกใบโมทนาขอบพระคุณ (เฉพาะเงินถวาย ไม่ใช่เงินยืม) */ onThanks?: () => void }) {
   const k = kindInfo(g.kind)
   return (
-    <button type="button" onClick={onClick} style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 8, alignItems: 'center', background: k.soft, borderLeft: `6px solid ${k.color}`, borderRadius: 10, padding: '6px 10px', margin: '4px 0', border: 0, borderLeftStyle: 'solid', borderLeftWidth: 6, borderLeftColor: k.color }}>
+    <div style={{ display: 'flex', alignItems: 'stretch', gap: 4 }}>
+    <button type="button" onClick={onClick} style={{ flex: 1, minWidth: 0, display: 'flex', width: '100%', textAlign: 'left', gap: 8, alignItems: 'center', background: k.soft, borderLeft: `6px solid ${k.color}`, borderRadius: 10, padding: '6px 10px', margin: '4px 0', border: 0, borderLeftStyle: 'solid', borderLeftWidth: 6, borderLeftColor: k.color }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b>{fmtDate(g.date)}{g.time ? ` · ${g.time}` : ''}</b> <span className="small" style={{ background: k.color, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{g.kind === 'project' && g.project ? g.project : k.short}</span>{g.src === 'xlsx' && <span className="small muted"> · จากไฟล์เดิม</span>}
         <br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
@@ -232,6 +257,8 @@ function GiftRow({ g, ok, onClick }: { g: DonorGift; ok: boolean; onClick: () =>
       </span>
       <b className="num" style={{ fontSize: '1.05rem' }}>{fmtBaht(g.amount)}</b>
     </button>
+    {onThanks && g.kind !== 'loan' && <button type="button" className="mini" aria-label="ใบโมทนาขอบพระคุณ (PDF)" title="ใบโมทนาขอบพระคุณ" onClick={onThanks} style={{ fontSize: 22, minWidth: 44 }}>🙏</button>}
+    </div>
   )
 }
 
