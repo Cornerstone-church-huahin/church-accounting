@@ -68,7 +68,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
         ? exp.put([{ ...e, reimbursed: paid ? today : undefined, updated: 0 }])
         : exp.put([paid ? { ...e, status: 'paid', paidDate: today, method: e.method ?? 'cash', updated: 0 } : { ...e, status: 'open', paidDate: undefined, updated: 0 }])
     }
-    setMsg(ok ? (paid ? `✓ บันทึกว่าเบิกแล้ว: ${it.person ? `${it.person} — ` : ''}${it.desc}` : `↩ ยกเลิกแล้ว: ${it.desc} กลับเป็นต้องเบิก`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์จ่ายเงิน)')
+    setMsg(ok ? (paid ? `✓ บันทึกว่าเบิกแล้ว: ${it.person ? `${it.person} — ` : ''}${it.desc}` : `↩ ยกเลิกแล้ว: ${it.desc} กลับเป็นรอเบิก`) : 'บันทึกไม่ได้ (ไม่มีสิทธิ์จ่ายเงิน)')
   }
   const markOf = (id?: string) => (id ? marks.items.find((m) => m.id === id && !m.deleted) : undefined)
   /** รายการที่ติ๊กสำรองจ่ายได้: รายการหมุนเวียนที่ยังไม่เบิก (ไม่รวมเงินให้ยืม) */
@@ -138,7 +138,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
         </div>
       </div>
       <div className="prep__hero" role="status" aria-label="รวมต้องเบิก">
-        <span>📋 ยังต้องเบิกสัปดาห์นี้ (ยังไม่เบิก)</span>
+        <span>📋 รอเบิกสัปดาห์นี้ (ยังไม่ได้เบิก)</span>
         <b className="num">{fmtBaht(w.total)} <small>บาท</small></b>
         <div className="prep__split"><span className="prep__chip prep__chip--circ">■ หมุนเวียน {fmtBaht(w.totalC)}</span><span className="prep__chip prep__chip--fund">▲ กองทุน {fmtBaht(w.totalF)}</span>{w.totalPaid > 0 && <span className="prep__chip" style={{ background: '#dff3e6', color: '#1b6b3a' }}>✅ เบิกแล้ว {fmtBaht(w.totalPaid)}</span>}</div>
         {nAll > 0 && <span className="small">เบิกแล้ว {nDone} จาก {nAll} รายการ</span>}
@@ -167,7 +167,9 @@ export default function WithdrawPrep({ year }: { year: number }) {
                   <td style={{ textAlign: 'center' }}>
                     {it.kind === 'loan' ? <span className="muted">ให้ยืม</span> : it.done
                       ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center', justifyContent: 'center', lineHeight: 1.2 }}><b style={{ color: '#1b6b3a', fontSize: 13 }}>✅ เบิกแล้ว</b>{it.paidDate && <small className="muted">{fmtDate(it.paidDate)}</small>}{canMark && <button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, padding: '0 6px', fontSize: 11 }} aria-label={`ยกเลิกเบิกแล้ว ${it.desc}`} onClick={() => setPaid(it, false)}>↩ ยกเลิก</button>}</div>
-                      : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center', justifyContent: 'center', lineHeight: 1.2 }}><b style={{ color: '#b25e00', fontSize: 13 }}>⏳ ต้องเบิก</b>{SHOW_ADV && it.adv && <small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.person} สำรองเบิกแล้ว</small>}{SHOW_ADV && canMark && <button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, padding: '0 6px', fontSize: 11 }} aria-label={`บันทึกผู้สำรองจ่าย ${it.desc}`} onClick={() => openAdv(it)}>{it.adv ? '✏️ ผู้สำรองจ่าย' : '🙋 มีคนสำรองจ่ายให้'}</button>}{canMark && <button type="button" className="btn btn--gold" style={{ padding: '1px 8px', fontSize: 12, minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`เบิกแล้ว ${it.desc}`} onClick={() => setPaid(it, true)}>✓ เบิกแล้ว</button>}</div>}
+                      : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'center', justifyContent: 'center', lineHeight: 1.2 }}>{canMark
+                        ? <button type="button" className="btn btn--gold" style={{ padding: '2px 10px', fontSize: 13, minHeight: 0, lineHeight: 1.3, whiteSpace: 'nowrap' }} aria-label={`รอเบิก — แตะเมื่อเบิกแล้ว: ${it.desc}`} onClick={() => setPaid(it, true)}>⏳ รอเบิก</button>
+                        : <b style={{ color: '#b25e00', fontSize: 13 }}>⏳ รอเบิก</b>}{SHOW_ADV && it.adv && <small style={{ color: '#7a3b00', fontWeight: 700 }}>🙋 {it.person} สำรองจ่ายแล้ว</small>}{SHOW_ADV && canMark && <button type="button" className="mini" style={{ whiteSpace: 'nowrap', minHeight: 0, padding: '0 6px', fontSize: 11 }} aria-label={`บันทึกผู้สำรองจ่าย ${it.desc}`} onClick={() => openAdv(it)}>{it.adv ? '✏️ ผู้สำรองจ่าย' : '🙋 มีคนสำรองจ่ายให้'}</button>}</div>}
                   </td>
                   <td className="num" style={it.done ? { color: '#1b6b3a' } : undefined}><b>{fmtBaht(it.amount)}</b>{it.done && <> ✓</>}</td>
                   {r.span > 0 && <td className="num" rowSpan={r.span} style={{ verticalAlign: 'middle', textAlign: 'center', ...(r.multi ? { background: bg, borderLeft: `3px solid ${bar}`, fontWeight: 800 } : {}) }}>{it.person ? <>{r.multi && <small style={{ display: 'block', fontWeight: 400 }}>{r.span} รายการ</small>}{fmtBaht(r.total)}</> : <span className="muted">—</span>}</td>}
@@ -181,7 +183,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
             {w.totalPaid > 0 && <tr><td colSpan={3}>รวมเงินหมุนเวียนทั้งสัปดาห์</td><td className="num">{fmtBaht(w.totalC + w.totalPaid)}</td><td /></tr>}
           </tfoot>
         </table>
-        {!canPay && <p className="muted small" style={{ margin: '4px 0 0' }}>ผู้บันทึกบัญชี/แอดมินกดบันทึก “เบิกแล้ว” ได้ · ท่านดูได้อย่างเดียว</p>}
+        {!canPay && <p className="muted small" style={{ margin: '4px 0 0' }}>ผู้บันทึกบัญชี/แอดมินแตะ “รอเบิก” เพื่อบันทึก “เบิกแล้ว” ได้ · ท่านดูได้อย่างเดียว</p>}
       </section>
       <section className="prep__zone prep__zone--fund" aria-label="ต้องเบิก เงินกองทุน">
         <h3>▲ เงินกองทุน — เตรียมนำฝากเข้าบัญชีกองทุน <span className="num">รวม {fmtBaht(w.totalF)}</span></h3>
@@ -225,7 +227,7 @@ export default function WithdrawPrep({ year }: { year: number }) {
       )}
       <button type="button" className="btn btn--gold" onClick={() => void copy()}>📋 คัดลอกยอดไปวางใน LINE</button>
       {msg && <p className="note" role="status">{msg}</p>}
-      <p className="muted small">ตัวเลขชุดเดียวกับช่อง “หมายเหตุ · ต้องเบิก” ท้ายใบเบิก-จ่ายเงินสด · กด “✓ เบิกแล้ว” เมื่อจ่ายเงินให้คนนั้นแล้ว (กดผิดกด “↩ ยกเลิก” ได้) · เงินกองทุนเก็บไว้เป็นเงินสด รอจนได้จำนวนเหมาะสมจึงนำเข้าบัญชี (ไปที่ 🧺 เตรียมนำฝาก)</p>
+      <p className="muted small">ตัวเลขชุดเดียวกับช่อง “หมายเหตุ · ต้องเบิก” ท้ายใบเบิก-จ่ายเงินสด · แตะ “⏳ รอเบิก” เมื่อเบิกเงินให้คนนั้นแล้ว (จะเปลี่ยนเป็น “✅ เบิกแล้ว”) (กดผิดกด “↩ ยกเลิก” ได้) · เงินกองทุนเก็บไว้เป็นเงินสด รอจนได้จำนวนเหมาะสมจึงนำเข้าบัญชี (ไปที่ 🧺 เตรียมนำฝาก)</p>
     </div>
   )
 }
