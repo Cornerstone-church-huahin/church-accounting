@@ -45,3 +45,17 @@ describe('estimateYearly', () => {
     expect(r.est.b).toBeUndefined()
   })
 })
+
+describe('estimateYearly: น้ำมันระบบเก่า/อัตโนมัติ', () => {
+  it('หมวดน้ำมันเก่า = 0 ไม่นับเป็นช่วงวัน · น้ำมันอัตโนมัตินับวันจากรายการแรกของตัวเอง', () => {
+    const rows = [
+      { id: 'old', name: 'น้ำมันเยี่ยมสมาชิก', actual: 900_000, lines: [{ date: '2026-10-01' }] },
+      { id: 'x', name: 'อื่น', actual: 1_000_000, lines: [{ date: '2026-12-01' }] },
+      { id: '__fuel', name: 'ค่าน้ำมัน', actual: 400_000, lines: [{ date: '2026-12-21' }] },
+    ]
+    const r = estimateYearly(rows, '2026-12-30', '2026-12-31')
+    expect(r.est.old).toBe(0)
+    expect(r.days).toBe(30) // 1–30 ธ.ค. ไม่นับ 1 ต.ค. ของหมวดเก่า
+    expect(r.est.__fuel).toBe(Math.ceil(((400_000 / 10) * 365) / 100000) * 100000)
+  })
+})

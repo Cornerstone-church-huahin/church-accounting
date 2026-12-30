@@ -56,16 +56,26 @@ export function groupPlanRows(lines: OutLine[], cats: ExpenseCat[], cfg: PlanCfg
 }
 
 const DAY = 864e5
+/** หมวดระบบเก่า (จ่ายด้วยมือ ไม่มีการคำนวณ) — ไม่นำมาประเมิน ให้เป็น 0 และใช้ “ค่าน้ำมัน กิจกรรมและเยี่ยมสมาชิก” (คำนวณจากการเดินทาง) แทน */
+export const LEGACY_ZERO_NAMES = ['น้ำมันเยี่ยมสมาชิก']
+/** หมวดที่เริ่มมีข้อมูลทีหลัง (ระบบคำนวณอัตโนมัติ) — นับจำนวนวันจากรายการแรกของหมวดนั้นเอง */
+export const OWN_SPAN_IDS = ['__fuel']
 /**
  * ประเมินงบรายปีของแต่ละหมวดจากประวัติรายจ่ายจริง: รายจ่ายในหมวด ÷ จำนวนวันที่มีข้อมูล (นับจากรายการแรกถึงวันนี้/สิ้นปี) × 365
- * ปัดขึ้นเป็นพันบาท · หมวดที่ยังไม่มีรายจ่ายเลย = ไม่ประเมิน (คงค่าเดิม) · คืน { ค่าประเมิน, จำนวนวัน }
+ * ปัดขึ้นเป็นพันบาท · หมวดที่ยังไม่มีรายจ่ายเลย = ไม่ประเมิน (คงค่าเดิม) · หมวดเก่าใน LEGACY_ZERO_NAMES = 0
  */
-export function estimateYearly(rows: { id: string; actual: number; lines: { date: string }[] }[], today: string, yearEnd: string): { est: Record<string, number>; days: number } {
-  const dates = rows.flatMap((r) => r.lines.map((l) => l.date)).sort()
+export function estimateYearly(rows: { id: string; name?: string; actual: number; lines: { date: string }[] }[], today: string, yearEnd: string): { est: Record<string, number>; days: number } {
+  const dates = rows.filter((r) => !LEGACY_ZERO_NAMES.includes(r.name ?? '')).flatMap((r) => r.lines.map((l) => l.date)).sort()
   if (!dates.length) return { est: {}, days: 0 }
   const end = today < yearEnd ? today : yearEnd
-  const days = Math.max(1, Math.round((Date.parse(end) - Date.parse(dates[0]!)) / DAY) + 1)
+  const span = (from: string) => Math.max(1, Math.round((Date.parse(end) - Date.parse(from)) / DAY) + 1)
+  const days = span(dates[0]!)
   const est: Record<string, number> = {}
-  for (const r of rows) if (r.actual > 0) est[r.id] = Math.ceil(((r.actual / days) * 365) / 100000) * 100000
+  for (const r of rows) {
+    if (LEGACY_ZERO_NAMES.includes(r.name ?? '')) { est[r.id] = 0; continue }
+    if (r.actual <= 0) continue
+    const d = OWN_SPAN_IDS.includes(r.id) ? span(r.lines.map((l) => l.date).sort()[0]!) : days
+    est[r.id] = Math.ceil(((r.actual / d) * 365) / 100000) * 100000
+  }
   return { est, days }
 }
