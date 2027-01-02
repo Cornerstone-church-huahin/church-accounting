@@ -63,6 +63,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [pfset, setPfset] = useState<{ th: string; en: string }[] | null>(null)
   const [savedDef, setSavedDef] = useState(false)
   const [rcBusy, setRcBusy] = useState(false)
+  const [, setNoTick] = useState(0)
   const [rcDone, setRcDone] = useState('')
   const [pick, setPick] = useState('')
   const [pset, setPset] = useState<{ th: string; en: string }[] | null>(null)
@@ -81,13 +82,40 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     const next = String((used.length ? Math.max(...used) : 1000) + 1)
     return members.put([{ ...m, code: next, updated: 0 }]) ? next : c
   }
+  /** เลขที่ใบที่เพิ่งออก (ยังไม่ขึ้นใน store) */
+  const localNo = useRef('')
+  /** ออกเลขที่ใบตอนแชร์/ดาวน์โหลด/พิมพ์/บันทึกจริงเท่านั้น (เปิดดูเฉยๆ ไม่เสียเลข) · รอให้ใบวาดเลขที่ก่อนสร้างไฟล์ */
+  const issueNo = async () => {
+    const g = thanks
+    if (!g) return
+    if (rnoOf(g) || localNo.current) return
+    const yr = g.date.slice(0, 4), part = g.code.replace(/^[A-Z]:/, '').slice(-6)
+    const seq = rcpts.filter((r) => r.code === g.code && r.date.slice(0, 4) === yr).length + 1
+    const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
+    localNo.current = rno
+    store.put([{ id: `rcpt-${g.id}`, updated: 0, code: g.code, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
+    setNoTick((n) => n + 1)
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  /** บันทึกว่าส่งใบโมทนาแล้ว (วัน-เวลา + วิธี) — ส่งซ้ำได้ ประวัติสะสม */
+  const logSent = (how: string) => {
+    const g = thanks
+    if (!g) return
+    const ex = rcpts.find((r) => r.id === `rcpt-${g.id}`)
+    const base: DonorGift = ex ?? { id: `rcpt-${g.id}`, updated: 0, code: g.code, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno: localNo.current }
+    store.put([{ ...base, sent: [...(base.sent ?? []), { at: Date.now(), how }], updated: 0 }])
+    setRcDone(`✅ บันทึกแล้วว่าส่งใบโมทนา (${how}) · ใบเลขที่ ${base.rno ?? localNo.current}`)
+  }
   /** ทำใบเป็น PDF + รูป เก็บใน repo ข้อมูลส่วนตัว แล้วผูกกับรายการถวาย (เปิดดูได้ในหน้ารายละเอียดการถวาย) */
   const saveReceipt = async () => {
-    const el = thanksRef.current, g = thanks
-    const rec = g ? rcpts.find((r) => r.id === `rcpt-${g.id}`) : undefined
-    if (!el || !g || !rec) return
+    const g = thanks
+    if (!g) return
     setRcBusy(true); setRcDone('')
     try {
+      await issueNo()
+      const el = thanksRef.current
+      const rec = rcpts.find((r) => r.id === `rcpt-${g.id}`) ?? { id: `rcpt-${g.id}`, updated: 0, code: g.code, date: g.date, amount: 0, kind: g.kind, src: 'rcpt' as const, rno: localNo.current }
+      if (!el) throw new Error('ไม่พบใบ')
       const pdf = await buildPagesPdf([{ el, landscape: true }])
       if (!pdf) throw new Error('สร้างไฟล์ PDF ไม่สำเร็จ')
       const pdfBuf = await (pdf.output('blob') as Blob).arrayBuffer()
@@ -104,14 +132,9 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     let g = g0
     const real = ensureCode(g0.code)
     if (real !== g0.code) { g = { ...g0, code: real }; if (code === g0.code) setCode(real); setMsg(`สร้างรหัสผู้ถวายให้อัตโนมัติ: ${real}`) }
-    // เลขที่ใบ: ล็อกตอนเปิดออกใบครั้งแรก · DR-ปี พ.ศ.-รหัส-ลำดับใบของคนนี้ในปีนั้น
-    if (!rnoOf(g0)) {
-      const yr = g.date.slice(0, 4), part = real.replace(/^[A-Z]:/, '').slice(-6)
-      const seq = rcpts.filter((r) => (r.code === real || r.code === g0.code) && r.date.slice(0, 4) === yr).length + 1
-      const rno = `DR-${Number(yr) + 543}-${part}-${String(seq).padStart(3, '0')}`
-      store.put([{ id: `rcpt-${g0.id}`, updated: 0, code: real, date: g.date, amount: 0, kind: g.kind, src: 'rcpt', rno }])
-    }
-    setTx(thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined)); setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setRcDone(''); setPick(''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+    const det = (g.detail ?? '').trim(), byKind: Record<string, string> = { tithe: 'ถวายสิบลด', weekly: 'ถวายประจำสัปดาห์', building: 'ถวายสร้างอาคาร', thanks: 'ถวายขอบพระคุณ' }
+    const pi = det ? purposes.findIndex((x) => x.th === det || x.th === `ถวาย${det}`) : purposes.findIndex((x) => x.th === byKind[g.kind])
+    setTx({ ...thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined), ...(det && pi < 0 ? { occasion: det } : {}) }); localNo.current = ''; setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setRcDone(''); setPick(pi >= 0 ? String(pi) : ''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
   }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
@@ -139,7 +162,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     const kindOfType = (t: string): GiftKind => (t === 'tt1' ? 'tithe' : t === 'tt2' ? 'weekly' : t === 'tt3' ? 'thanks' : t === 'tt7' ? 'building' : 'other')
     for (const x of [...incPrev.items, ...income.items, ...incNext.items]) {
       if (x.deleted || !x.donorId || (x.ref && refs.has(x.ref))) continue
-      out.push({ id: `live-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount, kind: kindOfType(x.typeId), ...(x.ref ? { ref: x.ref } : {}), note: `${x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'}${x.note ? ` · ${x.note}` : ''}`, src: 'live', ...(x.photos?.length ? { photos: x.photos } : {}) })
+      out.push({ id: `live-${x.id}`, updated: x.updated, code: codeOf(x.donorId), date: x.date, amount: x.amount, kind: kindOfType(x.typeId), ...(x.ref ? { ref: x.ref } : {}), note: `${x.method === 'transfer' ? 'โอน' : x.hand ? 'เงินสด' : 'ตู้ถวาย'}${x.note ? ` · ${x.note}` : ''}`, src: 'live', ...(x.note?.trim() ? { detail: x.note.trim() } : {}), ...(x.photos?.length ? { photos: x.photos } : {}) })
     }
     for (const x of food.items) {
       if (x.deleted || !x.donorId || x.status !== 'paid' || x.way === 'transfer' || !(x.amount ?? 0)) continue // แบบโอนมีรายรับอยู่แล้ว ไม่นับซ้ำ
@@ -273,7 +296,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
 
           <h3>🙏 การถวาย ({gifts.length})</h3>
           {gifts.length === 0 && <p className="empty">ยังไม่มีรายการ</p>}
-          {gifts.map((g) => <GiftRow key={g.id} g={g} rno={rnoOf(g)} ok={inLedger(g)} onThanks={() => openThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
+          {gifts.map((g) => <GiftRow key={g.id} g={g} rno={rnoOf(g)} sent={rcpts.find((r) => r.id === `rcpt-${g.id}`)?.sent} ok={inLedger(g)} onThanks={() => openThanks(g)} onClick={() => (g.src === 'live' || g.src === 'food' ? setView(g) : setEdit(g))} />)}
 
           <h3 style={{ marginTop: 12, color: '#7a3fb0' }}>🤝 ให้คริสตจักรยืม ({lent.length}) · {fmtBaht(sum(lent))}</h3>
           {lent.length === 0 && <p className="empty">ไม่มีรายการให้ยืม</p>}
@@ -319,6 +342,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           <h4 style={{ margin: '8px 0 4px' }}>🧾 สลิป / หลักฐาน</h4>
           {view.photos?.length ? view.photos.map((p) => <div key={p.path} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 6, marginBottom: 6 }}><StoredImage path={p.path} alt={`สลิป ${p.name}`} /></div>) : <p className="empty">ไม่มีรูปแนบ (แนบได้ที่หน้ารายรับ แตะแถวนั้นในใบบันทึกการถวาย)</p>}
           {(() => { const rec = rcpts.find((r) => r.id === `rcpt-${view.id}`); return rec?.rfiles && rec.rno ? <><h4 style={{ margin: '8px 0 4px' }}>🧾 ใบสำคัญรับเงินถวายที่บันทึกไว้ · {rec.rno}</h4><ReceiptFiles rno={rec.rno} files={rec.rfiles} /></> : null })()}
+          {(() => { const sl = rcpts.find((r) => r.id === `rcpt-${view.id}`)?.sent; return sl?.length ? <><h4 style={{ margin: '8px 0 4px' }}>📨 ประวัติส่งใบโมทนา</h4>{sl.map((x, i) => <p key={i} className="small" style={{ margin: '2px 0' }}>{fmtDate(new Date(x.at).toISOString().slice(0, 10))} {new Date(x.at).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น. · {x.how}</p>)}</> : <p className="small muted">ยังไม่ได้ส่งใบโมทนา</p> })()}
           {view.kind !== 'loan' && <button type="button" className="btn btn--gold" onClick={() => { openThanks(view); setView(null) }}>🧾 ใบสำคัญรับเงินถวาย (PDF)</button>}
         </Sheet>
       )}
@@ -381,8 +405,8 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           </Sheet>}
           <button type="button" className="btn btn--gold btn--block" disabled={rcBusy} onClick={() => void saveReceipt()}>{rcBusy ? 'กำลังบันทึก…' : '💾 บันทึกใบนี้ไว้กับรายการถวาย'}</button>
           {rcDone && <p className="small" role="status" style={{ margin: '2px 0', fontWeight: 700, color: rcDone.startsWith('✅') ? '#1b7a3a' : '#a4262c' }}>{rcDone}</p>}
-          <PdfTools els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={txLang === 'en' && prefixes[Number(pfPick)] ? `${prefixes[Number(pfPick)]?.en ?? ''} ${dn}`.trim() : `${pfPick !== '' ? `${prefixes[Number(pfPick)]?.th ?? ''} ` : ''}${dn}`} amount={thanks.amount} date={thanks.date} {...(rnoOf(thanks) ? { refNo: rnoOf(thanks) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (purposes[Number(pick)]?.th ?? '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (purposes[Number(pick)]?.en ?? '')} message={tx.message} messageEn={tx.messageEn} /></div>
+          <PdfTools before={issueNo} after={(k) => logSent(k === 'pdf' ? 'แชร์ PDF' : k === 'img' ? 'แชร์รูป' : k === 'dl' ? 'ดาวน์โหลด' : 'พิมพ์')} els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={txLang === 'en' && prefixes[Number(pfPick)] ? `${prefixes[Number(pfPick)]?.en ?? ''} ${dn}`.trim() : `${pfPick !== '' ? `${prefixes[Number(pfPick)]?.th ?? ''} ` : ''}${dn}`} amount={thanks.amount} date={thanks.date} {...((rnoOf(thanks) || localNo.current) ? { refNo: (rnoOf(thanks) || localNo.current) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (pick !== '' ? purposes[Number(pick)]?.th ?? '' : '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (pick !== '' ? purposes[Number(pick)]?.en ?? '' : '')} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
@@ -391,14 +415,14 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   )
 }
 
-function GiftRow({ g, ok, onClick, onThanks, rno }: { /** เลขที่ใบรับเงินถวายที่ออกแล้ว */ rno?: string; g: DonorGift; ok: boolean; onClick: () => void; /** ออกใบโมทนาขอบพระคุณ (เฉพาะเงินถวาย ไม่ใช่เงินยืม) */ onThanks?: () => void }) {
+function GiftRow({ g, ok, onClick, onThanks, rno, sent }: { /** ประวัติการส่งใบโมทนา */ sent?: { at: number; how: string }[]; /** เลขที่ใบรับเงินถวายที่ออกแล้ว */ rno?: string; g: DonorGift; ok: boolean; onClick: () => void; /** ออกใบโมทนาขอบพระคุณ (เฉพาะเงินถวาย ไม่ใช่เงินยืม) */ onThanks?: () => void }) {
   const k = kindInfo(g.kind)
   return (
     <div style={{ display: 'flex', alignItems: 'stretch', gap: 4 }}>
     <button type="button" onClick={onClick} style={{ flex: 1, minWidth: 0, display: 'flex', width: '100%', textAlign: 'left', gap: 8, alignItems: 'center', background: k.soft, borderLeft: `6px solid ${k.color}`, borderRadius: 10, padding: '6px 10px', margin: '4px 0', border: 0, borderLeftStyle: 'solid', borderLeftWidth: 6, borderLeftColor: k.color }}>
       <span style={{ flex: 1, minWidth: 0 }}>
         <b>{fmtDate(g.date)}{g.time ? ` · ${g.time}` : ''}</b> <span className="small" style={{ background: k.color, color: '#fff', borderRadius: 999, padding: '1px 8px' }}>{g.kind === 'project' && g.project ? g.project : k.short}</span>{g.src === 'xlsx' && <span className="small muted"> · จากไฟล์เดิม</span>}
-        {rno && <><br /><small style={{ fontWeight: 700, color: '#14264a' }}>🧾 ใบรับเงินถวายเลขที่ {rno}</small></>}<br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
+        {rno && <><br /><small style={{ fontWeight: 700, color: '#14264a' }}>🧾 ใบรับเงินถวายเลขที่ {rno}{sent?.length ? ` · ส่งแล้ว ${fmtDate(new Date(sent[sent.length - 1].at).toISOString().slice(0, 10))}${sent.length > 1 ? ` (${sent.length} ครั้ง)` : ''}` : ''}</small></>}{!rno && g.src === 'live' && <><br /><small className="muted">ยังไม่ได้ส่งใบโมทนา</small></>}<br /><small className="muted">{g.ref ? `เลขที่ ${g.ref}` : g.src === 'xlsx' ? 'บันทึกเดิม (ไม่มีเลขที่รายการ)' : 'ไม่มีเลขที่รายการ'}{g.note ? ` · ${g.note}` : ''}</small>
         {(g.src === 'live' || g.src === 'food') && <><br /><small style={{ fontWeight: 700, color: g.src === 'live' ? '#166534' : '#4b5563' }}>{g.src === 'live' ? '✓ รายรับจริง · นับในยอดเงินแล้ว (ที่หน้ารายรับ)' : 'รายงานอย่างเดียว · ไม่เข้ารายรับ'}</small></>}
         {g.src !== 'xlsx' && g.src !== 'live' && g.src !== 'food' && <><br /><small style={{ color: ok ? '#1b6b3a' : '#8a6a00' }}>{ok ? (g.kind === 'loan' ? '✓ อยู่ในหนี้ภายนอกแล้ว' : '✓ อยู่ในบัญชีรายรับแล้ว') : (g.kind === 'loan' ? 'ยังไม่อยู่ในหนี้ภายนอก' : 'ยังไม่พบในบัญชีรายรับ')}</small></>}
       </span>
