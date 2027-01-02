@@ -14,7 +14,9 @@ import { cacheImage } from '../lib/imageCache'
 import DonorReport from './DonorReport'
 import DonorBoard from './DonorBoard'
 import { can } from '../lib/access'
-import { useLetterSettings, useChurchMembers, useDonorExts, useDonorGifts, useFoodSlots, useIncome, useLoans } from '../lib/data'
+import { useLetterSettings, useChurchMembers, useDonorExts, useDonorGifts, useFoodSlots, useIncome, useIncomeBridged, useIncomeTypes, useLoans, inYearWindow } from '../lib/data'
+import { IncomeRowEditor } from './RowEditors'
+import { compressImage } from '../lib/image'
 import { useDonorDirectory } from './DonorPicker'
 import { GIFT_KINDS, checkImport, parseImportText, giftId, projectTotals, guessKind, isMonthlyGiver, kindInfo, missingMonths, missingWeeks, parseGiftLines } from '../lib/donorGifts'
 import { useRole } from '../lib/members'
@@ -37,6 +39,9 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [tab, setTab] = useState<'rec' | 'mem' | 'rep'>('mem')
   const [editExt, setEditExt] = useState(false)
   const income = useIncome(year)
+  const incW = useIncomeBridged(year)
+  const incTypes = useIncomeTypes()
+  const [addInc, setAddInc] = useState(false)
   const incPrev = useIncome(year - 1), incNext = useIncome(year + 1)
   const food = useFoodSlots()
   const dir = useDonorDirectory()
@@ -215,6 +220,10 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           <button type="button" role="tab" aria-selected={tab === 'rep'} className={tab === 'rep' ? 'on' : ''} onClick={() => setTab('rep')}>📊 รายงาน</button>
         </div>
       )}
+      {can(role, 'income') && tab !== 'rec' && <button type="button" className="btn btn--gold btn--block no-print" style={{ margin: '0 0 8px' }} onClick={() => setAddInc(true)}>＋ เพิ่มรายการโอนถวาย</button>}
+      {addInc && <IncomeRowEditor entry={null} types={incTypes.list} defaultMethod="transfer" defaultTypeId="tt1" {...(code && dir.byCode(code) ? { defaultDonor: { id: dir.byCode(code)!.id, name: dir.byCode(code)!.name } } : {})} defaultDate={todayISO()} onClose={() => setAddInc(false)}
+        onUpload={async (file) => { const { data, ext } = await compressImage(file); const path = `attachments/${year}/in-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}.${ext}`; const cfg = getSync(); if (cfg) await putBinary(cfg, path, data, 'รูปหลักฐานรายรับ'); void cacheImage(path, data); return { path, name: file.name } }}
+        onSave={(e) => { if (!inYearWindow(e.date, year)) return `วันที่ต้องอยู่ในปี ${be(year)} (เปลี่ยนปีบัญชีที่มุมขวาบนก่อน)`; if (!e.donorId) return 'เลือกชื่อผู้ถวายก่อน เพื่อให้ขึ้นในประวัติโอนถวายของคนนั้น'; if (!incW.put([e])) return 'สิทธิ์ของท่านบันทึกไม่ได้'; setMsg('บันทึกแล้ว — ขึ้นในรายรับ และในประวัติโอนถวายของผู้ถวาย (ยอดเดียว)'); return null }} />}
       {!code && tab === 'mem' && <DonorBoard gifts={all} members={members.items} nameOf={nameOf} onOpen={(c) => setCode(c)} />}
       {!code && tab === 'rep' && <DonorReport gifts={all} nameOf={nameOf} isExt={(c) => !memberOf(c)} />}
 
