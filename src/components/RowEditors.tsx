@@ -45,25 +45,26 @@ export function SubField({ id, subs, value, onChange, ops, noCentral, acts }: { 
 const intOrNull = (s: string) => { const n = parseInt(s.replace(/\D/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : null }
 
 /** แตะแถวในใบบันทึกการถวายเพื่อแก้ไข (หรือแตะแถวว่างเพื่อเพิ่ม) — ตารางในใบเปลี่ยนทันทีหลังบันทึก */
-export function IncomeRowEditor({ entry, types, defaultDate, onSave, onDelete, onClose, onManage, noteMode, fundItems, itemOps, onUpload, onDropPhoto, subs, defaultSub, subOps, subsOnly, acts }: {
+export function IncomeRowEditor({ defaultMethod, defaultDonor, defaultTypeId, entry, types, defaultDate, onSave, onDelete, onClose, onManage, noteMode, fundItems, itemOps, onUpload, onDropPhoto, subs, defaultSub, subOps, subsOnly, acts }: {
   /** หน้ากองทุน: รายการรับที่ตั้งเองของกองทุนนี้ (เลือกแล้วใส่ในช่องรายละเอียด) + ปุ่มเพิ่ม/แก้/ลบ */ fundItems?: FundItem[]; itemOps?: CatalogOps
   subsOnly?: boolean; /** โหมดกิจกรรม: เลือกกิจกรรม → หมวด */ acts?: FundActivity[]
   /** กองทุนที่มีหมวด: ตัวเลือกหมวด + หมวดเริ่มต้น + เพิ่ม/ลบหมวด */ subs?: FundSub[]; defaultSub?: string; subOps?: CatalogOps
   /** แนบรูปหลักฐานได้หลายรูป: อัปโหลดทีละรูปแล้วคืนที่อยู่ไฟล์ · onDropPhoto = ลบไฟล์ที่เอาออกจาก repo */ onUpload?: (f: File) => Promise<{ path: string; name: string }>; onDropPhoto?: (path: string) => void
   /** แอดมิน: เพิ่ม/แก้ชื่อ/ลบประเภทจากป๊อปอัพนี้ได้ (ข้อมูลชุดเดียวกับตั้งค่า) */ onManage?: CatalogOps
   /** หน้ากองทุน: ประเภทมีกองทุนเดียว ช่อง "รายการ" เป็นข้อความอธิบายของแถว (เก็บเป็นหมายเหตุ) ไม่สร้างประเภทใหม่ */ noteMode?: boolean
+  /** เปิดจากหน้าโอนถวาย: ช่องทาง/ผู้ถวาย/หมวดที่ใส่ให้ก่อน (ไม่ใช้กับการแก้ไขรายการเดิม) */ defaultMethod?: 'cash' | 'transfer'; defaultDonor?: { id: string; name: string }; defaultTypeId?: string
   entry: IncomeEntry | null; types: IncomeType[]; defaultDate: string; onSave: (e: IncomeEntry) => string | null; onDelete?: (e: IncomeEntry) => void; onClose: () => void
 }) {
   const opts = types.filter((t) => t.active || t.id === entry?.typeId)
   const [mgr, setMgr] = useState(false)
   const [date, setDate] = useState(entry?.date ?? defaultDate)
-  const [typeId, setTypeId] = useState(entry?.typeId ?? opts[0]?.id ?? '')
+  const [typeId, setTypeId] = useState(entry?.typeId ?? (defaultTypeId && opts.some((t) => t.id === defaultTypeId) ? defaultTypeId : opts[0]?.id) ?? '')
   const nameOf = (id: string) => types.find((t) => t.id === id)?.name ?? ''
-  const [label, setLabel] = useState(noteMode ? entry?.note ?? '' : entry?.note || nameOf(entry?.typeId ?? opts[0]?.id ?? ''))
-  const [method, setMethod] = useState<'cash' | 'transfer'>(entry?.method ?? 'cash')
+  const [label, setLabel] = useState(noteMode ? entry?.note ?? '' : entry?.note || nameOf(entry?.typeId ?? (defaultTypeId && opts.some((t) => t.id === defaultTypeId) ? defaultTypeId : opts[0]?.id) ?? ''))
+  const [method, setMethod] = useState<'cash' | 'transfer'>(entry?.method ?? defaultMethod ?? 'cash')
   const [hand, setHand] = useState<boolean>(!!entry?.hand)
-  const [donorId, setDonorId] = useState(entry?.donorId ?? '')
-  const [donorNm, setDonorNm] = useState(entry?.donorName ?? '')
+  const [donorId, setDonorId] = useState(entry?.donorId ?? defaultDonor?.id ?? '')
+  const [donorNm, setDonorNm] = useState(entry?.donorName ?? defaultDonor?.name ?? '')
   const [count, setCount] = useState(entry?.count ? String(entry.count) : '')
   const [amount, setAmount] = useState<number | null>(entry?.amount ?? null)
   const [err, setErr] = useState('')
