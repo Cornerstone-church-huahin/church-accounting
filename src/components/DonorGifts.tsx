@@ -64,6 +64,12 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
   const [savedDef, setSavedDef] = useState(false)
   const [rcBusy, setRcBusy] = useState(false)
   const [, setNoTick] = useState(0)
+  const [pfText, setPfText] = useState('')
+  /** ชื่อบนใบ: คำนำหน้า (พิมพ์เอง > เลือกจากรายการ) + เว้นวรรค + ชื่อ */
+  const donorText = () => {
+    const pre = pfText.trim() ? pfText.trim() : pfPick !== '' ? (txLang === 'en' ? prefixes[Number(pfPick)]?.en || prefixes[Number(pfPick)]?.th : prefixes[Number(pfPick)]?.th) ?? '' : ''
+    return `${pre} ${dn}`.trim()
+  }
   const [rcDone, setRcDone] = useState('')
   const [pick, setPick] = useState('')
   const [pset, setPset] = useState<{ th: string; en: string }[] | null>(null)
@@ -132,9 +138,10 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
     let g = g0
     const real = ensureCode(g0.code)
     if (real !== g0.code) { g = { ...g0, code: real }; if (code === g0.code) setCode(real); setMsg(`สร้างรหัสผู้ถวายให้อัตโนมัติ: ${real}`) }
+    const kuIdx = prefixes.findIndex((x) => x.th.trim() === 'คุณ')
     const det = (g.detail ?? '').trim(), byKind: Record<string, string> = { tithe: 'ถวายสิบลด', weekly: 'ถวายประจำสัปดาห์', building: 'ถวายสร้างอาคาร', thanks: 'ถวายขอบพระคุณ' }
     const pi = det ? purposes.findIndex((x) => x.th === det || x.th === `ถวาย${det}`) : purposes.findIndex((x) => x.th === byKind[g.kind])
-    setTx({ ...thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined), ...(det && pi < 0 ? { occasion: det } : {}) }); localNo.current = ''; setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setRcDone(''); setPick(pi >= 0 ? String(pi) : ''); setPfPick(''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
+    setTx({ ...thanksDefaults(g.kind, kindInfo(g.kind).short, g.kind === 'project' ? g.project : undefined), ...(det && pi < 0 ? { occasion: det } : {}) }); localNo.current = ''; setSg({ name: cfgNow.signNameEn || knownThaiToEn(cfgNow.signName), role: cfgNow.signRoleEn || knownThaiToEn(cfgNow.signRole), contact: cfgNow.contactEn || knownThaiToEn(cfgNow.contact) }); setRcDone(''); setPick(pi >= 0 ? String(pi) : ''); setPfText(''); setPfPick(kuIdx >= 0 ? String(kuIdx) : ''); setDn(nameOf(real)); setTxMsg(''); setThanks(g0.id === g.id ? { ...g } : g)
   }
   /** แปลหัวข้อ/ข้อความไทยเป็นอังกฤษ (ในเครื่องก่อน · ถ้าไม่ได้จะถามก่อนส่งบริการแปลออนไลน์) */
   const translateTx = async () => {
@@ -354,12 +361,13 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           <div className="compactform">
             <div className="field"><label htmlFor="tx-pf">ผู้ถวาย — คำนำหน้า และชื่อ</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <select id="tx-pf" className="input" style={{ flex: 1 }} value={pfPick} onChange={(e) => setPfPick(e.target.value)}>
+                <select id="tx-pf" className="input" style={{ flex: 1 }} value={pfPick} disabled={!!pfText.trim()} onChange={(e) => setPfPick(e.target.value)}>
                   <option value="">— ไม่ใส่คำนำหน้า —</option>
                   {prefixes.map((x, i) => <option key={i} value={String(i)}>{x.th}</option>)}
                 </select>
                 {isAdmin && <button type="button" className="btn btn--ghost" aria-label="ตั้งค่าคำนำหน้า" title="ตั้งค่าคำนำหน้า" onClick={() => setPfset(prefixes.map((x) => ({ ...x })))}>⚙️</button>}
               </div>
+              <input id="tx-pft" className="input" aria-label="พิมพ์คำนำหน้าเอง" placeholder="หรือพิมพ์คำนำหน้าเอง เช่น ดร. / คุณครู" style={{ marginTop: 4 }} value={pfText} onChange={(e) => setPfText(e.target.value)} />
               <input id="tx-dn" className="input" aria-label="ชื่อผู้ถวายบนใบ (แก้ได้)" style={{ marginTop: 4 }} value={dn} onChange={(e) => setDn(e.target.value)} /></div>
             <div className="field"><label htmlFor="tx-pick">หัวข้อวัตถุประสงค์</label>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -406,7 +414,7 @@ export default function DonorGifts({ year, onBack }: { year: number; onBack: () 
           <button type="button" className="btn btn--gold btn--block" disabled={rcBusy} onClick={() => void saveReceipt()}>{rcBusy ? 'กำลังบันทึก…' : '💾 บันทึกใบนี้ไว้กับรายการถวาย'}</button>
           {rcDone && <p className="small" role="status" style={{ margin: '2px 0', fontWeight: 700, color: rcDone.startsWith('✅') ? '#1b7a3a' : '#a4262c' }}>{rcDone}</p>}
           <PdfTools before={issueNo} after={(k) => logSent(k === 'pdf' ? 'แชร์ PDF' : k === 'img' ? 'แชร์รูป' : k === 'dl' ? 'ดาวน์โหลด' : 'พิมพ์')} els={() => (thanksRef.current ? [thanksRef.current] : [])} file={`ใบสำคัญรับเงินถวาย-${nameOf(thanks.code)}-${thanks.date}`} title="ใบสำคัญรับเงินถวาย" label="ใบสำคัญรับเงินถวาย" mode="landscape" />
-          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={txLang === 'en' && prefixes[Number(pfPick)] ? `${prefixes[Number(pfPick)]?.en ?? ''} ${dn}`.trim() : `${pfPick !== '' ? `${prefixes[Number(pfPick)]?.th ?? ''} ` : ''}${dn}`} amount={thanks.amount} date={thanks.date} {...((rnoOf(thanks) || localNo.current) ? { refNo: (rnoOf(thanks) || localNo.current) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (pick !== '' ? purposes[Number(pick)]?.th ?? '' : '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (pick !== '' ? purposes[Number(pick)]?.en ?? '' : '')} message={tx.message} messageEn={tx.messageEn} /></div>
+          <div style={{ overflowX: 'auto', margin: '6px 0' }}><ThanksPaper paperRef={thanksRef} lang={txLang} signEn={sg} donor={donorText()} amount={thanks.amount} date={thanks.date} {...((rnoOf(thanks) || localNo.current) ? { refNo: (rnoOf(thanks) || localNo.current) as string } : {})} occasion={tx.occasion.trim() ? tx.occasion : (pick !== '' ? purposes[Number(pick)]?.th ?? '' : '')} occasionEn={tx.occasion.trim() ? tx.occasionEn : (pick !== '' ? purposes[Number(pick)]?.en ?? '' : '')} message={tx.message} messageEn={tx.messageEn} /></div>
         </Sheet>
       )}
       {edit && <GiftForm g={edit === 'new' ? null : edit} code={code} onClose={() => setEdit(null)} onSave={save} onDelete={del} />}
